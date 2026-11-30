@@ -47,7 +47,8 @@
     exportB: false,  // exportar también el juego de paneles B
     jointDepth: 7,   // largo de la pestaña (mm)
     jointWidth: 12,  // ancho de la pestaña en la raíz (mm)
-    jointClear: 0.2, // holgura (mm)
+    jointClear: 0.2, // holgura lateral (mm)
+    jointClearZ: 0.2, // holgura vertical: cuánto más baja es la pestaña que la hembra (mm)
     robotDiam: 15.5, // diámetro de la peana del robot (mm)
     robotH: 25,      // altura del robot (mm)
   };
@@ -735,7 +736,7 @@
         for (const t of f.tabs) {
           const poly = featurePoly(t, 0.6);
           const cx = poly.reduce((s, v) => s + v[0], 0) / poly.length, cy = poly.reduce((s, v) => s + v[1], 0) / poly.length;
-          out.push({ k: 'prism', poly, center: [cx, cy], z0: 0, z1: Math.max(0.2, tL - p.jointClear), part: 'base' });
+          out.push({ k: 'prism', poly, center: [cx, cy], z0: 0, z1: Math.max(0.2, tL - (p.jointClearZ ?? p.jointClear)), part: 'base' });
         }
       }
       const strokes = p.labels !== false ? panelLabelItems(b, p, qi, set) : [];
@@ -1098,7 +1099,7 @@
       const reg = quadRegion(N, cs, q).map((v) => Math.max(-1e4, Math.min(1e4, v)));
       const fe = quadFeatures(N, p, qi);
       const cuts = fe.notches.map((n) => `(${pts(featurePoly(n, 1))}, -1, ${f(tL + 1)})`).join(', ');
-      const adds = fe.tabs.map((t) => `(${pts(featurePoly(t, 0.6))}, 0, ${f(Math.max(0.2, tL - p.jointClear))})`).join(', ');
+      const adds = fe.tabs.map((t) => `(${pts(featurePoly(t, 0.6))}, 0, ${f(Math.max(0.2, tL - (p.jointClearZ ?? p.jointClear)))})`).join(', ');
       return `    (${qi}, "${q.id}", ${tup(reg)}, [${cuts}], [${adds}]),`;
     }).join('\n') : '    (-1, "", None, [], []),';
 

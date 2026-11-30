@@ -200,8 +200,9 @@
       <label class="chk"><input type="checkbox" data-p="joints"> Uniones de cola de milano</label>
       <label class="row">Largo <input type="number" data-p="jointDepth" step="0.5" min="3"></label>
       <label class="row">Ancho <input type="number" data-p="jointWidth" step="0.5" min="4"></label>
-      <label class="row">Holgura <input type="number" data-p="jointClear" step="0.05" min="0"></label>
-      <p class="hint">Todos los paneles llevan el mismo par: un macho en el borde que mira al siguiente panel (en sentido horario) y una hembra en el del anterior, así que cualquier panel va en cualquier posición girándolo. Los machos van en la mitad inferior de la base y no se ven desde arriba.<br><b>Para armar:</b> pon el primer panel y baja los dos siguientes en sentido horario, cada uno sobre el macho del anterior. Para el cuarto, levanta unos milímetros el lado exterior del primero, mete el cuarto por debajo (su hembra sobre el macho del tercero y su macho bajo el primero) y baja el primero. Si encajan muy duro, sube la holgura a 0.3; si quedan flojas, bájala.</p>
+      <label class="row">Holgura lateral <input type="number" data-p="jointClear" step="0.05" min="0"></label>
+      <label class="row">Holgura vertical <input type="number" data-p="jointClearZ" step="0.1" min="0"></label>
+      <p class="hint">Todos los paneles llevan el mismo par: un macho en el borde que mira al siguiente panel (en sentido horario) y una hembra en el del anterior, así que cualquier panel va en cualquier posición girándolo. Los machos van en la mitad inferior de la base y no se ven desde arriba.<br><b>Para armar:</b> pon el primer panel y baja los dos siguientes en sentido horario, cada uno sobre el macho del anterior. Para el cuarto, levanta unos milímetros el lado exterior del primero, mete el cuarto por debajo (su hembra sobre el macho del tercero y su macho bajo el primero) y baja el primero. Si encajan muy duro de lado, sube la holgura lateral a 0.3; si quedan flojas, bájala. Si el panel queda levantado o cojea al encajar (el techo de la hembra se imprime en puente y suele combarse), sube la holgura vertical a 0.4 o 0.6: solo acorta la pestaña y no afloja la unión.</p>
     </div>
     <div>
       <label class="chk"><input type="checkbox" data-p="labels"> Etiqueta del panel (A1…B4) hundida en el bloque central</label>
