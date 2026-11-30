@@ -1300,6 +1300,7 @@
       n.unsub.push(conn.onPeers(() => {
         renderNet();
         const g = ui.game, here = new Set(conn.peers().map((p) => p.peer));
+        if (g && g.net && !g.over) netSeat(g, here);
         if (g && g.net && g.phase === 'demo' && !g.solved) { const cur = g.players[g.order[g.turn]]; if (cur && !here.has(cur.peer)) failDemo('se desconectó'); }
         const known = n.known || new Set(); n.known = here;
         if ([...here].some((p) => !known.has(p))) { netSendBoard(); netDirty(true); }
@@ -1319,6 +1320,23 @@
       if (ui.game) endGame(false);
     }
     renderNet(); syncPalette(); render();
+  }
+  // Anfitrión: quien vuelve a entrar (recarga, mala señal) trae otro id de conexión. Se le devuelve su lugar
+  // por nombre si ese jugador no está presente; quien llega nuevo con la partida empezada se suma al final.
+  function netSeat(g, here) {
+    const present = ui.net.conn.peers().filter((p) => p.presence && p.presence.code === ui.net.code);
+    let changed = false;
+    for (const p of present) {
+      if (g.players.some((x) => x.peer === p.peer)) continue;
+      const name = String(p.presence.name || 'Sin nombre').slice(0, 20);
+      const seat = g.players.find((x) => x.name === name && !here.has(x.peer));
+      if (seat) { seat.peer = p.peer; changed = true; }
+      else if (g.players.length < PLAYER_COLORS.length) {
+        g.players.push({ name, color: PLAYER_COLORS[g.players.length], peer: p.peer });
+        g.scores.push(0); changed = true;
+      }
+    }
+    if (changed) { renderBids(); renderGame(); netDirty(true); }
   }
   function netHost() {
     const n = ui.net; if (!n) return null;
