@@ -242,6 +242,8 @@
     <label class="row">Ancho de ranuras <input type="number" data-p="gap" step="0.1" min="0"></label>
     <label class="row">Grosor de muro <input type="number" data-p="wallT" step="0.2" min="0.8"></label>
     <label class="row">Altura de muro <input type="number" data-p="wallH" step="0.2" min="0.2"></label>
+    <label class="row">Marco exterior <input type="number" data-p="frameW" step="0.5" min="0"></label>
+    <label class="chk"><input type="checkbox" data-p="frameMarks"> Marcas en el marco (punto / raya)</label>
     <label class="row">Altura bloque central <input type="number" data-p="blockH" step="0.2" min="0"></label>
     <label class="row">Relieve de objetivos <input type="number" data-p="targetH" step="0.1" min="0.2"></label>
     <label class="row">Tamaño de objetivo (%) <input type="number" data-p="targetSize" step="5" min="20" max="90"></label>
@@ -529,12 +531,12 @@
     for (const [t, r, c] of C.allWallEdges(board)) d += t === 'h' ? `M${c} ${r}H${c + 1}` : `M${c} ${r}V${r + 1}`;
     parts.push(`<path d="${d}" stroke="var(--wall)" stroke-width="${wt}" stroke-linecap="square"/>`);
 
-    // Marcas del marco: punto en las filas/columnas pares, raya en las impares (contando desde 1), en los
-    // cuatro lados, para seguir una línea a través del tablero. Las del robot elegido van en su color.
+    // Marcas del marco: punto en las filas/columnas pares, raya en las impares, contadas desde el centro hacia
+    // fuera (como en el modelo impreso: así no cambian al girar un panel). Las del robot elegido van en su color.
     const sel = (ui.tool === 'robot' && (ui.showRobots || ui.game || ui.mode === 'play') && pr.robots[ui.robot]) || null;
     const off = PAD * 0.5, marks = [];
     for (let i = 0; i < N; i++) {
-      const m = i + 0.5, even = (i + 1) % 2 === 0;
+      const m = i + 0.5, even = C.markIsDot(N, i);
       for (const [axis, side] of [['col', -off], ['col', N + off], ['row', -off], ['row', N + off]]) {
         const hit = sel && (axis === 'row' ? sel[0] === i : sel[1] === i);
         const col = hit ? C.ROBOTS[ui.robot].hex : 'var(--muted)', k = hit ? 1.5 : 1;
@@ -629,8 +631,8 @@
       return li;
     }));
     pwarn.replaceChildren(...plan.warnings.map((w) => { const el = document.createElement('p'); el.className = 'warn'; el.textContent = w; return el; }));
-    const L = N * params.cell + params.wallT;
-    const q = (N / 2) * params.cell + params.wallT / 2;
+    const L = N * params.cell + 2 * C.edgeM(params);
+    const q = (N / 2) * params.cell + C.edgeM(params);
     const plate = C.surfaceZ(params);
     const hi = Math.max(params.wallH, params.blockH);
     $('#dims').textContent = `Tablero: ${L.toFixed(1)} × ${L.toFixed(1)} mm` + (C.isSplit(params) ? ` · pieza ≈ ${q.toFixed(1)} mm` : '') +

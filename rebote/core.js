@@ -48,6 +48,8 @@
     jointDepth: 7,   // largo de la pestaña (mm)
     jointWidth: 12,  // ancho de la pestaña en la raíz (mm)
     jointClear: 0.2, // holgura lateral (mm)
+    frameW: 6,       // ancho del marco exterior (mm), donde van las marcas de filas y columnas
+    frameMarks: true, // marcas en el marco: punto en las filas/columnas pares, raya en las impares
     jointClearZ: 0.2, // holgura vertical: cuánto más baja es la pestaña que la hembra (mm)
     robotDiam: 15.5, // diámetro de la peana del robot (mm)
     robotH: 25,      // altura del robot (mm)
@@ -498,13 +500,48 @@
     return [[cx, cy], hit(a0), ...verts, hit(a1)];
   }
 
+  // Marco exterior: el tablero se agranda `frameW` por cada lado, más allá del medio muro del contorno.
+  const frameW = (p) => Math.max(0, +p.frameW || 0);
+  const edgeM = (p) => p.wallT / 2 + frameW(p);
+
+  // Paridad de una fila/columna contada desde el centro hacia fuera (1, 2, 3…). Así el dibujo es el mismo
+  // al girar un panel, que es lo que pasa en la combinación (contando desde un borde se invertiría).
+  const markIndex = (N, i) => (i < N / 2 ? N / 2 - i : i - N / 2 + 1);
+  const markIsDot = (N, i) => markIndex(N, i) % 2 === 0;
+
+  // Marcas del marco (polígonos en mm): punto en las pares y raya perpendicular al borde en las impares.
+  // `cell` es la casilla del borde a la que corresponden (sirve para repartirlas por cuadrante).
+  function frameMarks(N, p) {
+    const F = frameW(p);
+    if (!F || p.frameMarks === false) return [];
+    const cs = p.cell, L = N * cs, off = p.wallT / 2 + F / 2, out = [];
+    const dotR = Math.min(1.2, F * 0.22), len = Math.min(F * 0.6, cs * 0.5) / 2, w = 0.5;
+    const circle = (x, y) => Array.from({ length: 20 }, (_, k) => [x + dotR * Math.cos((k * Math.PI) / 10), y + dotR * Math.sin((k * Math.PI) / 10)]);
+    const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    for (let i = 0; i < N; i++) {
+      const dot = markIsDot(N, i), u = i * cs + cs / 2, v = (N - 1 - i) * cs + cs / 2;
+      for (const s of [{ x: u, y: L + off, vert: true, cell: [0, i] }, { x: u, y: -off, vert: true, cell: [N - 1, i] },
+        { x: -off, y: v, vert: false, cell: [i, 0] }, { x: L + off, y: v, vert: false, cell: [i, N - 1] }]) {
+        const poly = dot ? circle(s.x, s.y) : s.vert ? rect(s.x - w, s.y - len, s.x + w, s.y + len) : rect(s.x - len, s.y - w, s.x + len, s.y + w);
+        out.push({ poly, center: [s.x, s.y], cell: s.cell });
+      }
+    }
+    return out;
+  }
+  const markItems = (N, p, z) => frameMarks(N, p).map((mk) => ({ k: 'prism', poly: mk.poly, center: mk.center, z0: z, z1: z + p.wallH, part: 'walls', cell: mk.cell, mark: true }));
+
   function inlayItems(b, p) {
     const N = b.n, cs = p.cell, m = p.wallT / 2, g = Math.max(0, p.gap), L = N * cs;
     const S = surfaceZ(p), zC = r3(S - colorDepth(p));
     const lines = p.gridColor && g > 0, gh = lines ? g / 2 : 0;
     const items = [];
     const box = (x0, y0, z0, x1, y1, z1, part, cell) => { items.push({ k: 'box', b: [x0, y0, z0, x1, y1, z1], part, cell }); return items[items.length - 1]; };
-    box(-m, -m, 0, L + m, L + m, zC, 'base').plate = true;
+    const E = edgeM(p);
+    box(-E, -E, 0, L + E, L + E, zC, 'base').plate = true;
+    if (E > m) { // marco exterior, en el filamento de las casillas
+      box(-E, -E, zC, -m, L + E, S, 'base'); box(L + m, -E, zC, L + E, L + E, S, 'base');
+      box(-m, -E, zC, L + m, -m, S, 'base'); box(-m, L + m, zC, L + m, L + E, S, 'base');
+    }
     // Líneas: franjas centradas en cada borde de casilla; las del contorno llegan hasta el canto (quedan bajo el muro).
     if (lines) {
       for (let i = 0; i <= N; i++) {
@@ -542,6 +579,7 @@
       box(x0 - 0.02, y0 - 0.02, S, x0 + cs + 0.02, y0 + cs + 0.02, S + p.blockH, 'blocks', [r, c]);
     }
     for (const w of wallRects(b, p)) box(w[0], w[1], S, w[2], w[3], S + p.wallH, 'walls');
+    items.push(...markItems(N, p, S));
     return items;
   }
 
@@ -583,7 +621,7 @@
   function buildItems(b, p) {
     if (isInlay(p)) return inlayItems(b, p);
     const N = b.n, cs = p.cell, m = p.wallT / 2, g = p.gap, bT = p.baseT;
-    const gd = Math.max(0, p.groove), top = bT + gd, L = N * cs;
+    const gd = Math.max(0, p.groove), top = bT + gd, L = N * cs, E = edgeM(p);
     const items = [];
     const box = (x0, y0, z0, x1, y1, z1, part, cell) => { items.push({ k: 'box', b: [x0, y0, z0, x1, y1, z1], part, cell }); return items[items.length - 1]; };
     const holed = (rect, hole, z0, z1, cell) => items.push({ k: 'holed', rect, hole, z0, z1, part: 'base', cell });
@@ -596,17 +634,21 @@
 
     if (hasPockets && zf < plateTop) {
       // La base se corta en zf: debajo, una placa entera; encima, una losa por casilla (con hueco donde toca).
-      box(-m, -m, 0, L + m, L + m, zf, 'base').plate = true;
+      box(-E, -E, 0, L + E, L + E, zf, 'base').plate = true;
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
         const x0 = c * cs, y0 = (N - 1 - r) * cs, rect = [x0 - eps, y0 - eps, x0 + cs + eps, y0 + cs + eps];
         const hole = pockets[`${r}:${c}`];
         if (hole) holed(rect, hole, zf, plateTop, [r, c]);
         else box(rect[0], rect[1], zf, rect[2], rect[3], plateTop, 'base');
       }
-      box(-m, -m, zf, 0 + eps, L + m, plateTop, 'base'); box(L - eps, -m, zf, L + m, L + m, plateTop, 'base');
-      box(-m, -m, zf, L + m, 0 + eps, plateTop, 'base'); box(-m, L - eps, zf, L + m, L + m, plateTop, 'base');
+      box(-E, -E, zf, 0 + eps, L + E, plateTop, 'base'); box(L - eps, -E, zf, L + E, L + E, plateTop, 'base');
+      box(-E, -E, zf, L + E, 0 + eps, plateTop, 'base'); box(-E, L - eps, zf, L + E, L + E, plateTop, 'base');
     } else {
-      box(-m, -m, 0, L + m, L + m, plateTop, 'base').plate = true;
+      box(-E, -E, 0, L + E, L + E, plateTop, 'base').plate = true;
+    }
+    if (grooves && E > m) { // el marco llega a la superficie (las ranuras solo van entre casillas)
+      box(-E, -E, bT, -m, L + E, top, 'base'); box(L + m, -E, bT, L + E, L + E, top, 'base');
+      box(-m, -E, bT, L + m, -m, top, 'base'); box(-m, L + m, bT, L + m, L + E, top, 'base');
     }
     if (grooves) {
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
@@ -636,6 +678,7 @@
       items.push({ k: 'prism', poly: mirrorPoly(N, p, r, c, mi.dir), center: [c * cs + cs / 2, (N - 1 - r) * cs + cs / 2],
         z0: ins ? zf : bT, z1: top + p.wallH, part: 'mirrors', color: mi.color, cell: [r, c], insert: ins });
     }
+    items.push(...markItems(N, p, top));
     return items;
   }
 
@@ -853,7 +896,7 @@
       const f = quadFeatures(N, p, qi);
       const useJoints = f.notches.length || f.tabs.length;
       if (useJoints) {
-        const rect = [Math.max(-m, rx0), Math.max(-m, ry0), Math.min(L + m, rx1), Math.min(L + m, ry1)];
+        const E = edgeM(p), rect = [Math.max(-E, rx0), Math.max(-E, ry0), Math.min(L + E, rx1), Math.min(L + E, ry1)];
         out.push({ k: 'poly', poly: lowerOutline(rect, f.notches), z0: 0, z1: tL, part: 'base' });
         out.push({ k: 'box', b: [rect[0], rect[1], tL, rect[2], rect[3], plate.b[5]], part: 'base' });
         for (const t of f.tabs) {
@@ -1242,6 +1285,7 @@ BASE_T = ${f(p.baseT)}       # grosor de la base (mm)
 GROOVE_D = ${f(p.groove)}    # profundidad de ranuras (mm)
 GROOVE_W = ${f(p.gap)}       # ancho de ranuras (mm)
 WALL_T = ${f(p.wallT)}       # grosor de muro (mm)
+FRAME_W = ${f(frameW(p))}     # ancho del marco exterior (mm)
 WALL_H = ${f(p.wallH)}       # altura de muro (mm)
 BLOCK_H = ${f(p.blockH)}     # altura del bloque central (mm)
 TARGET_H = ${f(p.targetH)}   # relieve/profundidad de objetivos (mm)
@@ -1255,6 +1299,10 @@ INSERTS = ${usesInserts(p) ? 'True' : 'False'}   # True: objetivos y espejos son
 SIDES = [
 ${sideData}
 ]
+# Marcas del marco (punto en filas/columnas pares, raya en impares, contadas desde el centro)
+MARKS = [
+${frameMarks(N, p).map((mk) => `    ${pts(mk.poly)},`).join('\n')}
+]
 # Piezas: (cuadrante, nombre, región, recortes, añadidos); recortes/añadidos: (polígono, z0, alto)
 PIECES = [
 ${pieces}
@@ -1267,6 +1315,7 @@ ${colorRGB}
 }
 
 M = WALL_T / 2.0
+E = M + FRAME_W  # borde exterior del tablero
 L = N * CS
 TOP = BASE_T + GROOVE_D
 
@@ -1297,7 +1346,7 @@ def add(name, shape, rgb, dx=0.0, dy=0.0):
 
 
 def build_side(walls, blocks):
-    board = box(-M, -M, 0, L + M, L + M, TOP)
+    board = box(-E, -E, 0, L + E, L + E, TOP)
     if GROOVE_D > 0 and GROOVE_W > 0:
         cuts = []
         for i in range(1, N):
@@ -1306,6 +1355,7 @@ def build_side(walls, blocks):
         board = board.cut(cuts)
     raised = [box(x0, y0, BASE_T, x1, y1, TOP + WALL_H) for (x0, y0, x1, y1) in walls]
     raised += [box(x0, y0, BASE_T, x1, y1, TOP + BLOCK_H) for (x0, y0, x1, y1) in blocks]
+    raised += [prism(pts, TOP, WALL_H) for pts in MARKS]
     return board.fuse(raised) if raised else board
 
 
@@ -1358,7 +1408,7 @@ App.Console.PrintMessage("Tablero Ricochet Robots generado.\\n")
     COLORS, SHAPES, ROBOTS, MIRROR_COLORS, DEFAULT_PARAMS, QUADS,
     evenSize, newBoard, resetCenter, randomBoard, clampToSize, rotateCW,
     newProject, serializeProject, deserializeProject, setSize, randomRobots, slide, slidePath, compose, solve, solverSpec, solverResult, solverSource, solveSpec: (spec) => SOLVER.solve(spec),
-    hKey, vKey, isOuter, hasWall, allWallEdges, shapeUnit,
+    hKey, vKey, isOuter, hasWall, allWallEdges, shapeUnit, markIsDot, edgeM,
     buildItems, buildModel, robotItems, itemTris, trisOf, triangulate,
     stlBinary, stlFiles, robotStl, freecadMacro, isSplit, zip, colorChangePlan, surfaceZ, isInlay, usesInserts, filamentOf, FILAMENTS, FILAMENT_NAMES, threeMf,
   };
