@@ -91,6 +91,9 @@
   #gameBtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   #gameLog { margin: 6px 0 0; padding-left: 20px; font-size: 12px; font-variant-numeric: tabular-nums; max-height: 180px; overflow: auto; }
   #gameLog li.skip { color: var(--muted); }
+  #gameSol { grid-column: 1 / -1; font-size: 13px; display: none; }
+  #gameSol.on { display: block; }
+  #checkMsg { margin: 4px 0 0; }
   @keyframes pulse { 50% { opacity: .35; } }
   @keyframes trailFade { from { opacity: .75; } to { opacity: 0; } }
   .trail { animation: trailFade 2s ease-in forwards; }
@@ -179,6 +182,8 @@
         <button id="copyToOther">Copiar al juego B</button>
         <button id="swapSides">Intercambiar A ↔ B</button>
       </div>
+      <button id="checkTargets" title="Busca la solución más corta de cada objetivo con los robots donde están ahora">Revisar objetivos</button>
+      <p class="hint" id="checkMsg"></p>
     </div>
 
     <h2>Archivo</h2>
@@ -198,9 +203,11 @@
       <div><div id="gameTitle"></div><div id="gameSub"></div></div>
       <div id="gameBtns">
         <button id="gameRetry" title="Devuelve los robots a donde estaban al empezar este objetivo">Reintentar</button>
+        <button id="gameShow" title="Vuelve al inicio del objetivo y reproduce la solución más corta">Ver solución</button>
         <button id="gameNext" class="primary">Siguiente</button>
         <button id="gameEnd">Terminar</button>
       </div>
+      <div id="gameSol"></div>
     </div>
     <div id="boardWrap"><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg></div>
     <div id="viewNote"></div>
@@ -331,7 +338,7 @@
   if ((params.paramsRev || 0) < 5) { params.paramsRev = 5; store.set(LS_PARAMS, JSON.stringify(params)); }
   delete params.sides; delete params.joinType;
 
-  const ui = { game: null, showRobots: store.get('rr-show-robots') !== '0', view: 'A', tool: 'wall', color: 'rojo', shape: 'circulo', robot: 'rojo', mcolor: 'rojo', mdir: '/', hover: null, moves: 0, start: null };
+  const ui = { game: null, check: null, showRobots: store.get('rr-show-robots') !== '0', view: 'A', tool: 'wall', color: 'rojo', shape: 'circulo', robot: 'rojo', mcolor: 'rojo', mdir: '/', hover: null, moves: 0, start: null };
   const undoStack = [], redoStack = [];
   const snap = () => JSON.stringify(C.serializeProject(pr));
   function checkpoint() { undoStack.push(snap()); if (undoStack.length > 300) undoStack.shift(); redoStack.length = 0; }
@@ -341,6 +348,7 @@
   const curBoard = () => (ui.view === 'combo' ? C.compose(pr) : pr[ui.view]);
 
   function changed() {
+    if (ui.check && !ui.game) { if (ui.check.running) Solver.cancel(); ui.check = null; $('#checkMsg').textContent = ''; $('#checkTargets').disabled = false; }
     store.set(LS_PROJECT, snap());
     render();
     document.dispatchEvent(new Event('rr-change'));
@@ -387,6 +395,7 @@
     document.querySelector('[data-tool="robot"]').style.display = ui.showRobots ? '' : 'none';
     ['random', 'clearWalls', 'clearAll', 'resetCenter', 'copyToOther', 'swapSides'].forEach((id) => { $('#' + id).disabled = !!ui.game || (!editable() && id !== 'swapSides'); });
     $('#size').disabled = !!ui.game;
+    $('#checkTargets').disabled = !!ui.game || !!(ui.check && ui.check.running);
     $('#copyToOther').textContent = ui.view === 'B' ? 'Copiar al juego A' : 'Copiar al juego B';
     $('#comboBar').style.display = ui.view === 'combo' ? 'grid' : 'none';
     $('#moves').textContent = `Movimientos: ${ui.moves}`;
@@ -405,7 +414,7 @@
   $('#tools').addEventListener('click', (e) => { const b = e.target.closest('[data-tool]'); if (b && !b.disabled) { ui.tool = b.dataset.tool; syncPalette(); render(); } });
   $('#views').addEventListener('click', (e) => {
     const b = e.target.closest('[data-view]'); if (!b) return;
-    if (b.dataset.view !== ui.view) endGame(false);
+    if (b.dataset.view !== ui.view) { endGame(false); ui.check = null; $('#checkMsg').textContent = ''; }
     ui.view = b.dataset.view;
     if (!editable()) ui.tool = ui.showRobots ? 'robot' : null;
     else if (!ui.tool) ui.tool = 'wall';
@@ -512,6 +521,13 @@
     parts.push(`<g pointer-events="none">${marks.join('')}</g>`);
 
     // Robots
+    // Resultado de «Revisar objetivos»: mínimo de movimientos en cada objetivo
+    if (ui.check && !ui.game) for (const [k, res] of Object.entries(ui.check.results)) {
+      const [r, c] = k.split(':').map(Number), bad = res.status === 'impossible' || res.status === 'none';
+      const label = res.status === 'solved' ? res.moves.length : bad ? '✕' : '?';
+      parts.push(`<g transform="translate(${c + 0.8} ${r + 0.2})" pointer-events="none"><circle r="0.2" fill="${bad ? 'var(--warn)' : 'var(--ink)'}"/>
+        <text y="0.075" text-anchor="middle" font-size="0.22" font-weight="700" fill="var(--panel)">${label}</text></g>`);
+    }
     // Trazas: el camino de cada movimiento se desvanece (el retraso negativo mantiene la animación al redibujar)
     const now = performance.now();
     trails = trails.filter((tr) => now - tr.t < TRAIL_MS);
@@ -626,6 +642,59 @@
     syncPalette(); changed();
   }
 
+  // ---------- Solucionador (en un Web Worker para no congelar la página; si no se puede, en el hilo principal) ----------
+  const Solver = (() => {
+    let w = null, seq = 0, broken = false;
+    const pending = new Map();
+    function worker() {
+      if (w || broken) return w;
+      try {
+        const src = `const S = ${C.solverSource};\nonmessage = (e) => postMessage({ id: e.data.id, res: S.solve(e.data.spec) });`;
+        w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+        w.onmessage = (e) => { const p = pending.get(e.data.id); if (p) { pending.delete(e.data.id); p(e.data.res); } };
+        w.onerror = () => { broken = true; w.terminate(); w = null; for (const [id, p] of pending) { pending.delete(id); p({ status: 'cancelled' }); } };
+      } catch { broken = true; w = null; }
+      return w;
+    }
+    return {
+      run(spec) {
+        return new Promise((resolve) => {
+          const id = ++seq, wk = worker();
+          if (wk) { pending.set(id, resolve); wk.postMessage({ id, spec }); }
+          else setTimeout(() => resolve(C.solveSpec(spec)), 0);
+        }).then(C.solverResult);
+      },
+      cancel() { if (w) { w.terminate(); w = null; } for (const [id, p] of pending) { pending.delete(id); p({ status: 'cancelled' }); } },
+    };
+  })();
+  const MAX_DEPTH = 12;
+  const DIR_ARROW = { up: '↑', right: '→', down: '↓', left: '←' };
+  const solveNow = (goal) => Solver.run(C.solverSpec(curBoard(), pr.robots, goal, { maxDepth: MAX_DEPTH, maxNodes: 1e7 }));
+
+  async function checkTargets() {
+    const keys = Object.keys(curBoard().targets);
+    if (!keys.length) { $('#checkMsg').textContent = 'Este tablero no tiene objetivos.'; return; }
+    const check = ui.check = { results: {}, running: true };
+    $('#checkTargets').disabled = true;
+    for (const [i, k] of keys.entries()) {
+      $('#checkMsg').textContent = `Revisando ${i + 1} de ${keys.length}…`;
+      const res = await solveNow(k);
+      if (ui.check !== check) return;
+      check.results[k] = res; render();
+    }
+    check.running = false;
+    $('#checkTargets').disabled = !!ui.game;
+    const rs = Object.values(check.results), ok = rs.filter((x) => x.status === 'solved').map((x) => x.moves.length);
+    const imp = rs.filter((x) => x.status === 'impossible').length, none = rs.filter((x) => x.status === 'none').length, hard = rs.filter((x) => x.status === 'timeout').length;
+    const parts = [`${ok.length} de ${rs.length} con solución` + (ok.length ? ` (de ${Math.min(...ok)} a ${Math.max(...ok)} movimientos)` : '')];
+    if (imp) parts.push(`${imp} imposible${imp > 1 ? 's' : ''} aunque se muevan los demás robots: ningún tope deja parar ahí (✕)`);
+    if (none) parts.push(`${none} sin solución en ${MAX_DEPTH} movimientos o menos desde aquí (✕)`);
+    if (hard) parts.push(`${hard} demasiado difícil${hard > 1 ? 'es' : ''} para buscar a fondo (?)`);
+    $('#checkMsg').textContent = parts.join('. ') + '. Con los robots en su posición actual; si los mueves, vuelve a revisar.';
+    render();
+  }
+  $('#checkTargets').onclick = checkTargets;
+
   // ---------- Partida ----------
   const ROBOT_NAMES = { rojo: 'rojo', verde: 'verde', azul: 'azul', amarillo: 'amarillo', plata: 'plateado' };
   const SHAPE_NAMES = { circulo: 'círculo', triangulo: 'triángulo', cuadrado: 'cuadrado', hexagono: 'hexágono', estrella: 'estrella', vortice: 'vórtice' };
@@ -647,7 +716,20 @@
     g.solved = false;
     ui.moves = 0; ui.start = JSON.stringify(pr.robots);
     if (t && t.color !== 'multicolor' && pr.robots[t.color]) ui.robot = t.color;
+    g.sol = null; g.revealed = false; g.playing = false;
+    const token = g.token = {};
     syncPalette(); renderGame(); render();
+    Solver.cancel();
+    solveNow(goalKey()).then((res) => {
+      if (ui.game !== g || g.token !== token || res.status === 'cancelled') return;
+      g.sol = res;
+      if (res.status === 'impossible' || res.status === 'none') {
+        g.log.push({ t, moves: null, why: res.status === 'impossible' ? 'imposible' : `sin solución en ≤${MAX_DEPTH}` });
+        g.notice = `El ${targetName(t)} no tenía solución desde esta posición: se saltó.`;
+        nextRound(false); return;
+      }
+      renderGame();
+    });
   }
   function checkGoal(name) {
     const g = ui.game, t = goalTarget();
@@ -655,18 +737,21 @@
     const [r, c] = pr.robots[name];
     if (`${r}:${c}` !== goalKey()) return;
     g.solved = true;
-    g.log.push({ t, robot: name, moves: ui.moves });
+    const opt = g.sol && g.sol.status === 'solved' ? g.sol.moves.length : null;
+    g.log.push(g.revealed ? { t, moves: null, why: `solución vista (${opt} mov.)` } : { t, robot: name, moves: ui.moves, opt });
     renderGame();
   }
   function nextRound(skipped) {
     const g = ui.game; if (!g) return;
     if (skipped && !g.solved) g.log.push({ t: goalTarget(), moves: null });
+    if (skipped) g.notice = null;
     g.i++;
     if (g.i >= g.deck.length) { g.over = true; syncPalette(); renderGame(); render(); return; }
     startRound();
   }
   function endGame(show = true) {
     if (!ui.game) return;
+    Solver.cancel();
     if (show && ui.game.log.length) ui.game.over = true; else ui.game = null;
     renderGame();
     ui.moves = 0; ui.start = null;
@@ -687,7 +772,8 @@
     const log = g ? g.log : [];
     $('#gameLog').replaceChildren(...log.map((e) => {
       const li = document.createElement('li');
-      li.textContent = `${targetName(e.t)}: ` + (e.moves == null ? 'saltado' : `${e.moves} mov.${e.robot && e.t.color === 'multicolor' ? ` (robot ${ROBOT_NAMES[e.robot]})` : ''}`);
+      li.textContent = `${targetName(e.t)}: ` + (e.moves == null ? (e.why || 'saltado')
+        : `${e.moves} mov.${e.opt != null ? (e.moves <= e.opt ? ' · óptimo' : ` · óptimo ${e.opt}`) : ''}${e.robot && e.t.color === 'multicolor' ? ` (robot ${ROBOT_NAMES[e.robot]})` : ''}`);
       if (e.moves == null) li.className = 'skip';
       return li;
     }));
@@ -696,21 +782,47 @@
       const done = log.filter((e) => e.moves != null), total = done.reduce((s, e) => s + e.moves, 0);
       $('#gameIcon').innerHTML = '<text x="0" y="0.45" text-anchor="middle" font-size="1.4">🏁</text>';
       $('#gameTitle').textContent = 'Partida terminada';
-      $('#gameSub').textContent = `${done.length} de ${log.length} objetivos logrados · ${total} movimientos en total` + (done.length ? ` · media ${(total / done.length).toFixed(1)}` : '');
-      $('#gameRetry').hidden = true; $('#gameNext').hidden = true;
+      const best = done.filter((e) => e.opt != null && e.moves <= e.opt).length;
+      $('#gameSub').textContent = `${done.length} de ${log.length} objetivos logrados · ${best} con la solución óptima · ${total} movimientos en total` + (done.length ? ` · media ${(total / done.length).toFixed(1)}` : '');
+      $('#gameRetry').hidden = true; $('#gameNext').hidden = true; $('#gameShow').hidden = true;
+      $('#gameSol').classList.remove('on');
       $('#gameEnd').textContent = 'Cerrar';
       return;
     }
     const t = goalTarget();
     $('#gameIcon').innerHTML = t ? targetIcon(t) : '';
     $('#gameTitle').textContent = t ? (t.color === 'multicolor' ? `Cualquier robot al ${targetName(t)}` : `Robot ${ROBOT_NAMES[t.color]} al ${targetName(t)}`) : '';
+    const s = g.sol, opt = s && s.status === 'solved' ? s.moves.length : null;
+    const pl = (k) => `${k} movimiento${k === 1 ? '' : 's'}`;
+    const info = !s ? 'buscando la solución…' : opt != null ? `se puede en ${pl(opt)}` : s.status === 'timeout' ? `muy difícil: no se encontró en ${s.depth + 1} o menos` : '';
     $('#gameSub').textContent = g.solved
-      ? `¡Llegó en ${ui.moves} movimiento${ui.moves === 1 ? '' : 's'}! · objetivo ${g.i + 1} de ${g.deck.length}`
-      : `Objetivo ${g.i + 1} de ${g.deck.length} · ${ui.moves} movimiento${ui.moves === 1 ? '' : 's'}`;
+      ? (g.revealed ? `Solución en ${pl(opt)} · objetivo ${g.i + 1} de ${g.deck.length}`
+        : `¡Llegó en ${pl(ui.moves)}!${opt != null ? (ui.moves <= opt ? ' Es la solución óptima.' : ` La óptima era de ${opt}.`) : ''} · objetivo ${g.i + 1} de ${g.deck.length}`)
+      : `Objetivo ${g.i + 1} de ${g.deck.length} · ${pl(ui.moves)} · ${info}` + (g.notice ? ` · ${g.notice}` : '');
     $('#gameRetry').hidden = g.solved; $('#gameNext').hidden = false;
+    $('#gameShow').hidden = g.solved || opt == null;
+    for (const id of ['gameRetry', 'gameShow', 'gameNext', 'gameEnd']) $('#' + id).disabled = !!g.playing;
+    const showSol = (g.revealed || g.solved) && opt != null;
+    $('#gameSol').classList.toggle('on', showSol);
+    if (showSol) $('#gameSol').innerHTML = 'Solución óptima: ' + s.moves.map((m) => `<span style="color:${C.ROBOTS[m.robot].hex};font-weight:700">●${DIR_ARROW[m.dir]}</span>`).join(' ');
     $('#gameNext').textContent = g.solved ? (g.i + 1 < g.deck.length ? 'Siguiente objetivo' : 'Ver resultado') : 'Saltar';
     $('#gameEnd').textContent = 'Terminar';
   }
+  function playSolution() {
+    const g = ui.game; if (!g || !g.sol || g.sol.status !== 'solved' || g.playing) return;
+    g.revealed = true; g.playing = true; g.notice = null;
+    pr.robots = JSON.parse(ui.start); ui.moves = 0; changed(); renderGame();
+    const moves = g.sol.moves.slice();
+    const tick = () => {
+      if (ui.game !== g) return;
+      const m = moves.shift();
+      if (!m) { g.playing = false; renderGame(); return; }
+      ui.robot = m.robot; moveRobot(m.dir);
+      setTimeout(tick, 650);
+    };
+    setTimeout(tick, 400);
+  }
+  $('#gameShow').onclick = playSolution;
   $('#gameStart').onclick = startGame;
   $('#gameNext').onclick = () => nextRound(true);
   $('#gameRetry').onclick = () => { if (!ui.game || ui.game.solved) return; pr.robots = JSON.parse(ui.start); ui.moves = 0; changed(); renderGame(); };
@@ -722,6 +834,7 @@
     const [x, y] = toBoard(ev);
     svg.setPointerCapture(ev.pointerId);
     if (ui.tool === 'robot') {
+      if (ui.game && ui.game.playing) return;
       const cell = cellAt(x, y); if (!cell) return;
       const who = robotAt(...cell);
       if (who) { ui.robot = who; if (!ui.game) drag = { mode: 'robot', name: who, to: null }; syncPalette(); render(); return; }
@@ -853,6 +966,7 @@
     if (ui.game && (e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) { e.preventDefault(); return; }
     if ((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey) { e.preventDefault(); $('#undo').click(); }
     else if ((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); $('#redo').click(); }
+    else if (ui.game && ui.game.playing) return;
     else if (ui.tool === 'robot' && e.key.startsWith('Arrow')) { e.preventDefault(); moveRobot(e.key.slice(5).toLowerCase()); }
     else if (ui.tool === 'robot' && '12345'.includes(e.key)) { ui.robot = Object.keys(C.ROBOTS)[+e.key - 1]; syncPalette(); render(); }
   });

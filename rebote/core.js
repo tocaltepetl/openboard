@@ -289,6 +289,124 @@
     return path;
   }
 
+  // ---------- Solucionador ----------
+  // Núcleo autocontenido (no usa nada de fuera) para poder ejecutarlo también en un Web Worker:
+  // se convierte a texto con toString().
+  // Direcciones: 0 arriba, 1 derecha, 2 abajo, 3 izquierda.
+  function solverKernel() {
+    const DEF = [[1, 0, 3, 2], [3, 2, 1, 0]]; // espejo '/' y '\'
+    // spec: { n, open: bits por casilla (dirección libre), mirrors: -1 o colorIdx*2+diag,
+    //         robots: [casilla de cada robot], goal: casilla, who: robot que debe llegar (-1 = cualquiera),
+    //         maxDepth, maxNodes }
+    function solve(spec) {
+      const { n, open, mirrors, goal, who } = spec, R = spec.robots.length, NN = n * n;
+      const maxDepth = spec.maxDepth || 12, maxNodes = spec.maxNodes || 3e6;
+      const step = [-n, 1, n, -1], pos = Int32Array.from(spec.robots), guard = 4 * NN + 4;
+      const t0 = Date.now();
+      function slide(ri, d) {
+        let c = pos[ri], k = 0;
+        for (;;) {
+          if (!((open[c] >> d) & 1)) break;
+          const nc = c + step[d];
+          let hit = false;
+          for (let j = 0; j < R; j++) if (j !== ri && pos[j] === nc) { hit = true; break; }
+          if (hit) break;
+          c = nc;
+          const m = mirrors[c];
+          if (m >= 0 && (m >> 1) !== ri) d = DEF[m & 1][d];
+          if (++k > guard) break; // bucle entre espejos
+        }
+        return c;
+      }
+      // Cota inferior por robot: movimientos mínimos hasta la meta suponiendo que puede pararse en cualquier
+      // casilla de su trayectoria (otros robots podrían servirle de tope). Nunca sobreestima.
+      function lowerBound(ri) {
+        const rev = Array.from({ length: NN }, () => []);
+        for (let s = 0; s < NN; s++) for (let d0 = 0; d0 < 4; d0++) {
+          let c = s, d = d0, k = 0;
+          const seen = new Set();
+          for (;;) {
+            if (!((open[c] >> d) & 1)) break;
+            c += step[d];
+            const m = mirrors[c];
+            if (m >= 0 && (m >> 1) !== ri) d = DEF[m & 1][d];
+            if (c !== s && !seen.has(c)) { seen.add(c); rev[c].push(s); }
+            if (++k > guard) break;
+          }
+        }
+        const h = new Uint8Array(NN).fill(255), q = [goal];
+        h[goal] = 0;
+        for (let i = 0; i < q.length; i++) for (const s of rev[q[i]]) if (h[s] === 255) { h[s] = h[q[i]] + 1; q.push(s); }
+        return h;
+      }
+      const cand = who >= 0 ? [who] : Array.from({ length: R }, (_, i) => i);
+      const hs = [];
+      for (const ri of cand) hs[ri] = lowerBound(ri);
+      const hOf = () => { let m = 255; for (const ri of cand) { const v = hs[ri][pos[ri]]; if (v < m) m = v; } return m; };
+      const h0 = hOf();
+      if (h0 === 255) return { status: 'impossible', nodes: 0, ms: Date.now() - t0 };
+      const order = [...cand, ...Array.from({ length: R }, (_, i) => i).filter((i) => !cand.includes(i))];
+      const key = () => { let k = 0; for (let i = 0; i < R; i++) k = k * NN + pos[i]; return k; };
+      const tt = new Map(), path = [];
+      let nodes = 0, limit = 0, aborted = false;
+      function dfs(g) {
+        for (const ri of order) for (let d = 0; d < 4; d++) {
+          const old = pos[ri], np = slide(ri, d);
+          if (np === old) continue;
+          if (++nodes > maxNodes) { aborted = true; return false; }
+          pos[ri] = np; path.push([ri, d]);
+          if (np === goal && (who < 0 || who === ri)) return true;
+          const rem = limit - g - 1;
+          if (rem > 0 && hOf() <= rem) {
+            const k = key(), seen = tt.get(k);
+            if (seen === undefined || seen < rem) {
+              tt.set(k, rem);
+              if (dfs(g + 1)) return true;
+              if (aborted) return false;
+            }
+          }
+          pos[ri] = old; path.pop();
+        }
+        return false;
+      }
+      for (limit = Math.max(1, h0); limit <= maxDepth; limit++) {
+        if (dfs(0)) return { status: 'solved', moves: path.slice(), nodes, ms: Date.now() - t0 };
+        if (aborted) return { status: 'timeout', depth: limit - 1, nodes, ms: Date.now() - t0 };
+      }
+      return { status: 'none', depth: maxDepth, nodes, ms: Date.now() - t0 };
+    }
+    return { solve };
+  }
+  const SOLVER = solverKernel();
+  const DIRS = ['up', 'right', 'down', 'left'];
+
+  // Prepara la búsqueda para un tablero, unas posiciones de robots y un objetivo.
+  function solverSpec(b, robots, goalKey, opts = {}) {
+    const N = b.n, names = Object.keys(ROBOTS), open = new Uint8Array(N * N), mirrors = new Int8Array(N * N).fill(-1);
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const free = (edge, nr, nc) => !hasWall(b, edge) && !b.blocked.has(`${nr}:${nc}`);
+      let bits = 0;
+      if (free(hKey(r, c), r - 1, c)) bits |= 1;
+      if (free(vKey(r, c + 1), r, c + 1)) bits |= 2;
+      if (free(hKey(r + 1, c), r + 1, c)) bits |= 4;
+      if (free(vKey(r, c), r, c - 1)) bits |= 8;
+      open[r * N + c] = bits;
+      const m = (b.mirrors || {})[`${r}:${c}`];
+      if (m) mirrors[r * N + c] = names.indexOf(m.color) * 2 + (m.dir === '/' ? 0 : 1);
+    }
+    const [gr, gc] = parseCell(goalKey), t = b.targets[goalKey];
+    const who = !t || t.color === 'multicolor' ? -1 : names.indexOf(t.color);
+    return { n: N, open, mirrors, robots: names.map((k) => robots[k][0] * N + robots[k][1]), goal: gr * N + gc, who,
+      maxDepth: opts.maxDepth || 12, maxNodes: opts.maxNodes || 3e6 };
+  }
+  // Convierte el resultado a nombres: moves = [{robot, dir}].
+  function solverResult(res) {
+    const names = Object.keys(ROBOTS);
+    return res.moves ? { ...res, moves: res.moves.map(([ri, d]) => ({ robot: names[ri], dir: DIRS[d] })) } : res;
+  }
+  function solve(b, robots, goalKey, opts) { return solverResult(SOLVER.solve(solverSpec(b, robots, goalKey, opts))); }
+  const solverSource = `(${solverKernel.toString()})()`;
+
   // Arma un tablero con 4 paneles elegidos (panel + juego), girando cada uno hasta su posición.
   function compose(pr, combo = pr.combo) {
     const N = pr.n, out = { n: N, walls: new Set(), targets: {}, blocked: new Set(), mirrors: {} };
@@ -1239,7 +1357,7 @@ App.Console.PrintMessage("Tablero Ricochet Robots generado.\\n")
   const api = {
     COLORS, SHAPES, ROBOTS, MIRROR_COLORS, DEFAULT_PARAMS, QUADS,
     evenSize, newBoard, resetCenter, randomBoard, clampToSize, rotateCW,
-    newProject, serializeProject, deserializeProject, setSize, randomRobots, slide, slidePath, compose,
+    newProject, serializeProject, deserializeProject, setSize, randomRobots, slide, slidePath, compose, solve, solverSpec, solverResult, solverSource, solveSpec: (spec) => SOLVER.solve(spec),
     hKey, vKey, isOuter, hasWall, allWallEdges, shapeUnit,
     buildItems, buildModel, robotItems, itemTris, trisOf, triangulate,
     stlBinary, stlFiles, robotStl, freecadMacro, isSplit, zip, colorChangePlan, surfaceZ, isInlay, usesInserts, filamentOf, FILAMENTS, FILAMENT_NAMES, threeMf,
