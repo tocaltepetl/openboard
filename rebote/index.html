@@ -92,6 +92,8 @@
   #gameLog { margin: 6px 0 0; padding-left: 20px; font-size: 12px; font-variant-numeric: tabular-nums; max-height: 180px; overflow: auto; }
   #gameLog li.skip { color: var(--muted); }
   @keyframes pulse { 50% { opacity: .35; } }
+  @keyframes trailFade { from { opacity: .75; } to { opacity: 0; } }
+  .trail { animation: trailFade 2s ease-in forwards; }
   .goal-ring { animation: pulse 1.2s ease-in-out infinite; }
   .arrows { display: grid; grid-template-columns: repeat(3, 38px); gap: 4px; justify-content: center; }
   .arrows button { padding: 4px 0; }
@@ -490,6 +492,15 @@
     parts.push(`<path d="${d}" stroke="var(--wall)" stroke-width="${wt}" stroke-linecap="square"/>`);
 
     // Robots
+    // Trazas: el camino de cada movimiento se desvanece (el retraso negativo mantiene la animación al redibujar)
+    const now = performance.now();
+    trails = trails.filter((tr) => now - tr.t < TRAIL_MS);
+    if (ui.showRobots || ui.game) for (const tr of trails) {
+      const pts = tr.path.map(([r, c]) => `${c + 0.5},${r + 0.5}`).join(' ');
+      parts.push(`<polyline class="trail" style="animation-delay:-${Math.round(now - tr.t)}ms" points="${pts}" fill="none" stroke="${C.ROBOTS[tr.name].hex}" stroke-width="0.16" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`);
+      const [r0, c0] = tr.path[0];
+      parts.push(`<circle class="trail" style="animation-delay:-${Math.round(now - tr.t)}ms" cx="${c0 + 0.5}" cy="${r0 + 0.5}" r="0.2" fill="none" stroke="${C.ROBOTS[tr.name].hex}" stroke-width="0.06" pointer-events="none"/>`);
+    }
     if (ui.showRobots || ui.game) for (const [name, [r, c]] of Object.entries(pr.robots)) {
       const sel = ui.tool === 'robot' && name === ui.robot;
       const dragging = drag && drag.mode === 'robot' && drag.name === name && drag.to;
@@ -580,10 +591,13 @@
   }
   const robotAt = (r, c) => Object.keys(pr.robots).find((n) => pr.robots[n][0] === r && pr.robots[n][1] === c);
 
+  const TRAIL_MS = 2000;
+  let trails = [];
   function moveRobot(dir) {
     const name = ui.robot; if (!pr.robots[name]) return;
-    const to = C.slide(curBoard(), pr.robots, name, dir);
+    const path = C.slidePath(curBoard(), pr.robots, name, dir), to = path[path.length - 1];
     if (to[0] === pr.robots[name][0] && to[1] === pr.robots[name][1]) return;
+    trails.push({ name, path, t: performance.now() });
     if (!ui.start) ui.start = JSON.stringify(pr.robots);
     checkpoint();
     pr.robots[name] = to;

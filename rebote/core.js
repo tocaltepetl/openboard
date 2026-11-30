@@ -263,8 +263,12 @@
 
   // Desliza un robot hasta chocar con un muro, una casilla bloqueada u otro robot.
   // Los espejos de otro color lo desvían 90°; los de su mismo color los atraviesa.
-  function slide(b, robots, name, dir) {
+  function slide(b, robots, name, dir) { const p = slidePath(b, robots, name, dir); return p[p.length - 1]; }
+
+  // Casillas que recorre el robot, desde la de salida hasta la de llegada (incluye los giros en espejos).
+  function slidePath(b, robots, name, dir) {
     let [r, c] = robots[name];
+    const path = [[r, c]];
     const occ = new Set(Object.entries(robots).filter(([k]) => k !== name).map(([, p]) => `${p[0]}:${p[1]}`));
     const mirrors = b.mirrors || {}, seen = new Set();
     for (;;) {
@@ -275,13 +279,14 @@
       else { nc = c + 1; edge = vKey(r, c + 1); }
       if (hasWall(b, edge) || b.blocked.has(`${nr}:${nc}`) || occ.has(`${nr}:${nc}`)) break;
       r = nr; c = nc;
+      path.push([r, c]);
       const m = mirrors[`${r}:${c}`];
       if (m && m.color !== name) dir = DEFLECT[m.dir][dir];
       const state = `${r}:${c}:${dir}`;
       if (seen.has(state)) break; // bucle entre espejos
       seen.add(state);
     }
-    return [r, c];
+    return path;
   }
 
   // Arma un tablero con 4 paneles elegidos (panel + juego), girando cada uno hasta su posición.
@@ -1234,7 +1239,7 @@ App.Console.PrintMessage("Tablero Ricochet Robots generado.\\n")
   const api = {
     COLORS, SHAPES, ROBOTS, MIRROR_COLORS, DEFAULT_PARAMS, QUADS,
     evenSize, newBoard, resetCenter, randomBoard, clampToSize, rotateCW,
-    newProject, serializeProject, deserializeProject, setSize, randomRobots, slide, compose,
+    newProject, serializeProject, deserializeProject, setSize, randomRobots, slide, slidePath, compose,
     hKey, vKey, isOuter, hasWall, allWallEdges, shapeUnit,
     buildItems, buildModel, robotItems, itemTris, trisOf, triangulate,
     stlBinary, stlFiles, robotStl, freecadMacro, isSplit, zip, colorChangePlan, surfaceZ, isInlay, usesInserts, filamentOf, FILAMENTS, FILAMENT_NAMES, threeMf,
