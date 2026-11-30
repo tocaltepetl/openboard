@@ -83,6 +83,7 @@
   .stack { display: flex; flex-direction: column; gap: 6px; }
   #gameBar { display: none; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); }
   #gameBar.on { display: grid; }
+  body[data-mode="print"] #gameBar { display: none; }
   #gameBar.solved { border-color: #2fa84f; box-shadow: inset 0 0 0 1px #2fa84f; }
   #gameIcon { width: 40px; height: 40px; }
   #gameTitle { font: 600 15px/1.25 var(--font-display); }
@@ -214,6 +215,7 @@
       <div><div id="gameTitle"></div><div id="gameSub"></div></div>
       <div id="gameBtns">
         <button id="gameRetry" title="Devuelve los robots a donde estaban al empezar este objetivo">Reintentar</button>
+        <button id="gameMin" title="Muestra cuántos movimientos tiene la solución más corta">¿Mínimo?</button>
         <button id="gameBack" title="Deshace el último movimiento (Z)">↶ Atrás</button>
         <button id="gameShow" title="Vuelve al inicio del objetivo y reproduce la solución más corta">Ver solución</button>
         <button id="gameReplay" title="Reproduce la solución óptima desde el inicio del objetivo; luego los robots vuelven a donde los dejaste">▶ Ver la óptima</button>
@@ -514,10 +516,10 @@
       const [r, c] = k.split(':').map(Number);
       const R = 0.5 * params.targetSize;
       const pts = C.shapeUnit(t.shape).map(([x, y]) => `${(c + 0.5 + x * R).toFixed(3)},${(r + 0.5 - y * R).toFixed(3)}`).join(' ');
-      const dim = goalKey() && k !== goalKey();
+      const dim = ui.mode === 'play' && goalKey() && k !== goalKey();
       parts.push(`<polygon points="${pts}" fill="${fillFor(t.color)}" stroke="rgba(0,0,0,.25)" stroke-width="0.02"${dim ? ' opacity="0.3"' : ''}/>`);
     }
-    if (goalKey()) {
+    if (ui.mode === 'play' && goalKey()) {
       const [r, c] = goalKey().split(':').map(Number);
       parts.push(`<rect class="goal-ring" x="${c + 0.04}" y="${r + 0.04}" width="0.92" height="0.92" rx="0.12" fill="none" stroke="var(--ink)" stroke-width="0.07" pointer-events="none"/>`);
     }
@@ -752,7 +754,7 @@
     g.solved = false;
     ui.moves = 0; ui.start = JSON.stringify(pr.robots);
     if (t && t.color !== 'multicolor' && pr.robots[t.color]) ui.robot = t.color;
-    g.sol = null; g.revealed = false; g.playing = false; g.hist = [];
+    g.sol = null; g.revealed = false; g.playing = false; g.hist = []; g.showMin = false;
     const token = g.token = {};
     syncPalette(); renderGame(); render();
     Solver.cancel();
@@ -820,7 +822,7 @@
       $('#gameTitle').textContent = 'Partida terminada';
       const best = done.filter((e) => e.opt != null && e.moves <= e.opt).length;
       $('#gameSub').textContent = `${done.length} de ${log.length} objetivos logrados · ${best} con la solución óptima · ${total} movimientos en total` + (done.length ? ` · media ${(total / done.length).toFixed(1)}` : '');
-      $('#gameRetry').hidden = true; $('#gameNext').hidden = true; $('#gameShow').hidden = true; $('#gameReplay').hidden = true; $('#gameBack').hidden = true;
+      $('#gameRetry').hidden = true; $('#gameNext').hidden = true; $('#gameShow').hidden = true; $('#gameReplay').hidden = true; $('#gameBack').hidden = true; $('#gameMin').hidden = true;
       $('#gameSol').classList.remove('on');
       $('#gameEnd').textContent = 'Cerrar';
       return;
@@ -830,7 +832,7 @@
     $('#gameTitle').textContent = t ? (t.color === 'multicolor' ? `Cualquier robot al ${targetName(t)}` : `Robot ${ROBOT_NAMES[t.color]} al ${targetName(t)}`) : '';
     const s = g.sol, opt = s && s.status === 'solved' ? s.moves.length : null;
     const pl = (k) => `${k} movimiento${k === 1 ? '' : 's'}`;
-    const info = !s ? 'buscando la solución…' : opt != null ? `se puede en ${pl(opt)}` : s.status === 'timeout' ? `muy difícil: no se encontró en ${s.depth + 1} o menos` : '';
+    const info = !s ? 'buscando la solución…' : opt != null ? (g.showMin ? `se puede en ${pl(opt)}` : 'tiene solución') : s.status === 'timeout' ? `muy difícil: no se encontró en ${s.depth + 1} o menos` : '';
     $('#gameSub').textContent = g.solved
       ? (g.revealed ? `Solución en ${pl(opt)} · objetivo ${g.i + 1} de ${g.deck.length}`
         : `¡Llegó en ${pl(g.myMoves)}!${opt != null ? (g.myMoves <= opt ? ' Es la solución óptima.' : ` La óptima era de ${opt}.`) : ''} · objetivo ${g.i + 1} de ${g.deck.length}`)
@@ -839,8 +841,9 @@
     $('#gameShow').hidden = g.solved || opt == null;
     $('#gameReplay').hidden = !g.solved || g.revealed || opt == null;
     $('#gameBack').hidden = g.solved;
+    $('#gameMin').hidden = g.solved || g.showMin || opt == null;
     $('#gameBack').disabled = !g.hist.length;
-    for (const id of ['gameRetry', 'gameShow', 'gameReplay', 'gameBack', 'gameNext', 'gameEnd']) if (g.playing) $('#' + id).disabled = true; else if (id !== 'gameBack') $('#' + id).disabled = false;
+    for (const id of ['gameRetry', 'gameMin', 'gameShow', 'gameReplay', 'gameBack', 'gameNext', 'gameEnd']) if (g.playing) $('#' + id).disabled = true; else if (id !== 'gameBack') $('#' + id).disabled = false;
     const showSol = (g.revealed || g.solved) && opt != null;
     $('#gameSol').classList.toggle('on', showSol);
     if (showSol) $('#gameSol').innerHTML = 'Solución óptima: ' + s.moves.map((m) => `<span style="color:${C.ROBOTS[m.robot].hex};font-weight:700">●${DIR_ARROW[m.dir]}</span>`).join(' ');
@@ -880,6 +883,7 @@
     }
   }
   $('#gameBack').onclick = undoMove;
+  $('#gameMin').onclick = () => { if (ui.game) { ui.game.showMin = true; renderGame(); } };
   $('#gameStart').onclick = startGame;
   $('#gameNext').onclick = () => nextRound(true);
   $('#gameRetry').onclick = () => { if (!ui.game || ui.game.solved) return; pr.robots = JSON.parse(ui.start); ui.moves = 0; ui.game.hist = []; changed(); renderGame(); };
@@ -1025,7 +1029,7 @@
     if (ui.game && (e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) { e.preventDefault(); return; }
     if ((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey) { e.preventDefault(); $('#undo').click(); }
     else if ((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); $('#redo').click(); }
-    else if (ui.game && ui.game.playing) return;
+    else if ((ui.game && ui.game.playing) || ui.mode === 'print') return;
     else if (k === 'z' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); undoMove(); }
     else if (ui.tool === 'robot' && e.key.startsWith('Arrow')) { e.preventDefault(); moveRobot(e.key.slice(5).toLowerCase()); }
     else if (ui.tool === 'robot' && '12345'.includes(e.key)) { ui.robot = Object.keys(C.ROBOTS)[+e.key - 1]; syncPalette(); render(); }
