@@ -51,6 +51,7 @@
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .grid5 button { padding: 6px 0; min-width: 0; }
   .tool { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
   .tool small { color: var(--muted); font-size: 11px; }
   .swatch { width: 100%; height: 26px; border-radius: 7px; }
@@ -80,6 +81,18 @@
   .hint code { font-family: ui-monospace, monospace; font-size: 12px; background: var(--line); padding: 1px 4px; border-radius: 3px; display: inline-block; }
   #colorWarn p { margin: 4px 0; }
   .stack { display: flex; flex-direction: column; gap: 6px; }
+  #gameBar { display: none; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); }
+  #gameBar.on { display: grid; }
+  #gameBar.solved { border-color: #2fa84f; box-shadow: inset 0 0 0 1px #2fa84f; }
+  #gameIcon { width: 40px; height: 40px; }
+  #gameTitle { font: 600 15px/1.25 var(--font-display); }
+  #gameSub { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #gameBar.solved #gameSub { color: #23863f; font-weight: 600; }
+  #gameBtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  #gameLog { margin: 6px 0 0; padding-left: 20px; font-size: 12px; font-variant-numeric: tabular-nums; max-height: 180px; overflow: auto; }
+  #gameLog li.skip { color: var(--muted); }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .goal-ring { animation: pulse 1.2s ease-in-out infinite; }
   .arrows { display: grid; grid-template-columns: repeat(3, 38px); gap: 4px; justify-content: center; }
   .arrows button { padding: 4px 0; }
   @media (max-width: 1100px) { main { grid-template-columns: minmax(0, 1fr); height: auto; } #boardWrap { height: min(90vw, 80vh); } }
@@ -144,6 +157,10 @@
         <button id="resetMoves">Volver al inicio</button>
         <button id="randomRobots">Robots al azar</button>
       </div>
+      <h2>Partida</h2>
+      <button class="primary" id="gameStart" style="width:100%">Empezar partida</button>
+      <p class="hint" id="gameHint">Saca los objetivos de este tablero en orden aleatorio. Lleva al objetivo el robot de su color (al vórtice multicolor, cualquiera) y se detecta solo cuando llega. Los robots se quedan donde terminan, como en el juego de mesa.</p>
+      <ol id="gameLog"></ol>
     </div>
 
     <h2>Tablero</h2>
@@ -174,6 +191,15 @@
 
   <section class="panel" id="center">
     <div id="comboBar"></div>
+    <div id="gameBar">
+      <svg id="gameIcon" viewBox="-1.2 -1.2 2.4 2.4"></svg>
+      <div><div id="gameTitle"></div><div id="gameSub"></div></div>
+      <div id="gameBtns">
+        <button id="gameRetry" title="Devuelve los robots a donde estaban al empezar este objetivo">Reintentar</button>
+        <button id="gameNext" class="primary">Siguiente</button>
+        <button id="gameEnd">Terminar</button>
+      </div>
+    </div>
     <div id="boardWrap"><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg></div>
     <div id="viewNote"></div>
   </section>
@@ -303,7 +329,7 @@
   if ((params.paramsRev || 0) < 5) { params.paramsRev = 5; store.set(LS_PARAMS, JSON.stringify(params)); }
   delete params.sides; delete params.joinType;
 
-  const ui = { showRobots: store.get('rr-show-robots') !== '0', view: 'A', tool: 'wall', color: 'rojo', shape: 'circulo', robot: 'rojo', mcolor: 'rojo', mdir: '/', hover: null, moves: 0, start: null };
+  const ui = { game: null, showRobots: store.get('rr-show-robots') !== '0', view: 'A', tool: 'wall', color: 'rojo', shape: 'circulo', robot: 'rojo', mcolor: 'rojo', mdir: '/', hover: null, moves: 0, start: null };
   const undoStack = [], redoStack = [];
   const snap = () => JSON.stringify(C.serializeProject(pr));
   function checkpoint() { undoStack.push(snap()); if (undoStack.length > 300) undoStack.shift(); redoStack.length = 0; }
@@ -345,17 +371,24 @@
     $('#mirrorOpts').style.display = ui.tool === 'mirror' ? '' : 'none';
     document.querySelectorAll('[data-tool]').forEach((b) => {
       b.classList.toggle('on', b.dataset.tool === ui.tool);
-      b.disabled = !editable() && b.dataset.tool !== 'robot';
+      b.disabled = (!editable() || ui.game) && b.dataset.tool !== 'robot';
     });
     document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === ui.view));
     $('#targetOpts').style.display = ui.tool === 'target' ? '' : 'none';
     $('#robotOpts').style.display = ui.tool === 'robot' ? '' : 'none';
     $('#showRobots').checked = ui.showRobots;
+    $('#showRobots').disabled = !!ui.game;
+    $('#undo').disabled = $('#redo').disabled = !!ui.game;
+    $('#gameStart').textContent = ui.game ? 'Partida en curso' : 'Empezar partida';
+    $('#gameStart').disabled = !!ui.game;
+    $('#resetMoves').style.display = ui.game ? 'none' : '';
     document.querySelector('[data-tool="robot"]').style.display = ui.showRobots ? '' : 'none';
-    ['random', 'clearWalls', 'clearAll', 'resetCenter', 'copyToOther', 'swapSides'].forEach((id) => { $('#' + id).disabled = !editable() && id !== 'swapSides'; });
+    ['random', 'clearWalls', 'clearAll', 'resetCenter', 'copyToOther', 'swapSides'].forEach((id) => { $('#' + id).disabled = !!ui.game || (!editable() && id !== 'swapSides'); });
+    $('#size').disabled = !!ui.game;
     $('#copyToOther').textContent = ui.view === 'B' ? 'Copiar al juego A' : 'Copiar al juego B';
     $('#comboBar').style.display = ui.view === 'combo' ? 'grid' : 'none';
     $('#moves').textContent = `Movimientos: ${ui.moves}`;
+    if (ui.game && !ui.game.over) renderGame();
   }
   $('#colors').addEventListener('click', (e) => { const b = e.target.closest('[data-color]'); if (b) { ui.color = b.dataset.color; syncPalette(); } });
   $('#shapes').addEventListener('click', (e) => { const b = e.target.closest('[data-shape]'); if (b) { ui.shape = b.dataset.shape; syncPalette(); } });
@@ -370,6 +403,7 @@
   $('#tools').addEventListener('click', (e) => { const b = e.target.closest('[data-tool]'); if (b && !b.disabled) { ui.tool = b.dataset.tool; syncPalette(); render(); } });
   $('#views').addEventListener('click', (e) => {
     const b = e.target.closest('[data-view]'); if (!b) return;
+    if (b.dataset.view !== ui.view) endGame(false);
     ui.view = b.dataset.view;
     if (!editable()) ui.tool = ui.showRobots ? 'robot' : null;
     else if (!ui.tool) ui.tool = 'wall';
@@ -438,7 +472,12 @@
       const [r, c] = k.split(':').map(Number);
       const R = 0.5 * params.targetSize;
       const pts = C.shapeUnit(t.shape).map(([x, y]) => `${(c + 0.5 + x * R).toFixed(3)},${(r + 0.5 - y * R).toFixed(3)}`).join(' ');
-      parts.push(`<polygon points="${pts}" fill="${fillFor(t.color)}" stroke="rgba(0,0,0,.25)" stroke-width="0.02"/>`);
+      const dim = goalKey() && k !== goalKey();
+      parts.push(`<polygon points="${pts}" fill="${fillFor(t.color)}" stroke="rgba(0,0,0,.25)" stroke-width="0.02"${dim ? ' opacity="0.3"' : ''}/>`);
+    }
+    if (goalKey()) {
+      const [r, c] = goalKey().split(':').map(Number);
+      parts.push(`<rect class="goal-ring" x="${c + 0.04}" y="${r + 0.04}" width="0.92" height="0.92" rx="0.12" fill="none" stroke="var(--ink)" stroke-width="0.07" pointer-events="none"/>`);
     }
     for (const [k, m] of Object.entries(board.mirrors || {})) {
       const [r, c] = k.split(':').map(Number), i = 0.14;
@@ -451,7 +490,7 @@
     parts.push(`<path d="${d}" stroke="var(--wall)" stroke-width="${wt}" stroke-linecap="square"/>`);
 
     // Robots
-    if (ui.showRobots) for (const [name, [r, c]] of Object.entries(pr.robots)) {
+    if (ui.showRobots || ui.game) for (const [name, [r, c]] of Object.entries(pr.robots)) {
       const sel = ui.tool === 'robot' && name === ui.robot;
       const dragging = drag && drag.mode === 'robot' && drag.name === name && drag.to;
       const [rr, cc] = dragging ? drag.to : [r, c];
@@ -549,8 +588,99 @@
     checkpoint();
     pr.robots[name] = to;
     ui.moves++;
+    checkGoal(name);
     syncPalette(); changed();
   }
+
+  // ---------- Partida ----------
+  const ROBOT_NAMES = { rojo: 'rojo', verde: 'verde', azul: 'azul', amarillo: 'amarillo', plata: 'plateado' };
+  const SHAPE_NAMES = { circulo: 'círculo', triangulo: 'triángulo', cuadrado: 'cuadrado', hexagono: 'hexágono', estrella: 'estrella', vortice: 'vórtice' };
+  const COLOR_ADJ = { rojo: 'rojo', verde: 'verde', azul: 'azul', amarillo: 'amarillo', multicolor: 'multicolor' };
+  function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  const goalKey = () => ui.game && !ui.game.over && ui.game.deck[ui.game.i];
+  const goalTarget = () => goalKey() && curBoard().targets[goalKey()];
+  const canReach = (t, name) => t.color === 'multicolor' || t.color === name;
+
+  function startGame() {
+    const deck = shuffle(Object.keys(curBoard().targets));
+    if (!deck.length) { $('#gameHint').textContent = 'Este tablero no tiene objetivos: coloca algunos primero.'; return; }
+    ui.game = { deck, i: 0, log: [], solved: false };
+    ui.tool = 'robot';
+    startRound();
+  }
+  function startRound() {
+    const g = ui.game, t = goalTarget();
+    g.solved = false;
+    ui.moves = 0; ui.start = JSON.stringify(pr.robots);
+    if (t && t.color !== 'multicolor' && pr.robots[t.color]) ui.robot = t.color;
+    syncPalette(); renderGame(); render();
+  }
+  function checkGoal(name) {
+    const g = ui.game, t = goalTarget();
+    if (!g || g.solved || !t || !canReach(t, name)) return;
+    const [r, c] = pr.robots[name];
+    if (`${r}:${c}` !== goalKey()) return;
+    g.solved = true;
+    g.log.push({ t, robot: name, moves: ui.moves });
+    renderGame();
+  }
+  function nextRound(skipped) {
+    const g = ui.game; if (!g) return;
+    if (skipped && !g.solved) g.log.push({ t: goalTarget(), moves: null });
+    g.i++;
+    if (g.i >= g.deck.length) { g.over = true; syncPalette(); renderGame(); render(); return; }
+    startRound();
+  }
+  function endGame(show = true) {
+    if (!ui.game) return;
+    if (show && ui.game.log.length) ui.game.over = true; else ui.game = null;
+    renderGame();
+    ui.moves = 0; ui.start = null;
+    syncPalette(); render();
+  }
+  function targetIcon(t) {
+    const pts = C.shapeUnit(t.shape).map(([x, y]) => `${x.toFixed(3)},${(-y).toFixed(3)}`).join(' ');
+    return `<defs><linearGradient id="gIconGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e0393e"/><stop offset=".25" stop-color="#e0393e"/><stop offset=".25" stop-color="#f2c230"/><stop offset=".5" stop-color="#f2c230"/>
+      <stop offset=".5" stop-color="#2fa84f"/><stop offset=".75" stop-color="#2fa84f"/><stop offset=".75" stop-color="#2d6fd8"/><stop offset="1" stop-color="#2d6fd8"/></linearGradient></defs>
+      <polygon points="${pts}" fill="${t.color === 'multicolor' ? 'url(#gIconGrad)' : C.COLORS[t.color].hex}" stroke="rgba(0,0,0,.3)" stroke-width="0.05"/>`;
+  }
+  const targetName = (t) => `${SHAPE_NAMES[t.shape] || t.shape} ${COLOR_ADJ[t.color]}`;
+  function renderGame() {
+    const g = ui.game, bar = $('#gameBar');
+    bar.classList.toggle('on', !!g);
+    bar.classList.toggle('solved', !!(g && (g.solved || g.over)));
+    const log = g ? g.log : [];
+    $('#gameLog').replaceChildren(...log.map((e) => {
+      const li = document.createElement('li');
+      li.textContent = `${targetName(e.t)}: ` + (e.moves == null ? 'saltado' : `${e.moves} mov.${e.robot && e.t.color === 'multicolor' ? ` (robot ${ROBOT_NAMES[e.robot]})` : ''}`);
+      if (e.moves == null) li.className = 'skip';
+      return li;
+    }));
+    if (!g) return;
+    if (g.over) {
+      const done = log.filter((e) => e.moves != null), total = done.reduce((s, e) => s + e.moves, 0);
+      $('#gameIcon').innerHTML = '<text x="0" y="0.45" text-anchor="middle" font-size="1.4">🏁</text>';
+      $('#gameTitle').textContent = 'Partida terminada';
+      $('#gameSub').textContent = `${done.length} de ${log.length} objetivos logrados · ${total} movimientos en total` + (done.length ? ` · media ${(total / done.length).toFixed(1)}` : '');
+      $('#gameRetry').hidden = true; $('#gameNext').hidden = true;
+      $('#gameEnd').textContent = 'Cerrar';
+      return;
+    }
+    const t = goalTarget();
+    $('#gameIcon').innerHTML = t ? targetIcon(t) : '';
+    $('#gameTitle').textContent = t ? (t.color === 'multicolor' ? `Cualquier robot al ${targetName(t)}` : `Robot ${ROBOT_NAMES[t.color]} al ${targetName(t)}`) : '';
+    $('#gameSub').textContent = g.solved
+      ? `¡Llegó en ${ui.moves} movimiento${ui.moves === 1 ? '' : 's'}! · objetivo ${g.i + 1} de ${g.deck.length}`
+      : `Objetivo ${g.i + 1} de ${g.deck.length} · ${ui.moves} movimiento${ui.moves === 1 ? '' : 's'}`;
+    $('#gameRetry').hidden = g.solved; $('#gameNext').hidden = false;
+    $('#gameNext').textContent = g.solved ? (g.i + 1 < g.deck.length ? 'Siguiente objetivo' : 'Ver resultado') : 'Saltar';
+    $('#gameEnd').textContent = 'Terminar';
+  }
+  $('#gameStart').onclick = startGame;
+  $('#gameNext').onclick = () => nextRound(true);
+  $('#gameRetry').onclick = () => { if (!ui.game || ui.game.solved) return; pr.robots = JSON.parse(ui.start); ui.moves = 0; changed(); renderGame(); };
+  $('#gameEnd').onclick = () => { if (ui.game && ui.game.over) { ui.game = null; renderGame(); syncPalette(); render(); } else endGame(true); };
 
   let drag = null;
   svg.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -560,7 +690,7 @@
     if (ui.tool === 'robot') {
       const cell = cellAt(x, y); if (!cell) return;
       const who = robotAt(...cell);
-      if (who) { ui.robot = who; drag = { mode: 'robot', name: who, to: null }; syncPalette(); render(); return; }
+      if (who) { ui.robot = who; if (!ui.game) drag = { mode: 'robot', name: who, to: null }; syncPalette(); render(); return; }
       const [r, c] = pr.robots[ui.robot] || [];
       if (r === cell[0] && c !== cell[1]) moveRobot(cell[1] > c ? 'right' : 'left');
       else if (c === cell[1] && r !== cell[0]) moveRobot(cell[0] > r ? 'down' : 'up');
@@ -658,7 +788,7 @@
     if (!ui.start) return;
     checkpoint(); pr.robots = JSON.parse(ui.start); ui.start = null; ui.moves = 0; syncPalette(); changed();
   };
-  $('#randomRobots').onclick = () => { checkpoint(); pr.robots = C.randomRobots(curBoard()); ui.start = null; ui.moves = 0; syncPalette(); changed(); };
+  $('#randomRobots').onclick = () => { checkpoint(); pr.robots = C.randomRobots(curBoard()); ui.start = ui.game ? JSON.stringify(pr.robots) : null; ui.moves = 0; if (ui.game) ui.game.solved = false; syncPalette(); changed(); };
 
   // ---------- Controles del tablero ----------
   $('#size').value = pr.n;
@@ -686,6 +816,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.target.matches('input, select')) return;
     const k = e.key.toLowerCase();
+    if (ui.game && (e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) { e.preventDefault(); return; }
     if ((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey) { e.preventDefault(); $('#undo').click(); }
     else if ((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); $('#redo').click(); }
     else if (ui.tool === 'robot' && e.key.startsWith('Arrow')) { e.preventDefault(); moveRobot(e.key.slice(5).toLowerCase()); }
