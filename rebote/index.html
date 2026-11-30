@@ -89,6 +89,9 @@
   #gameTitle { font: 600 15px/1.25 var(--font-display); }
   #gameSub { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   #gameBar.solved #gameSub { color: #23863f; font-weight: 600; }
+  #gameSub .eye { border: 0; background: none; padding: 0 3px; margin-left: 2px; vertical-align: -3px; color: var(--muted); box-shadow: none; }
+  #gameSub .eye:hover { color: var(--ink); }
+  #gameSub .min-val { color: var(--ink); font-weight: 600; letter-spacing: .02em; }
   #gameBtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   #gameLog { margin: 6px 0 0; padding-left: 20px; font-size: 12px; font-variant-numeric: tabular-nums; max-height: 180px; overflow: auto; }
   #gameLog li.skip { color: var(--muted); }
@@ -215,7 +218,6 @@
       <div><div id="gameTitle"></div><div id="gameSub"></div></div>
       <div id="gameBtns">
         <button id="gameRetry" title="Devuelve los robots a donde estaban al empezar este objetivo">Reintentar</button>
-        <button id="gameMin" title="Muestra cuántos movimientos tiene la solución más corta">¿Mínimo?</button>
         <button id="gameBack" title="Deshace el último movimiento (Z)">↶ Atrás</button>
         <button id="gameShow" title="Vuelve al inicio del objetivo y reproduce la solución más corta">Ver solución</button>
         <button id="gameReplay" title="Reproduce la solución óptima desde el inicio del objetivo; luego los robots vuelven a donde los dejaste">▶ Ver la óptima</button>
@@ -822,7 +824,7 @@
       $('#gameTitle').textContent = 'Partida terminada';
       const best = done.filter((e) => e.opt != null && e.moves <= e.opt).length;
       $('#gameSub').textContent = `${done.length} de ${log.length} objetivos logrados · ${best} con la solución óptima · ${total} movimientos en total` + (done.length ? ` · media ${(total / done.length).toFixed(1)}` : '');
-      $('#gameRetry').hidden = true; $('#gameNext').hidden = true; $('#gameShow').hidden = true; $('#gameReplay').hidden = true; $('#gameBack').hidden = true; $('#gameMin').hidden = true;
+      $('#gameRetry').hidden = true; $('#gameNext').hidden = true; $('#gameShow').hidden = true; $('#gameReplay').hidden = true; $('#gameBack').hidden = true;
       $('#gameSol').classList.remove('on');
       $('#gameEnd').textContent = 'Cerrar';
       return;
@@ -832,8 +834,11 @@
     $('#gameTitle').textContent = t ? (t.color === 'multicolor' ? `Cualquier robot al ${targetName(t)}` : `Robot ${ROBOT_NAMES[t.color]} al ${targetName(t)}`) : '';
     const s = g.sol, opt = s && s.status === 'solved' ? s.moves.length : null;
     const pl = (k) => `${k} movimiento${k === 1 ? '' : 's'}`;
-    const info = !s ? 'buscando la solución…' : opt != null ? (g.showMin ? `se puede en ${pl(opt)}` : 'tiene solución') : s.status === 'timeout' ? `muy difícil: no se encontró en ${s.depth + 1} o menos` : '';
-    $('#gameSub').textContent = g.solved
+    const EYE = '<path d="M1 8s2.6-5 7-5 7 5 7 5-2.6 5-7 5-7-5-7-5z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/>';
+    const EYE_OFF = EYE + '<path d="M2.5 13.5l11-11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>';
+    const eye = `<button class="eye" title="${g.showMin ? 'Ocultar' : 'Mostrar'} el mínimo de movimientos" aria-label="${g.showMin ? 'Ocultar' : 'Mostrar'} el mínimo"><svg viewBox="0 0 16 16" width="15" height="15">${g.showMin ? EYE_OFF : EYE}</svg></button>`;
+    const info = !s ? 'buscando la solución…' : opt != null ? `mínimo: <b class="min-val">${g.showMin ? opt : '••'}</b>${eye}` : s.status === 'timeout' ? `muy difícil: no se encontró en ${s.depth + 1} o menos` : '';
+    $('#gameSub').innerHTML = g.solved
       ? (g.revealed ? `Solución en ${pl(opt)} · objetivo ${g.i + 1} de ${g.deck.length}`
         : `¡Llegó en ${pl(g.myMoves)}!${opt != null ? (g.myMoves <= opt ? ' Es la solución óptima.' : ` La óptima era de ${opt}.`) : ''} · objetivo ${g.i + 1} de ${g.deck.length}`)
       : `Objetivo ${g.i + 1} de ${g.deck.length} · ${pl(ui.moves)} · ${info}` + (g.notice ? ` · ${g.notice}` : '');
@@ -841,9 +846,8 @@
     $('#gameShow').hidden = g.solved || opt == null;
     $('#gameReplay').hidden = !g.solved || g.revealed || opt == null;
     $('#gameBack').hidden = g.solved;
-    $('#gameMin').hidden = g.solved || g.showMin || opt == null;
     $('#gameBack').disabled = !g.hist.length;
-    for (const id of ['gameRetry', 'gameMin', 'gameShow', 'gameReplay', 'gameBack', 'gameNext', 'gameEnd']) if (g.playing) $('#' + id).disabled = true; else if (id !== 'gameBack') $('#' + id).disabled = false;
+    for (const id of ['gameRetry', 'gameShow', 'gameReplay', 'gameBack', 'gameNext', 'gameEnd']) if (g.playing) $('#' + id).disabled = true; else if (id !== 'gameBack') $('#' + id).disabled = false;
     const showSol = (g.revealed || g.solved) && opt != null;
     $('#gameSol').classList.toggle('on', showSol);
     if (showSol) $('#gameSol').innerHTML = 'Solución óptima: ' + s.moves.map((m) => `<span style="color:${C.ROBOTS[m.robot].hex};font-weight:700">●${DIR_ARROW[m.dir]}</span>`).join(' ');
@@ -883,7 +887,7 @@
     }
   }
   $('#gameBack').onclick = undoMove;
-  $('#gameMin').onclick = () => { if (ui.game) { ui.game.showMin = true; renderGame(); } };
+  $('#gameSub').addEventListener('click', (e) => { if (e.target.closest('.eye') && ui.game) { ui.game.showMin = !ui.game.showMin; renderGame(); } });
   $('#gameStart').onclick = startGame;
   $('#gameNext').onclick = () => nextRound(true);
   $('#gameRetry').onclick = () => { if (!ui.game || ui.game.solved) return; pr.robots = JSON.parse(ui.start); ui.moves = 0; ui.game.hist = []; changed(); renderGame(); };
