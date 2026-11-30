@@ -1030,7 +1030,8 @@
   // ---------- En línea ----------
   // El anfitrión (quien crea la sala) lleva la partida y envía el estado completo; los demás lo dibujan y
   // le mandan sus apuestas y, cuando les toca demostrar, sus movimientos. Dentro de claude.ai usa la
-  // capacidad `room`; fuera (para probar en local) usa un BroadcastChannel entre pestañas del navegador.
+  // capacidad `room`; fuera, WebRTC (peerNet). Con ?net=local o desde file:// usa un BroadcastChannel entre
+  // pestañas del mismo navegador.
   function localNet(name) {
     const ch = new BroadcastChannel('rr-net-' + name), me = Math.random().toString(36).slice(2, 10);
     const hs = {}, others = new Map();
@@ -1074,11 +1075,130 @@
       leave() { nr.leave().catch(() => {}); },
     };
   }
-  async function openNet(code) {
+  // Fuera de claude.ai (p. ej. en GitHub Pages): WebRTC con PeerJS. El anfitrión registra el id de la sala
+  // en el servidor público de PeerJS y cada invitado abre una conexión directa con él (estrella): el anfitrión
+  // reparte la lista de presentes y sus propios mensajes; los invitados sólo le hablan a él.
+  const PEER_PREFIX = 'rebote-v1-';
+  let peerLib = null;
+  function loadPeerJs() {
+    if (window.Peer) return Promise.resolve(window.Peer);
+    return peerLib ||= new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+      s.onload = () => (window.Peer ? res(window.Peer) : rej(new Error('peerjs')));
+      s.onerror = () => { peerLib = null; rej(new Error('peerjs')); };
+      document.head.appendChild(s);
+    });
+  }
+  const cleanPres = (p) => (p && typeof p === 'object' ? { name: String(p.name ?? '').slice(0, 20), role: p.role === 'host' ? 'host' : 'client', code: String(p.code ?? '').slice(0, 8) } : {});
+  function peerNet(Peer, code, role) {
+    return new Promise((resolve) => {
+      const hostId = PEER_PREFIX + code.toLowerCase();
+      const peer = role === 'host' ? new Peer(hostId) : new Peer();
+      const hs = {}, others = new Map(), conns = new Map(); // anfitrión: id → {presence, seen} / DataConnection
+      let pres = {}, cbs = [], me = null, hostConn = null, hostSeen = 0, hostList = [], settled = false, closed = false, hb = null;
+      const fire = () => cbs.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
+      const deliver = (topic, data, from, sameTab) => (hs[topic] || []).forEach((f) => f({ topic, data, peer: from, sameTab }));
+      const fail = (txt) => { if (settled) return; settled = true; try { peer.destroy(); } catch { /* */ } $('#netInfo').textContent = txt; resolve(null); };
+      const list = () => [{ peer: me, presence: pres }, ...[...others].map(([peer, v]) => ({ peer, presence: v.presence }))];
+      const sendAll = (m) => conns.forEach((c) => { if (c.open) try { c.send(m); } catch { /* */ } });
+      const api = {
+        kind: 'peer',
+        emit(topic, data) {
+          const d = JSON.parse(JSON.stringify(data ?? null));
+          if (role === 'host') sendAll({ t: 'msg', topic, data: d });
+          else if (hostConn && hostConn.open) try { hostConn.send({ t: 'msg', topic, data: d }); } catch { /* */ }
+          queueMicrotask(() => deliver(topic, d, me, true));
+        },
+        on(topic, fn) { (hs[topic] ||= []).push(fn); return () => { hs[topic] = hs[topic].filter((x) => x !== fn); }; },
+        presence(p) {
+          pres = { ...pres, ...p };
+          if (role === 'host') sendAll({ t: 'peers', list: list() });
+          else if (hostConn && hostConn.open) try { hostConn.send({ t: 'pres', presence: pres }); } catch { /* */ }
+          fire();
+        },
+        peers() {
+          if (role === 'host') return list().map((x) => ({ ...x, isMe: x.peer === me }));
+          const rest = Date.now() - hostSeen < 8000 ? hostList.filter((x) => x.peer !== me) : [];
+          return [{ peer: me, presence: pres, isMe: true }, ...rest.map((x) => ({ peer: x.peer, presence: x.presence, isMe: false }))];
+        },
+        onPeers(fn) { cbs.push(fn); setTimeout(fn, 0); return () => { cbs = cbs.filter((x) => x !== fn); }; },
+        me: () => me,
+        leave() { closed = true; clearInterval(hb); try { peer.destroy(); } catch { /* */ } },
+      };
+      peer.on('error', (e) => {
+        const t = e && e.type;
+        if (!settled) fail(t === 'unavailable-id' ? 'Ese código ya está en uso; crea la sala otra vez.'
+          : t === 'peer-unavailable' ? 'No hay ninguna sala con ese código.'
+          : t === 'browser-incompatible' ? 'Este navegador no permite el juego en línea.'
+          : 'No se pudo conectar (' + (t || 'error') + ').');
+        else console.warn('peerjs', t);
+      });
+      peer.on('disconnected', () => { if (!closed) setTimeout(() => { if (!closed && peer.disconnected && !peer.destroyed) peer.reconnect(); }, 1000); });
+      peer.on('open', (id) => {
+        me = id;
+        if (role === 'host') {
+          peer.on('connection', (c) => {
+            c.on('data', (m) => {
+              if (!m || typeof m !== 'object') return;
+              if (m.t === 'pres') {
+                const prev = others.get(c.peer), np = { ...cleanPres(m.presence), role: 'client' };
+                others.set(c.peer, { presence: np, seen: Date.now() });
+                conns.set(c.peer, c);
+                if (!prev || JSON.stringify(prev.presence) !== JSON.stringify(np)) { sendAll({ t: 'peers', list: list() }); fire(); }
+              } else if (m.t === 'msg' && typeof m.topic === 'string' && others.has(c.peer)) {
+                others.get(c.peer).seen = Date.now();
+                deliver(m.topic, m.data, c.peer, false);
+              }
+            });
+            const drop = () => { if (conns.get(c.peer) === c) { conns.delete(c.peer); others.delete(c.peer); sendAll({ t: 'peers', list: list() }); fire(); } };
+            c.on('close', drop); c.on('error', drop);
+          });
+          hb = setInterval(() => {
+            let gone = false;
+            for (const [k, v] of others) if (Date.now() - v.seen > 7000) { others.delete(k); try { conns.get(k).close(); } catch { /* */ } conns.delete(k); gone = true; }
+            sendAll({ t: 'peers', list: list() });
+            if (gone) fire();
+          }, 2000);
+          settled = true; resolve(api);
+        } else {
+          const c = hostConn = peer.connect(hostId, { reliable: true });
+          const to = setTimeout(() => fail('No hay ninguna sala con ese código.'), 10000);
+          c.on('open', () => {
+            clearTimeout(to);
+            c.send({ t: 'pres', presence: pres });
+            hb = setInterval(() => { if (c.open) try { c.send({ t: 'pres', presence: pres }); } catch { /* */ } fire(); }, 2000);
+            if (!settled) { settled = true; resolve(api); }
+          });
+          c.on('data', (m) => {
+            if (!m || typeof m !== 'object') return;
+            hostSeen = Date.now();
+            if (m.t === 'peers' && Array.isArray(m.list)) {
+              hostList = m.list.slice(0, 12).filter((x) => x && typeof x.peer === 'string')
+                .map((x) => ({ peer: x.peer, presence: x.peer === hostId ? { ...cleanPres(x.presence), role: 'host' } : { ...cleanPres(x.presence), role: 'client' } }));
+              fire();
+            } else if (m.t === 'msg' && typeof m.topic === 'string') deliver(m.topic, m.data, hostId, false);
+          });
+          c.on('close', () => { hostSeen = 0; hostList = []; fire(); });
+        }
+      });
+    });
+  }
+  async function openNet(code, role) {
     const name = 'rebote-' + code.toLowerCase();
     let room = null;
     if (window.claude && typeof window.claude.use === 'function') { try { room = await window.claude.use('room'); } catch { room = null; } }
     if (room) { try { return roomNet(await room.join(name)); } catch (e) { $('#netInfo').textContent = 'No se pudo entrar a la sala (' + ((e && e.code) || 'error') + ').'; return null; } }
+    if (window.claude) { $('#netInfo').textContent = 'Aquí no está disponible el juego en línea.'; return null; }
+    const forceLocal = /[?&]net=local\b/.test(location.search) || location.protocol === 'file:';
+    if (!forceLocal) {
+      $('#netInfo').textContent = 'Conectando…';
+      let Peer = null;
+      try { Peer = await loadPeerJs(); } catch { Peer = null; }
+      if (Peer) return peerNet(Peer, code, role);
+      $('#netInfo').textContent = 'No se pudo cargar la conexión en línea (¿sin internet?).';
+      return null;
+    }
     if (typeof BroadcastChannel === 'undefined') { $('#netInfo').textContent = 'Este navegador no permite el juego en línea.'; return null; }
     return localNet(name);
   }
@@ -1110,13 +1230,15 @@
     }));
     $('#netInfo').textContent = n.conn.kind === 'local'
       ? 'Prueba local: abre esta página en otra pestaña de este navegador y únete con el código.'
-      : n.role === 'host' ? 'Comparte el código: quien tenga acceso a esta página puede unirse.' : 'Esperando a que el anfitrión empiece…';
+      : n.role === 'host' ? (n.conn.kind === 'peer' ? 'Comparte el código: quien abra esta página puede unirse.' : 'Comparte el código: quien tenga acceso a esta página puede unirse.') : 'Esperando a que el anfitrión empiece…';
     if (n.role === 'client' && ui.game && !ui.game.over) $('#netInfo').textContent = '';
   }
   async function netStart(role, code) {
     if (ui.net) return;
     const name = netName(); store.set('rr-net-name', name);
-    const conn = await openNet(code); if (!conn) return;
+    if (ui.netBusy) return; ui.netBusy = true;
+    let conn; try { conn = await openNet(code, role); } finally { ui.netBusy = false; }
+    if (!conn || ui.net) { if (conn) conn.leave(); return; }
     const n = ui.net = { role, code, conn, unsub: [], hostPeer: null, seq: 0, trailId: 0, tick: null, sendT: 0, sendTimer: null };
     conn.presence({ name, role, code });
     if (role === 'host') {
