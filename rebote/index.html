@@ -499,7 +499,7 @@
       parts.push(`<rect x="${c + 0.02}" y="${r + 0.02}" width="0.96" height="0.96" rx="0.06" fill="${fill}"/>`);
     }
     if (C.isSplit(params) || ui.view === 'combo') {
-      parts.push(`<path d="M${h} 0V${N}M0 ${h}H${N}" stroke="#2d6fd8" stroke-width="0.03" stroke-dasharray="0.15 0.12" opacity=".6"/>`);
+      if (ui.mode !== 'play') parts.push(`<path d="M${h} 0V${N}M0 ${h}H${N}" stroke="#2d6fd8" stroke-width="0.03" stroke-dasharray="0.15 0.12" opacity=".6"/>`);
       // Etiquetas de pieza
       const labels = ui.view === 'combo' ? pr.combo.map((s) => `${s.side}${s.piece + 1}`) : [1, 2, 3, 4].map((n) => `${ui.view}${n}`);
       [[0, 0], [0, 1], [1, 0], [1, 1]].forEach(([qr, qc], i) => {
