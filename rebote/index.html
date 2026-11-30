@@ -37,7 +37,7 @@
   .tabs button { border: 0; border-radius: 0; border-right: 1px solid var(--line); padding: 6px 14px; }
   .tabs button:last-child { border-right: 0; }
   .tabs button.on { background: var(--ink); color: var(--on-ink); box-shadow: none; }
-  main { display: grid; grid-template-columns: 260px minmax(0, 1fr) 340px; gap: 14px; padding-block: 14px; padding-left: var(--gutter-l); padding-right: var(--gutter-r); height: calc(100vh - 55px); }
+  main { display: grid; grid-template-columns: 270px minmax(0, 1fr) 340px; gap: 14px; padding-block: 14px; padding-left: var(--gutter-l); padding-right: var(--gutter-r); height: calc(100vh - 55px); }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow: auto; min-width: 0; }
   h2 { font: 600 11px/1.3 var(--font-display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 14px 0 8px; }
   h2:first-child { margin-top: 0; }
@@ -100,25 +100,55 @@
   .goal-ring { animation: pulse 1.2s ease-in-out infinite; }
   .arrows { display: grid; grid-template-columns: repeat(3, 38px); gap: 4px; justify-content: center; }
   .arrows button { padding: 4px 0; }
+  body[data-mode="print"] main { grid-template-columns: minmax(0, 1fr) 380px; }
+  body:not([data-mode="play"]) .play-only, body:not([data-mode="design"]) .design-only,
+  body:not([data-mode="print"]) .print-only, body[data-mode="print"] .not-print { display: none !important; }
+  #modes button { font-weight: 500; }
   @media (max-width: 1100px) { main { grid-template-columns: minmax(0, 1fr); height: auto; } #boardWrap { height: min(90vw, 80vh); } }
   @media (max-width: 480px) { #comboBar { grid-template-columns: 1fr; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
-<body>
+<body data-mode="play">
 <header>
-  <h1>Taller de Tableros Rebote</h1>
+  <h1>Rebote</h1>
+  <div class="tabs" id="modes">
+    <button data-mode="play" class="on">Jugar</button>
+    <button data-mode="design">Diseñar tablero</button>
+    <button data-mode="print">Imprimir en 3D</button>
+  </div>
   <div class="tabs" id="views">
-    <button data-view="A" class="on">Juego A</button>
-    <button data-view="B">Juego B</button>
+    <button data-view="A" class="on">Tablero A</button>
+    <button data-view="B">Tablero B</button>
     <button data-view="combo">Combinación</button>
   </div>
   <span class="sp"></span>
-  <button id="undo" title="Deshacer (Ctrl+Z)">↶ Deshacer</button>
-  <button id="redo" title="Rehacer (Ctrl+Y)">↷ Rehacer</button>
+  <button id="undo" class="design-only" title="Deshacer (Ctrl+Z)">↶ Deshacer</button>
+  <button id="redo" class="design-only" title="Rehacer (Ctrl+Y)">↷ Rehacer</button>
 </header>
 <main>
-  <section class="panel">
+  <section class="panel play-only" id="playPanel">
+      <h2>Partida</h2>
+      <button class="primary" id="gameStart" style="width:100%">Empezar partida</button>
+      <p class="hint" id="gameHint">Los objetivos salen en orden aleatorio. Lleva cada uno con el robot de su color (al vórtice multicolor, cualquiera) en los menos movimientos posibles. Los robots avanzan hasta chocar con un muro u otro robot y se quedan donde terminan.</p>
+      <ol id="gameLog"></ol>
+      <h2>Robots</h2>
+      <p class="hint">Clic en un robot (o teclas 1–5) y deslízalo con las flechas o con un clic en su fila o columna. Fuera de la partida puedes arrastrarlos. Z deshace.</p>
+      <div class="grid5" id="robotBtns"></div>
+      <div class="arrows" style="margin-top:8px">
+        <span></span><button data-dir="up" title="Arriba (↑)">↑</button><span></span>
+        <button data-dir="left" title="Izquierda (←)">←</button><span></span><button data-dir="right" title="Derecha (→)">→</button>
+        <span></span><button data-dir="down" title="Abajo (↓)">↓</button><span></span>
+      </div>
+      <p class="stats" id="moves">Movimientos: 0</p>
+      <div class="grid2">
+        <button id="resetMoves">Volver al inicio</button>
+        <button id="randomRobots">Robots al azar</button>
+      </div>
+      <button id="playRandom" style="width:100%;margin-top:6px">🎲 Tablero nuevo al azar</button>
+  </section>
+
+  <section class="panel design-only" id="designPanel">
     <h2>Herramienta</h2>
     <div class="stack" id="tools">
       <button class="tool on" data-tool="wall">Muros <small>Clic cerca de un borde. Arrastra para pintar. Clic derecho borra.</small></button>
@@ -126,7 +156,6 @@
       <button class="tool" data-tool="block">Casillas bloqueadas <small>Como el bloque central.</small></button>
       <button class="tool" data-tool="mirror">Espejos diagonales <small>Paredes diagonales de color: desvían 90° a los robots de otro color; el de su color pasa.</small></button>
       <button class="tool" data-tool="erase">Borrador <small>Quita objetivos, espejos y bloqueos.</small></button>
-      <button class="tool" data-tool="robot">Robots <small>Arrastra para colocar. Clic en una casilla en línea, o flechas, para deslizar. Z deshace.</small></button>
     </div>
     <label class="chk"><input type="checkbox" id="showRobots"> Mostrar robots en el tablero</label>
 
@@ -149,24 +178,6 @@
       <p class="hint">Clic en la misma casilla otra vez la gira; clic derecho la quita.</p>
     </div>
 
-    <div id="robotOpts">
-      <h2>Robots</h2>
-      <div class="grid5" id="robotBtns"></div>
-      <div class="arrows" style="margin-top:8px">
-        <span></span><button data-dir="up" title="Arriba (↑)">↑</button><span></span>
-        <button data-dir="left" title="Izquierda (←)">←</button><span></span><button data-dir="right" title="Derecha (→)">→</button>
-        <span></span><button data-dir="down" title="Abajo (↓)">↓</button><span></span>
-      </div>
-      <p class="stats" id="moves">Movimientos: 0</p>
-      <div class="grid2">
-        <button id="resetMoves">Volver al inicio</button>
-        <button id="randomRobots">Robots al azar</button>
-      </div>
-      <h2>Partida</h2>
-      <button class="primary" id="gameStart" style="width:100%">Empezar partida</button>
-      <p class="hint" id="gameHint">Saca los objetivos de este tablero en orden aleatorio. Lleva al objetivo el robot de su color (al vórtice multicolor, cualquiera) y se detecta solo cuando llega. Los robots se quedan donde terminan, como en el juego de mesa.</p>
-      <ol id="gameLog"></ol>
-    </div>
 
     <h2>Tablero</h2>
     <label class="row">Casillas por lado <input type="number" id="size" min="4" max="32" step="2" value="16"></label>
@@ -192,7 +203,7 @@
       <button id="loadJson">Abrir .json</button>
     </div>
     <input type="file" id="fileInput" accept=".json,application/json" hidden>
-    <p class="hint">El proyecto (los dos juegos, la combinación y los robots) se guarda solo en este navegador.</p>
+    <p class="hint">El proyecto (los dos tableros, la combinación y los robots) se guarda solo en este navegador.</p>
     <p class="stats" id="stats"></p>
   </section>
 
@@ -215,9 +226,10 @@
     <div id="viewNote"></div>
   </section>
 
-  <section class="panel">
-    <h2>Vista previa 3D</h2>
+  <section class="panel" id="sidePanel">
+    <h2>Vista 3D</h2>
     <div id="preview"><div class="msg" id="previewMsg">Cargando visor 3D…</div></div>
+    <div class="print-only">
     <p class="stats" id="dims"></p>
 
     <h2>Impresión (mm)</h2>
@@ -302,6 +314,8 @@
     </div>
     <p class="stats" id="exportMsg" role="status"></p>
     <p class="hint">El robot es un solo archivo: imprímelo 5 veces, una en cada color (rojo, verde, azul, amarillo y gris/plata). La macro de FreeCAD crea los paneles, las piezas de color y el robot como sólidos editables.</p>
+    </div>
+    <p class="hint not-print">¿Quieres el tablero de verdad? En <b>Imprimir en 3D</b> lo exportas para tu impresora.</p>
   </section>
 </main>
 
@@ -340,7 +354,7 @@
   if ((params.paramsRev || 0) < 5) { params.paramsRev = 5; store.set(LS_PARAMS, JSON.stringify(params)); }
   delete params.sides; delete params.joinType;
 
-  const ui = { game: null, check: null, showRobots: store.get('rr-show-robots') !== '0', view: 'A', tool: 'wall', color: 'rojo', shape: 'circulo', robot: 'rojo', mcolor: 'rojo', mdir: '/', hover: null, moves: 0, start: null };
+  const ui = { mode: 'play', game: null, check: null, showRobots: store.get('rr-show-robots') !== '0', view: 'A', tool: 'wall', color: 'rojo', shape: 'circulo', robot: 'rojo', mcolor: 'rojo', mdir: '/', hover: null, moves: 0, start: null };
   const undoStack = [], redoStack = [];
   const snap = () => JSON.stringify(C.serializeProject(pr));
   function checkpoint() { undoStack.push(snap()); if (undoStack.length > 300) undoStack.shift(); redoStack.length = 0; }
@@ -387,16 +401,16 @@
     });
     document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === ui.view));
     $('#targetOpts').style.display = ui.tool === 'target' ? '' : 'none';
-    $('#robotOpts').style.display = ui.tool === 'robot' ? '' : 'none';
     $('#showRobots').checked = ui.showRobots;
     $('#showRobots').disabled = !!ui.game;
     $('#undo').disabled = $('#redo').disabled = !!ui.game;
     $('#gameStart').textContent = ui.game ? 'Partida en curso' : 'Empezar partida';
     $('#gameStart').disabled = !!ui.game;
     $('#resetMoves').style.display = ui.game ? 'none' : '';
-    document.querySelector('[data-tool="robot"]').style.display = ui.showRobots ? '' : 'none';
     ['random', 'clearWalls', 'clearAll', 'resetCenter', 'copyToOther', 'swapSides'].forEach((id) => { $('#' + id).disabled = !!ui.game || (!editable() && id !== 'swapSides'); });
     $('#size').disabled = !!ui.game;
+    $('#playRandom').disabled = !!ui.game || !editable();
+    $('#playRandom').title = editable() ? '' : 'En la combinación no se puede: elige el tablero A o B';
     $('#checkTargets').disabled = !!ui.game || !!(ui.check && ui.check.running);
     $('#copyToOther').textContent = ui.view === 'B' ? 'Copiar al juego A' : 'Copiar al juego B';
     $('#comboBar').style.display = ui.view === 'combo' ? 'grid' : 'none';
@@ -413,13 +427,26 @@
     if (!ui.showRobots && ui.tool === 'robot') ui.tool = editable() ? 'wall' : null;
     syncPalette(); render();
   });
+  function setMode(m) {
+    if (m === ui.mode) return;
+    if (m === 'design' && ui.game) endGame(false);
+    ui.mode = m; document.body.dataset.mode = m;
+    if (m === 'play') ui.tool = 'robot';
+    else if (m === 'design') ui.tool = editable() ? (ui.tool && ui.tool !== 'robot' ? ui.tool : 'wall') : null;
+    ui.hover = null;
+    document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+    syncPalette(); render();
+    document.dispatchEvent(new Event('rr-change'));
+  }
+  $('#modes').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); });
   $('#tools').addEventListener('click', (e) => { const b = e.target.closest('[data-tool]'); if (b && !b.disabled) { ui.tool = b.dataset.tool; syncPalette(); render(); } });
   $('#views').addEventListener('click', (e) => {
     const b = e.target.closest('[data-view]'); if (!b) return;
     if (b.dataset.view !== ui.view) { endGame(false); ui.check = null; $('#checkMsg').textContent = ''; }
     ui.view = b.dataset.view;
-    if (!editable()) ui.tool = ui.showRobots ? 'robot' : null;
-    else if (!ui.tool) ui.tool = 'wall';
+    if (ui.mode === 'play') ui.tool = 'robot';
+    else if (!editable()) ui.tool = null;
+    else if (!ui.tool || ui.tool === 'robot') ui.tool = 'wall';
     ui.moves = 0; ui.start = null;
     syncPalette(); render();
     document.dispatchEvent(new Event('rr-change'));
@@ -504,7 +531,7 @@
 
     // Marcas del marco: punto en las filas/columnas pares, raya en las impares (contando desde 1), en los
     // cuatro lados, para seguir una línea a través del tablero. Las del robot elegido van en su color.
-    const sel = (ui.tool === 'robot' && (ui.showRobots || ui.game) && pr.robots[ui.robot]) || null;
+    const sel = (ui.tool === 'robot' && (ui.showRobots || ui.game || ui.mode === 'play') && pr.robots[ui.robot]) || null;
     const off = PAD * 0.5, marks = [];
     for (let i = 0; i < N; i++) {
       const m = i + 0.5, even = (i + 1) % 2 === 0;
@@ -533,13 +560,14 @@
     // Trazas: el camino de cada movimiento se desvanece (el retraso negativo mantiene la animación al redibujar)
     const now = performance.now();
     trails = trails.filter((tr) => now - tr.t < TRAIL_MS);
-    if (ui.showRobots || ui.game) for (const tr of trails) {
+    const robotsOn = ui.showRobots || ui.game || ui.mode === 'play';
+    if (robotsOn) for (const tr of trails) {
       const pts = tr.path.map(([r, c]) => `${c + 0.5},${r + 0.5}`).join(' ');
       parts.push(`<polyline class="trail" style="animation-delay:-${Math.round(now - tr.t)}ms" points="${pts}" fill="none" stroke="${C.ROBOTS[tr.name].hex}" stroke-width="0.16" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`);
       const [r0, c0] = tr.path[0];
       parts.push(`<circle class="trail" style="animation-delay:-${Math.round(now - tr.t)}ms" cx="${c0 + 0.5}" cy="${r0 + 0.5}" r="0.2" fill="none" stroke="${C.ROBOTS[tr.name].hex}" stroke-width="0.06" pointer-events="none"/>`);
     }
-    if (ui.showRobots || ui.game) for (const [name, [r, c]] of Object.entries(pr.robots)) {
+    if (robotsOn) for (const [name, [r, c]] of Object.entries(pr.robots)) {
       const sel = ui.tool === 'robot' && name === ui.robot;
       const dragging = drag && drag.mode === 'robot' && drag.name === name && drag.to;
       const [rr, cc] = dragging ? drag.to : [r, c];
@@ -563,7 +591,10 @@
     const nT = Object.keys(board.targets).length;
     const nM = Object.keys(board.mirrors || {}).length;
     $('#stats').textContent = `${N}×${N} · ${board.walls.size} muros interiores · ${nT} objetivos · ${nM} espejos · ${board.blocked.size} casillas bloqueadas`;
-    $('#viewNote').textContent = ui.view === 'combo'
+    $('#viewNote').textContent = ui.mode === 'play'
+      ? (ui.view === 'combo' ? 'Jugando en la combinación de paneles.' : `Jugando en el tablero ${ui.view}.`) + ' Teclas: 1–5 eligen robot, flechas lo mueven, Z deshace.'
+      : ui.mode === 'print' ? 'Así quedará impreso. Para cambiarlo, ve a Diseñar tablero.'
+      : ui.view === 'combo'
       ? 'Vista de juego: cualquier panel va en cualquier posición; se gira solo hasta su sitio. Para editar, vuelve al juego A o B.'
       : `Editando el juego ${ui.view}: paneles ${ui.view}1–${ui.view}4 (aquí en su posición de origen; en Combinación pueden ir girados a cualquier otra).`;
     $('#jointOpts').style.display = C.isSplit(params) ? '' : 'none';
@@ -855,6 +886,7 @@
   let drag = null;
   svg.addEventListener('contextmenu', (e) => e.preventDefault());
   svg.addEventListener('pointerdown', (ev) => {
+    if (ui.mode === 'print') return;
     const [x, y] = toBoard(ev);
     svg.setPointerCapture(ev.pointerId);
     if (ui.tool === 'robot') {
@@ -970,6 +1002,7 @@
     checkpoint(); C.setSize(pr, n); changed();
   });
   const sideOp = (fn) => () => { if (!editable()) return; checkpoint(); fn(pr[ui.view]); changed(); };
+  $('#playRandom').onclick = () => { if (!editable() || ui.game) return; checkpoint(); pr[ui.view] = C.randomBoard(pr.n, Math.random, { mirrors: $('#randMirrors').checked }); pr.robots = C.randomRobots(pr[ui.view]); ui.moves = 0; ui.start = null; changed(); };
   $('#random').onclick = () => { if (!editable()) return; checkpoint(); pr[ui.view] = C.randomBoard(pr.n, Math.random, { mirrors: $('#randMirrors').checked }); changed(); };
   $('#clearWalls').onclick = sideOp((b) => b.walls.clear());
   $('#clearAll').onclick = sideOp((b) => { b.walls.clear(); b.targets = {}; b.mirrors = {}; b.blocked.clear(); });
@@ -1058,12 +1091,15 @@
   $('#exportFc').onclick = () => download('ricochet_tablero.FCMacro', C.freecadMacro(pr, params), 'text/x-python');
 
   // API para el visor 3D
-  window.RRApp = { getProject: () => pr, getParams: () => params, getView: () => ui.view, getBoard: curBoard };
+  window.RRApp = { getProject: () => pr, getParams: () => params, getView: () => ui.view, getBoard: curBoard, getMode: () => ui.mode, getTrails: () => trails };
 
+  document.body.dataset.mode = ui.mode; ui.tool = 'robot';
   buildPalette();
   buildComboBar();
   syncPalette();
   render();
+  // La página abre directamente en una partida.
+  if (Object.keys(curBoard().targets).length) startGame();
 })();
 </script>
 
@@ -1104,7 +1140,38 @@ const PART_COLORS = { lines: 0x8a8f96, base: 0xdcd4c4, walls: 0x3a3833, blocks: 
 applyTheme();
 const group = new THREE.Group();
 scene.add(group);
-let framedFor = null;
+let framedFor = null, geo = null;
+
+// Trazas de los robots en 3D: una cinta por movimiento que se desvanece igual que en el tablero 2D.
+const TRAIL_MS = 2000;
+const trailGroup = new THREE.Group();
+scene.add(trailGroup);
+const trailMeshes = new Map();
+function updateTrails() {
+  const trails = App.getTrails ? App.getTrails() : [], now = performance.now();
+  const live = new Set();
+  for (const tr of trails) {
+    const age = now - tr.t;
+    if (age >= TRAIL_MS || !geo) continue;
+    live.add(tr);
+    let mesh = trailMeshes.get(tr);
+    if (!mesh) {
+      const { N, cs, top, explode, split } = geo, w = cs * 0.09, z0 = top + 0.15, z1 = top + 0.9, arr = [];
+      const pt = ([r, c]) => [c * cs + cs / 2 + (split ? (c >= N / 2 ? 1 : -1) * explode : 0), (N - 1 - r) * cs + cs / 2 + (split ? (r >= N / 2 ? -1 : 1) * explode : 0)];
+      for (let i = 1; i < tr.path.length; i++) {
+        const [x0, y0] = pt(tr.path[i - 1]), [x1, y1] = pt(tr.path[i]);
+        C.itemTris({ k: 'box', b: [Math.min(x0, x1) - w, Math.min(y0, y1) - w, z0, Math.max(x0, x1) + w, Math.max(y0, y1) + w, z1] }, arr, 0, 0, 0);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+      g.computeVertexNormals();
+      mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: C.ROBOTS[tr.name].hex, transparent: true, depthWrite: false }));
+      trailGroup.add(mesh); trailMeshes.set(tr, mesh);
+    }
+    mesh.material.opacity = 0.75 * (1 - age / TRAIL_MS) ** 1.5;
+  }
+  for (const [tr, mesh] of trailMeshes) if (!live.has(tr)) { trailGroup.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); trailMeshes.delete(tr); }
+}
 
 function rebuild() {
   const pr = App.getProject(), view = App.getView();
@@ -1114,7 +1181,7 @@ function rebuild() {
   group.children.forEach((m) => { m.geometry.dispose(); m.material.dispose(); });
   group.clear();
   const pieces = C.buildModel(board, p, view === 'combo' ? 'A' : view);
-  const explode = C.isSplit(p) ? p.cell * 0.4 : 0;
+  const explode = C.isSplit(p) && App.getMode() !== 'play' ? p.cell * 0.4 : 0;
   const buckets = {};
   const add = (key, it, dx, dy, dz) => { (buckets[key] ||= []); C.itemTris(it, buckets[key], dx, dy, dz); };
   for (const piece of pieces) {
@@ -1137,6 +1204,7 @@ function rebuild() {
     if (key.startsWith('R:')) color = new THREE.Color(C.ROBOTS[key.slice(2)].hex);
     group.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.7, flatShading: true })));
   }
+  geo = { N, cs, top, explode, split: C.isSplit(p) };
   const L = N * cs, mid = L / 2, sig = `${N}:${cs}`;
   if (framedFor !== sig) {
     framedFor = sig;
@@ -1160,7 +1228,7 @@ const retheme = () => { applyTheme(); rebuild(); };
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
 new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 rebuild(); resize();
-renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+renderer.setAnimationLoop(() => { updateTrails(); controls.update(); renderer.render(scene, camera); });
 </script>
 <script>
   setTimeout(() => { const m = document.getElementById('previewMsg'); if (m) m.textContent = 'No se pudo cargar el visor 3D (requiere internet). El editor y la exportación funcionan igual.'; }, 6000);
