@@ -1,0 +1,855 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Taller de Tableros Rebote</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+  /* Taller: panel de herramientas | tablero | impresión. Neutros pizarra fríos; el tablero conserva su tono cartón. */
+  :root {
+    --bg: #edf0f3; --panel: #fafbfc; --ink: #1d232a; --muted: #616b77; --line: #d3d9e0; --hover: #aab3bf;
+    --accent: #2563d6; --accent-soft: #e4edfd; --field: #ffffff; --preview: #e3e7ec; --on-ink: #ffffff;
+    --cell-a: #e9e4d8; --cell-b: #dfd8c8; --wall: #262a2f; --block: #4b4f55; --block-ink: #f2f4f6; --warn: #b3412e;
+    --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --gutter-l: max(16px, env(safe-area-inset-left, 0px)); --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #12161b; --panel: #1a1f26; --ink: #e4e8ed; --muted: #97a2af; --line: #2f3742; --hover: #4a5563;
+    --accent: #6d9cf2; --accent-soft: #1f2f4d; --field: #12161b; --preview: #0f1317; --on-ink: #12161b;
+    --cell-a: #3b3832; --cell-b: #34312b; --wall: #ece7da; --block: #6b6f76; --block-ink: #12161b; --warn: #f08a74;
+    color-scheme: dark; } }
+  :root[data-theme="dark"] {
+    --bg: #12161b; --panel: #1a1f26; --ink: #e4e8ed; --muted: #97a2af; --line: #2f3742; --hover: #4a5563;
+    --accent: #6d9cf2; --accent-soft: #1f2f4d; --field: #12161b; --preview: #0f1317; --on-ink: #12161b;
+    --cell-a: #3b3832; --cell-b: #34312b; --wall: #ece7da; --block: #6b6f76; --block-ink: #12161b; --warn: #f08a74;
+    color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 var(--font-body); background: var(--bg); color: var(--ink); }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-block: 10px; padding-left: var(--gutter-l); padding-right: var(--gutter-r); border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font: 600 18px/1.2 var(--font-display); margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+  header .sp { flex: 1; }
+  .tabs { display: flex; gap: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .tabs button { border: 0; border-radius: 0; border-right: 1px solid var(--line); padding: 6px 14px; }
+  .tabs button:last-child { border-right: 0; }
+  .tabs button.on { background: var(--ink); color: var(--on-ink); box-shadow: none; }
+  main { display: grid; grid-template-columns: 260px minmax(0, 1fr) 340px; gap: 14px; padding-block: 14px; padding-left: var(--gutter-l); padding-right: var(--gutter-r); height: calc(100vh - 55px); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow: auto; min-width: 0; }
+  h2 { font: 600 11px/1.3 var(--font-display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 14px 0 8px; }
+  h2:first-child { margin-top: 0; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 7px; padding: 6px 10px; cursor: pointer; }
+  button:hover { border-color: var(--hover); }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+  button.primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  button.primary:hover { opacity: .88; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .tool { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+  .tool small { color: var(--muted); font-size: 11px; }
+  .swatch { width: 100%; height: 26px; border-radius: 7px; }
+  .robot-dot { width: 22px; height: 22px; border-radius: 50%; margin: auto; border: 2px solid rgba(0,0,0,.25); }
+  .shape-btn svg, #mirrorDirs svg { width: 22px; height: 22px; display: block; margin: auto; color: var(--ink); }
+  .hint { color: var(--muted); font-size: 12px; margin: 6px 0; }
+  #center { display: flex; flex-direction: column; gap: 10px; padding: 10px; }
+  #comboBar { display: none; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+  #comboBar label { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 6px; font-size: 13px; }
+  #comboBar select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); }
+  #boardWrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  #board { width: 100%; height: 100%; touch-action: none; user-select: none; }
+  #viewNote { font-size: 12px; color: var(--muted); text-align: center; min-height: 1.2em; }
+  label.row { display: grid; grid-template-columns: 1fr 84px; align-items: center; gap: 8px; margin: 5px 0; }
+  label.row input, label.row select { width: 100%; font: inherit; font-variant-numeric: tabular-nums; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); }
+  label.row:has(select) { grid-template-columns: 1fr 130px; }
+  label.chk { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  #preview { width: 100%; max-width: 100%; aspect-ratio: 1 / 0.8; border-radius: 8px; background: var(--preview); overflow: hidden; position: relative; }
+  #preview .msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 12px; padding: 12px; text-align: center; }
+  .stats { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .warn { font-size: 12px; color: var(--warn); }
+  #exportMsg { min-height: 1.2em; }
+  .plan { margin: 6px 0; padding-left: 20px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .plan li { margin: 4px 0; }
+  .plan b { font-weight: 600; }
+  .plan .note { color: var(--muted); }
+  .hint code { font-family: ui-monospace, monospace; font-size: 12px; background: var(--line); padding: 1px 4px; border-radius: 3px; display: inline-block; }
+  #colorWarn p { margin: 4px 0; }
+  .stack { display: flex; flex-direction: column; gap: 6px; }
+  .arrows { display: grid; grid-template-columns: repeat(3, 38px); gap: 4px; justify-content: center; }
+  .arrows button { padding: 4px 0; }
+  @media (max-width: 1100px) { main { grid-template-columns: minmax(0, 1fr); height: auto; } #boardWrap { height: min(90vw, 80vh); } }
+  @media (max-width: 480px) { #comboBar { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Taller de Tableros Rebote</h1>
+  <div class="tabs" id="views">
+    <button data-view="A" class="on">Juego A</button>
+    <button data-view="B">Juego B</button>
+    <button data-view="combo">Combinación</button>
+  </div>
+  <span class="sp"></span>
+  <button id="undo" title="Deshacer (Ctrl+Z)">↶ Deshacer</button>
+  <button id="redo" title="Rehacer (Ctrl+Y)">↷ Rehacer</button>
+</header>
+<main>
+  <section class="panel">
+    <h2>Herramienta</h2>
+    <div class="stack" id="tools">
+      <button class="tool on" data-tool="wall">Muros <small>Clic cerca de un borde. Arrastra para pintar. Clic derecho borra.</small></button>
+      <button class="tool" data-tool="target">Objetivos <small>Coloca el color y la forma elegidos.</small></button>
+      <button class="tool" data-tool="block">Casillas bloqueadas <small>Como el bloque central.</small></button>
+      <button class="tool" data-tool="mirror">Espejos diagonales <small>Paredes diagonales de color: desvían 90° a los robots de otro color; el de su color pasa.</small></button>
+      <button class="tool" data-tool="erase">Borrador <small>Quita objetivos, espejos y bloqueos.</small></button>
+      <button class="tool" data-tool="robot">Robots <small>Arrastra para colocar. Clic en una casilla en línea, o flechas, para deslizar.</small></button>
+    </div>
+
+    <div id="targetOpts">
+      <h2>Color del objetivo</h2>
+      <div class="grid3" id="colors"></div>
+      <h2>Forma</h2>
+      <div class="grid3" id="shapes"></div>
+      <label class="chk"><input type="checkbox" id="autoL"> Añadir muros en L al colocar</label>
+    </div>
+
+    <div id="mirrorOpts">
+      <h2>Color del espejo</h2>
+      <div class="grid2" id="mirrorColors"></div>
+      <h2>Orientación</h2>
+      <div class="grid2" id="mirrorDirs">
+        <button data-mdir="/" title="De abajo-izquierda a arriba-derecha"><svg viewBox="0 0 20 20" width="22" height="22"><path d="M3 17L17 3" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+        <button data-mdir="\" title="De arriba-izquierda a abajo-derecha"><svg viewBox="0 0 20 20" width="22" height="22"><path d="M3 3L17 17" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+      </div>
+      <p class="hint">Clic en la misma casilla otra vez la gira; clic derecho la quita.</p>
+    </div>
+
+    <div id="robotOpts">
+      <h2>Robots</h2>
+      <div class="grid5" id="robotBtns"></div>
+      <div class="arrows" style="margin-top:8px">
+        <span></span><button data-dir="up" title="Arriba (↑)">↑</button><span></span>
+        <button data-dir="left" title="Izquierda (←)">←</button><span></span><button data-dir="right" title="Derecha (→)">→</button>
+        <span></span><button data-dir="down" title="Abajo (↓)">↓</button><span></span>
+      </div>
+      <p class="stats" id="moves">Movimientos: 0</p>
+      <div class="grid2">
+        <button id="resetMoves">Volver al inicio</button>
+        <button id="randomRobots">Robots al azar</button>
+      </div>
+    </div>
+
+    <h2>Tablero</h2>
+    <label class="row">Casillas por lado <input type="number" id="size" min="4" max="32" step="2" value="16"></label>
+    <div class="stack">
+      <button id="random">🎲 Juego aleatorio</button>
+      <label class="chk"><input type="checkbox" id="randMirrors"> Con espejos diagonales</label>
+      <div class="grid2">
+        <button id="clearWalls">Quitar muros</button>
+        <button id="clearAll">Vaciar juego</button>
+      </div>
+      <button id="resetCenter">Restaurar bloque central</button>
+      <div class="grid2">
+        <button id="copyToOther">Copiar al juego B</button>
+        <button id="swapSides">Intercambiar A ↔ B</button>
+      </div>
+    </div>
+
+    <h2>Archivo</h2>
+    <div class="grid2">
+      <button id="saveJson">Guardar .json</button>
+      <button id="loadJson">Abrir .json</button>
+    </div>
+    <input type="file" id="fileInput" accept=".json,application/json" hidden>
+    <p class="hint">El proyecto (los dos juegos, la combinación y los robots) se guarda solo en este navegador.</p>
+    <p class="stats" id="stats"></p>
+  </section>
+
+  <section class="panel" id="center">
+    <div id="comboBar"></div>
+    <div id="boardWrap"><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <div id="viewNote"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Vista previa 3D</h2>
+    <div id="preview"><div class="msg" id="previewMsg">Cargando visor 3D…</div></div>
+    <p class="stats" id="dims"></p>
+
+    <h2>Impresión (mm)</h2>
+    <label class="row">Dividir en
+      <select data-p="split"><option value="quad">4 cuadrantes</option><option value="full">1 pieza</option></select>
+    </label>
+    <label class="row">Tamaño de casilla <input type="number" data-p="cell" step="0.5" min="8"></label>
+    <label class="row">Grosor de la base <input type="number" data-p="baseT" step="0.2" min="0.6"></label>
+    <label class="row">Profundidad de ranuras <input type="number" data-p="groove" step="0.1" min="0"></label>
+    <label class="row">Ancho de ranuras <input type="number" data-p="gap" step="0.1" min="0"></label>
+    <label class="row">Grosor de muro <input type="number" data-p="wallT" step="0.2" min="0.8"></label>
+    <label class="row">Altura de muro <input type="number" data-p="wallH" step="0.2" min="0.2"></label>
+    <label class="row">Altura bloque central <input type="number" data-p="blockH" step="0.2" min="0"></label>
+    <label class="row">Relieve de objetivos <input type="number" data-p="targetH" step="0.1" min="0.2"></label>
+    <label class="row">Tamaño de objetivo (%) <input type="number" data-p="targetSize" step="5" min="20" max="90"></label>
+
+    <div id="jointOpts">
+      <label class="chk"><input type="checkbox" data-p="joints"> Uniones de cola de milano</label>
+      <label class="row">Largo <input type="number" data-p="jointDepth" step="0.5" min="3"></label>
+      <label class="row">Ancho <input type="number" data-p="jointWidth" step="0.5" min="4"></label>
+      <label class="row">Holgura <input type="number" data-p="jointClear" step="0.05" min="0"></label>
+      <p class="hint">Todos los paneles llevan el mismo par: un macho en el borde que mira al siguiente panel (en sentido horario) y una hembra en el del anterior, así que cualquier panel va en cualquier posición girándolo. Los machos van en la mitad inferior de la base y no se ven desde arriba.<br><b>Para armar:</b> pon el primer panel y baja los dos siguientes en sentido horario, cada uno sobre el macho del anterior. Para el cuarto, levanta unos milímetros el lado exterior del primero, mete el cuarto por debajo (su hembra sobre el macho del tercero y su macho bajo el primero) y baja el primero. Si encajan muy duro, sube la holgura a 0.3; si quedan flojas, bájala.</p>
+    </div>
+    <div>
+      <label class="chk"><input type="checkbox" data-p="labels"> Etiqueta del panel (A1…B4) hundida en el bloque central</label>
+      <label class="chk"><input type="checkbox" data-p="exportB"> Exportar también el juego B</label>
+    </div>
+    <h2>Color</h2>
+    <label class="row">Modo
+      <select data-p="colorMode">
+        <option value="inlay">Todos los colores en el tablero</option>
+        <option value="inserts">Insertos a presión</option>
+        <option value="relief">Objetivos en relieve</option>
+      </select>
+    </label>
+    <div id="inlayOpts">
+      <label class="chk"><input type="checkbox" data-p="gridColor"> Líneas de la cuadrícula de otro color</label>
+      <label class="row">Capas de color <input type="number" data-p="colorLayers" step="1" min="1" max="3"></label>
+      <p class="hint">Todo sale en una sola impresión. Las casillas, las líneas, los objetivos y los espejos quedan a ras, en la misma capa, cada uno como pieza aparte con su filamento. El vórtice multicolor sale en cuatro gajos. Encima van los muros, el borde y el bloque central. Se descarga un .3mf por panel con los filamentos ya asignados. Con 1 capa de color hay menos pausas; con 2 el color cubre mejor, pero las pausas casi se duplican.</p>
+    </div>
+    <div id="insertOpts">
+      <label class="row">Profundidad del hueco <input type="number" data-p="insertDepth" step="0.1" min="0.4"></label>
+      <label class="row">Holgura del encaje <input type="number" data-p="insertClear" step="0.05" min="0"></label>
+      <p class="hint">Los paneles salen en un solo color con huecos, y cada color sale en su propio archivo con todas sus piezas de todos los paneles: un solo cambio de filamento por color. Los objetivos quedan a ras de la superficie y los espejos entran en su ranura. Prueba primero una pieza: si entra muy dura, sube la holgura (0.2); si queda floja, bájala (0.1).</p>
+    </div>
+    <h2>Cambios de filamento</h2>
+    <p class="hint">Pon aquí las alturas de capa de tu slicer.</p>
+    <label class="row">Altura de capa <input type="number" id="p-layerH" data-p="layerH" step="0.02" min="0.04"></label>
+    <label class="row">Primera capa <input type="number" id="p-firstLayerH" data-p="firstLayerH" step="0.02" min="0.04"></label>
+    <div id="planInlay">
+      <p class="stats" id="inlaySummary"></p>
+      <ol class="plan" id="filamentList"></ol>
+      <p class="hint"><b>Configura OrcaSlicer una vez</b> (en tu perfil de impresora):<br>
+      1. En «Ajustes de la impresora → Multimaterial», activa <b>Cambio manual de filamento</b> («Manual filament change»). Así Orca no manda comandos T0…T6 ni pausa al inicio.<br>
+      2. En «G-code de la máquina → G-code de cambio de filamento» pon:<br><code>M117 Pon el filamento {next_extruder + 1}<br>M600</code><br>La pantalla te dirá qué número poner en cada pausa.<br>
+      3. Añade 7 filamentos en la barra lateral, en el orden de la lista. Si no tienes un color, repite otro.<br>
+      <b>Para imprimir:</b> abre el .3mf del panel (para poner dos en la cama, agrega el otro con «Archivo → Importar») e imprime con el filamento 1 cargado. En cada pausa, cambia al filamento indicado, purga hasta que salga limpio, retira el hilo y reanuda. Si activas la torre de purga, Orca limpia el color solo, a cambio de algo más de filamento.</p>
+    </div>
+    <div id="planLayers">
+      <p class="stats" id="colorStart"></p>
+      <ol class="plan" id="colorPlan"></ol>
+      <p class="hint">En OrcaSlicer: en la vista previa, clic derecho sobre esa capa en la barra vertical → «Añadir cambio de color». La impresora se pausa (M600) para que cambies el filamento.</p>
+    </div>
+    <div id="colorWarn"></div>
+    <div id="noInsertOpts">
+      <label class="chk"><input type="checkbox" data-p="separateTargets"> Objetivos y espejos en archivos aparte</label>
+      <label class="chk"><input type="checkbox" data-p="engrave"> FreeCAD: objetivos grabados</label>
+      <p class="hint">Los objetivos en relieve y los espejos salen del color de los muros.</p>
+    </div>
+
+    <h2>Robot</h2>
+    <label class="row">Diámetro de la peana <input type="number" data-p="robotDiam" step="0.5" min="5"></label>
+    <label class="row">Altura <input type="number" data-p="robotH" step="1" min="8"></label>
+    <p class="warn" id="robotWarn"></p>
+
+    <h2>Exportar</h2>
+    <div class="stack">
+      <button class="primary" id="exportStl">Descargar STL del tablero (.zip)</button>
+      <button id="exportRobot">Descargar STL del robot</button>
+      <button id="exportFc">Descargar macro de FreeCAD (.FCMacro)</button>
+    </div>
+    <p class="stats" id="exportMsg" role="status"></p>
+    <p class="hint">El robot es un solo archivo: imprímelo 5 veces, una en cada color (rojo, verde, azul, amarillo y gris/plata). La macro de FreeCAD crea los paneles, las piezas de color y el robot como sólidos editables.</p>
+  </section>
+</main>
+
+<script src="core.js"></script>
+<script>
+(() => {
+  const C = window.RRCore;
+  const $ = (s) => document.querySelector(s);
+  const LS_PROJECT = 'rr-project-v2', LS_OLD = 'rr-board-v1', LS_PARAMS = 'rr-params-v2', LS_PARAMS_OLD = 'rr-params-v1';
+
+  // ---------- Almacenamiento (puede no estar disponible) ----------
+  const store = {
+    get(k) { try { return store.get(k); } catch { return null; } },
+    set(k, v) { try { store.set(k, v); } catch { /* sin almacenamiento */ } },
+  };
+
+  // ---------- Estado ----------
+  let pr = null, params;
+  try {
+    const saved = store.get(LS_PROJECT) || store.get(LS_OLD);
+    if (saved) pr = C.deserializeProject(JSON.parse(saved));
+  } catch { pr = null; }
+  if (!pr) pr = C.newProject(16);
+  try {
+    const saved = store.get(LS_PARAMS);
+    if (saved) params = { ...C.DEFAULT_PARAMS, ...JSON.parse(saved) };
+    else params = { ...C.DEFAULT_PARAMS, ...JSON.parse(store.get(LS_PARAMS_OLD) || '{}') };
+  } catch { params = { ...C.DEFAULT_PARAMS }; }
+  // Migración: en la revisión 4 llega el modo «todo en el tablero» y pasa a ser el predeterminado.
+  if ((params.paramsRev || 0) < 5 || params.colorMode === 'direct') { params.colorMode = 'inlay'; delete params.bandLayers; }
+  // Migración: los muros y el bloque central pasan a 2 capas (0.4 mm) en la revisión 3.
+  if ((params.paramsRev || 0) < 3) {
+    params.wallH = C.DEFAULT_PARAMS.wallH; params.blockH = C.DEFAULT_PARAMS.blockH;
+    params.paramsRev = 3; delete params.labelColor;
+  }
+  if ((params.paramsRev || 0) < 5) { params.paramsRev = 5; store.set(LS_PARAMS, JSON.stringify(params)); }
+  delete params.sides; delete params.joinType;
+
+  const ui = { view: 'A', tool: 'wall', color: 'rojo', shape: 'circulo', robot: 'rojo', mcolor: 'rojo', mdir: '/', hover: null, moves: 0, start: null };
+  const undoStack = [], redoStack = [];
+  const snap = () => JSON.stringify(C.serializeProject(pr));
+  function checkpoint() { undoStack.push(snap()); if (undoStack.length > 300) undoStack.shift(); redoStack.length = 0; }
+  function restore(s) { pr = C.deserializeProject(JSON.parse(s)); $('#size').value = pr.n; buildComboBar(); changed(); }
+
+  const editable = () => ui.view !== 'combo';
+  const curBoard = () => (ui.view === 'combo' ? C.compose(pr) : pr[ui.view]);
+
+  function changed() {
+    store.set(LS_PROJECT, snap());
+    render();
+    document.dispatchEvent(new Event('rr-change'));
+  }
+
+  // ---------- Paletas ----------
+  const NAMES = { rojo: 'Rojo', verde: 'Verde', azul: 'Azul', amarillo: 'Amarillo', multicolor: 'Multicolor', plata: 'Plata',
+    circulo: 'Círculo', triangulo: 'Triángulo', cuadrado: 'Cuadrado', hexagono: 'Hexágono', estrella: 'Estrella', vortice: 'Vórtice' };
+  const POS_NAMES = ['Sup. izq.', 'Sup. der.', 'Inf. izq.', 'Inf. der.'];
+  function shapeIcon(shape, fill) {
+    const pts = C.shapeUnit(shape).map(([x, y]) => `${(x * 10).toFixed(2)},${(-y * 10).toFixed(2)}`).join(' ');
+    return `<svg viewBox="-11 -11 22 22"><polygon points="${pts}" fill="${fill}"/></svg>`;
+  }
+  const fillFor = (color) => (color === 'multicolor' ? 'url(#multiGrad)' : C.COLORS[color].hex);
+
+  function buildPalette() {
+    $('#colors').innerHTML = Object.keys(C.COLORS).map((c) =>
+      `<button data-color="${c}" title="${NAMES[c]}"><div class="swatch" style="background:${c === 'multicolor' ? 'conic-gradient(#e0393e 0 25%,#f2c230 0 50%,#2fa84f 0 75%,#2d6fd8 0)' : C.COLORS[c].hex}"></div></button>`).join('');
+    $('#shapes').innerHTML = C.SHAPES.map((s) => `<button class="shape-btn" data-shape="${s}" title="${NAMES[s]}">${shapeIcon(s, 'currentColor')}</button>`).join('');
+    $('#mirrorColors').innerHTML = C.MIRROR_COLORS.map((c) => `<button data-mcolor="${c}" title="${NAMES[c]}"><div class="swatch" style="background:${C.COLORS[c].hex}"></div></button>`).join('');
+    $('#robotBtns').innerHTML = Object.keys(C.ROBOTS).map((r) => `<button data-robot="${r}" title="Robot ${NAMES[r].toLowerCase()}"><div class="robot-dot" style="background:${C.ROBOTS[r].hex}"></div></button>`).join('');
+    syncPalette();
+  }
+  function syncPalette() {
+    document.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('on', b.dataset.color === ui.color));
+    document.querySelectorAll('[data-shape]').forEach((b) => b.classList.toggle('on', b.dataset.shape === ui.shape));
+    document.querySelectorAll('[data-robot]').forEach((b) => b.classList.toggle('on', b.dataset.robot === ui.robot));
+    document.querySelectorAll('[data-mcolor]').forEach((b) => b.classList.toggle('on', b.dataset.mcolor === ui.mcolor));
+    document.querySelectorAll('[data-mdir]').forEach((b) => b.classList.toggle('on', b.dataset.mdir === ui.mdir));
+    $('#mirrorOpts').style.display = ui.tool === 'mirror' ? '' : 'none';
+    document.querySelectorAll('[data-tool]').forEach((b) => {
+      b.classList.toggle('on', b.dataset.tool === ui.tool);
+      b.disabled = !editable() && b.dataset.tool !== 'robot';
+    });
+    document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === ui.view));
+    $('#targetOpts').style.display = ui.tool === 'target' ? '' : 'none';
+    $('#robotOpts').style.display = ui.tool === 'robot' ? '' : 'none';
+    ['random', 'clearWalls', 'clearAll', 'resetCenter', 'copyToOther', 'swapSides'].forEach((id) => { $('#' + id).disabled = !editable() && id !== 'swapSides'; });
+    $('#copyToOther').textContent = ui.view === 'B' ? 'Copiar al juego A' : 'Copiar al juego B';
+    $('#comboBar').style.display = ui.view === 'combo' ? 'grid' : 'none';
+    $('#moves').textContent = `Movimientos: ${ui.moves}`;
+  }
+  $('#colors').addEventListener('click', (e) => { const b = e.target.closest('[data-color]'); if (b) { ui.color = b.dataset.color; syncPalette(); } });
+  $('#shapes').addEventListener('click', (e) => { const b = e.target.closest('[data-shape]'); if (b) { ui.shape = b.dataset.shape; syncPalette(); } });
+  $('#mirrorColors').addEventListener('click', (e) => { const b = e.target.closest('[data-mcolor]'); if (b) { ui.mcolor = b.dataset.mcolor; syncPalette(); } });
+  $('#mirrorDirs').addEventListener('click', (e) => { const b = e.target.closest('[data-mdir]'); if (b) { ui.mdir = b.dataset.mdir; syncPalette(); } });
+  $('#robotBtns').addEventListener('click', (e) => { const b = e.target.closest('[data-robot]'); if (b) { ui.robot = b.dataset.robot; syncPalette(); render(); } });
+  $('#tools').addEventListener('click', (e) => { const b = e.target.closest('[data-tool]'); if (b && !b.disabled) { ui.tool = b.dataset.tool; syncPalette(); render(); } });
+  $('#views').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-view]'); if (!b) return;
+    ui.view = b.dataset.view;
+    if (!editable()) ui.tool = 'robot';
+    ui.moves = 0; ui.start = null;
+    syncPalette(); render();
+    document.dispatchEvent(new Event('rr-change'));
+  });
+
+  // ---------- Barra de combinación ----------
+  function buildComboBar() {
+    const opts = [];
+    for (const s of ['A', 'B']) for (let k = 0; k < 4; k++) opts.push(`<option value="${k}${s}">Panel ${s}${k + 1}</option>`);
+    $('#comboBar').innerHTML = pr.combo.map((sel, P) =>
+      `<label>${POS_NAMES[P]}<select data-pos="${P}">${opts.join('')}</select></label>`).join('') +
+      `<div style="grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap">
+         <button id="comboRandom">🎲 Combinación al azar</button>
+         <button id="comboReset">Todo el juego A</button></div>`;
+    pr.combo.forEach((sel, P) => { $(`[data-pos="${P}"]`).value = `${sel.piece}${sel.side}`; });
+    $('#comboRandom').onclick = () => {
+      checkpoint();
+      const order = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+      pr.combo = order.map((piece) => ({ piece, side: Math.random() < 0.5 ? 'B' : 'A' }));
+      buildComboBar(); changed();
+    };
+    $('#comboReset').onclick = () => { checkpoint(); pr.combo = [0, 1, 2, 3].map((piece) => ({ piece, side: 'A' })); buildComboBar(); changed(); };
+  }
+  $('#comboBar').addEventListener('change', (e) => {
+    const sel = e.target.closest('[data-pos]'); if (!sel) return;
+    checkpoint();
+    const P = +sel.dataset.pos, piece = +sel.value[0], side = sel.value[1] === 'B' ? 'B' : 'A';
+    // Un panel físico sólo puede estar en un sitio: si ya estaba en otra posición, se intercambian.
+    const other = pr.combo.findIndex((c, i) => i !== P && c.piece === piece && c.side === side);
+    if (other >= 0) pr.combo[other] = pr.combo[P];
+    pr.combo[P] = { piece, side };
+    buildComboBar(); changed();
+  });
+
+  // ---------- Dibujo del tablero ----------
+  const svg = $('#board');
+  const PAD = 0.35;
+  function render() {
+    const board = curBoard(), N = board.n, h = N / 2;
+    svg.setAttribute('viewBox', `${-PAD} ${-PAD} ${N + 2 * PAD} ${N + 2 * PAD}`);
+    const parts = [];
+    parts.push(`<defs><linearGradient id="multiGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e0393e"/><stop offset=".25" stop-color="#e0393e"/>
+      <stop offset=".25" stop-color="#f2c230"/><stop offset=".5" stop-color="#f2c230"/>
+      <stop offset=".5" stop-color="#2fa84f"/><stop offset=".75" stop-color="#2fa84f"/>
+      <stop offset=".75" stop-color="#2d6fd8"/><stop offset="1" stop-color="#2d6fd8"/></linearGradient></defs>`);
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const blocked = board.blocked.has(`${r}:${c}`);
+      const fill = blocked ? 'var(--block)' : ((r + c) % 2 ? 'var(--cell-b)' : 'var(--cell-a)');
+      parts.push(`<rect x="${c + 0.02}" y="${r + 0.02}" width="0.96" height="0.96" rx="0.06" fill="${fill}"/>`);
+    }
+    if (C.isSplit(params) || ui.view === 'combo') {
+      parts.push(`<path d="M${h} 0V${N}M0 ${h}H${N}" stroke="#2d6fd8" stroke-width="0.03" stroke-dasharray="0.15 0.12" opacity=".6"/>`);
+      // Etiquetas de pieza
+      const labels = ui.view === 'combo' ? pr.combo.map((s) => `${s.side}${s.piece + 1}`) : [1, 2, 3, 4].map((n) => `${ui.view}${n}`);
+      [[0, 0], [0, 1], [1, 0], [1, 1]].forEach(([qr, qc], i) => {
+        // Etiqueta sobre la casilla central del panel (como se imprime)
+        const r = qr ? h : h - 1, c = qc ? h : h - 1;
+        if (board.blocked.has(`${r}:${c}`)) parts.push(`<text x="${c + 0.5}" y="${r + 0.62}" text-anchor="middle" font-size="0.36" fill="var(--block-ink)" font-weight="700">${labels[i]}</text>`);
+      });
+    }
+    for (const [k, t] of Object.entries(board.targets)) {
+      const [r, c] = k.split(':').map(Number);
+      const R = 0.5 * params.targetSize;
+      const pts = C.shapeUnit(t.shape).map(([x, y]) => `${(c + 0.5 + x * R).toFixed(3)},${(r + 0.5 - y * R).toFixed(3)}`).join(' ');
+      parts.push(`<polygon points="${pts}" fill="${fillFor(t.color)}" stroke="rgba(0,0,0,.25)" stroke-width="0.02"/>`);
+    }
+    for (const [k, m] of Object.entries(board.mirrors || {})) {
+      const [r, c] = k.split(':').map(Number), i = 0.14;
+      const d = m.dir === '/' ? `M${c + i} ${r + 1 - i}L${c + 1 - i} ${r + i}` : `M${c + i} ${r + i}L${c + 1 - i} ${r + 1 - i}`;
+      parts.push(`<path d="${d}" stroke="rgba(0,0,0,.35)" stroke-width="0.17" stroke-linecap="round"/><path d="${d}" stroke="${C.COLORS[m.color].hex}" stroke-width="0.12" stroke-linecap="round"/>`);
+    }
+    const wt = Math.max(0.08, Math.min(0.2, params.wallT / params.cell));
+    let d = '';
+    for (const [t, r, c] of C.allWallEdges(board)) d += t === 'h' ? `M${c} ${r}H${c + 1}` : `M${c} ${r}V${r + 1}`;
+    parts.push(`<path d="${d}" stroke="var(--wall)" stroke-width="${wt}" stroke-linecap="square"/>`);
+
+    // Robots
+    for (const [name, [r, c]] of Object.entries(pr.robots)) {
+      const sel = ui.tool === 'robot' && name === ui.robot;
+      const dragging = drag && drag.mode === 'robot' && drag.name === name && drag.to;
+      const [rr, cc] = dragging ? drag.to : [r, c];
+      parts.push(`<g transform="translate(${cc + 0.5} ${rr + 0.5})" opacity="${dragging ? 0.7 : 1}">
+        ${sel ? '<circle r="0.44" fill="none" stroke="var(--ink)" stroke-width="0.05" stroke-dasharray="0.12 0.08"/>' : ''}
+        <circle r="0.34" fill="${C.ROBOTS[name].hex}" stroke="rgba(0,0,0,.45)" stroke-width="0.04"/>
+        <rect x="-0.15" y="-0.2" width="0.3" height="0.2" rx="0.04" fill="rgba(255,255,255,.85)"/>
+        <circle cx="-0.07" cy="-0.1" r="0.035" fill="#2b2a27"/><circle cx="0.07" cy="-0.1" r="0.035" fill="#2b2a27"/></g>`);
+    }
+
+    if (ui.hover && ui.tool === 'wall' && editable()) {
+      const e = ui.hover;
+      const hd = e.t === 'h' ? `M${e.c} ${e.r}H${e.c + 1}` : `M${e.c} ${e.r}V${e.r + 1}`;
+      parts.push(`<path d="${hd}" stroke="${board.walls.has(e.key) ? '#e0393e' : '#2d6fd8'}" stroke-width="${wt}" stroke-linecap="square" opacity=".55" pointer-events="none"/>`);
+    } else if (ui.hover && ui.hover.cell) {
+      const [r, c] = ui.hover.cell;
+      parts.push(`<rect x="${c}" y="${r}" width="1" height="1" fill="none" stroke="#2d6fd8" stroke-width="0.05" pointer-events="none"/>`);
+    }
+    svg.innerHTML = parts.join('');
+
+    const nT = Object.keys(board.targets).length;
+    const nM = Object.keys(board.mirrors || {}).length;
+    $('#stats').textContent = `${N}×${N} · ${board.walls.size} muros interiores · ${nT} objetivos · ${nM} espejos · ${board.blocked.size} casillas bloqueadas`;
+    $('#viewNote').textContent = ui.view === 'combo'
+      ? 'Vista de juego: cualquier panel va en cualquier posición; se gira solo hasta su sitio. Para editar, vuelve al juego A o B.'
+      : `Editando el juego ${ui.view}: paneles ${ui.view}1–${ui.view}4 (aquí en su posición de origen; en Combinación pueden ir girados a cualquier otra).`;
+    $('#jointOpts').style.display = C.isSplit(params) ? '' : 'none';
+    const mode = params.colorMode;
+    $('#inlayOpts').hidden = mode !== 'inlay';
+    $('#planInlay').hidden = mode !== 'inlay';
+    $('#planLayers').hidden = mode === 'inlay';
+    $('#insertOpts').hidden = mode !== 'inserts';
+    $('#noInsertOpts').hidden = mode !== 'relief';
+    $('#exportFc').disabled = mode === 'inlay';
+    $('#exportFc').title = mode === 'inlay' ? 'La macro de FreeCAD no cubre el modo «todos los colores en el tablero»; usa el .3mf o cambia de modo.' : '';
+    $('#exportStl').textContent = mode === 'inlay' ? 'Descargar 3MF del tablero (.zip)' : 'Descargar STL del tablero (.zip)';
+    const plan = C.colorChangePlan(params, pr);
+    $('#colorStart').textContent = mode === 'inlay' ? '' : 'Empieza con el filamento de la base.';
+    if (plan.filaments) {
+      const cl = plan.colorLayers;
+      $('#inlaySummary').textContent = `Unas ${plan.pauses} pausas por impresión: ${cl.n > 1 ? `en las capas de ${(cl.from).toFixed(2)} a ${cl.to.toFixed(2)} mm` : `en la capa de ${cl.to.toFixed(2)} mm`} (los colores) y en la de ${plan.wallsAt.toFixed(2)} mm (los muros). Filamentos en Orca:`;
+      $('#filamentList').replaceChildren(...plan.filaments.map((f) => {
+        const li = document.createElement('li');
+        li.textContent = f.name + (f.used ? '' : ' (no se usa en tus paneles)');
+        if (!f.used) li.className = 'note';
+        return li;
+      }));
+    }
+    const plist = $('#colorPlan'), pwarn = $('#colorWarn');
+    plist.replaceChildren(...(plan.changes || []).map((ch) => {
+      const li = document.createElement('li');
+      li.append('En la capa que termina en ');
+      const b = document.createElement('b'); b.textContent = `${ch.layerTop.toFixed(2)} mm`; li.append(b);
+      li.append(`: pon el filamento ${ch.to}`);
+      const n = document.createElement('span'); n.className = 'note'; n.textContent = ` (${ch.note})`; li.append(n, '.');
+      return li;
+    }));
+    pwarn.replaceChildren(...plan.warnings.map((w) => { const el = document.createElement('p'); el.className = 'warn'; el.textContent = w; return el; }));
+    const L = N * params.cell + params.wallT;
+    const q = (N / 2) * params.cell + params.wallT / 2;
+    const plate = C.surfaceZ(params);
+    const hi = Math.max(params.wallH, params.blockH);
+    $('#dims').textContent = `Tablero: ${L.toFixed(1)} × ${L.toFixed(1)} mm` + (C.isSplit(params) ? ` · pieza ≈ ${q.toFixed(1)} mm` : '') +
+      ` · alto ${(plate + hi).toFixed(1)} mm`;
+    const free = params.cell - params.wallT;
+    $('#robotWarn').textContent = params.robotDiam > free ? `El robot (${params.robotDiam} mm) no cabe entre muros (${free.toFixed(1)} mm libres).` : '';
+  }
+
+  // ---------- Interacción ----------
+  function toBoard(ev) {
+    const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    return [p.x, p.y];
+  }
+  function edgeAt(x, y) {
+    const N = pr.n;
+    const c = Math.min(N - 1, Math.max(0, Math.floor(x))), r = Math.min(N - 1, Math.max(0, Math.floor(y)));
+    const fx = x - c, fy = y - r;
+    const [dist, t, er, ec] = [[fy, 'h', r, c], [1 - fy, 'h', r + 1, c], [fx, 'v', r, c], [1 - fx, 'v', r, c + 1]].sort((a, b) => a[0] - b[0])[0];
+    const key = t === 'h' ? C.hKey(er, ec) : C.vKey(er, ec);
+    if (C.isOuter(pr.A, key)) return null;
+    return { t, r: er, c: ec, key, dist };
+  }
+  function cellAt(x, y) {
+    const N = pr.n, c = Math.floor(x), r = Math.floor(y);
+    return r >= 0 && c >= 0 && r < N && c < N ? [r, c] : null;
+  }
+  const robotAt = (r, c) => Object.keys(pr.robots).find((n) => pr.robots[n][0] === r && pr.robots[n][1] === c);
+
+  function moveRobot(dir) {
+    const name = ui.robot; if (!pr.robots[name]) return;
+    const to = C.slide(curBoard(), pr.robots, name, dir);
+    if (to[0] === pr.robots[name][0] && to[1] === pr.robots[name][1]) return;
+    if (!ui.start) ui.start = JSON.stringify(pr.robots);
+    checkpoint();
+    pr.robots[name] = to;
+    ui.moves++;
+    syncPalette(); changed();
+  }
+
+  let drag = null;
+  svg.addEventListener('contextmenu', (e) => e.preventDefault());
+  svg.addEventListener('pointerdown', (ev) => {
+    const [x, y] = toBoard(ev);
+    svg.setPointerCapture(ev.pointerId);
+    if (ui.tool === 'robot') {
+      const cell = cellAt(x, y); if (!cell) return;
+      const who = robotAt(...cell);
+      if (who) { ui.robot = who; drag = { mode: 'robot', name: who, to: null }; syncPalette(); render(); return; }
+      const [r, c] = pr.robots[ui.robot] || [];
+      if (r === cell[0] && c !== cell[1]) moveRobot(cell[1] > c ? 'right' : 'left');
+      else if (c === cell[1] && r !== cell[0]) moveRobot(cell[0] > r ? 'down' : 'up');
+      return;
+    }
+    if (!editable()) return;
+    const board = pr[ui.view];
+    if (ui.tool === 'wall') {
+      const e = edgeAt(x, y); if (!e) return;
+      checkpoint();
+      const add = ev.button !== 2 && !board.walls.has(e.key);
+      drag = { mode: 'wall', add, last: e.key };
+      add ? board.walls.add(e.key) : board.walls.delete(e.key);
+      changed();
+      return;
+    }
+    const cell = cellAt(x, y); if (!cell) return;
+    const k = `${cell[0]}:${cell[1]}`;
+    checkpoint();
+    if (ui.tool === 'target' && ev.button !== 2) {
+      const cur = board.targets[k];
+      if (cur && cur.color === ui.color && cur.shape === ui.shape) delete board.targets[k];
+      else {
+        board.targets[k] = { color: ui.color, shape: ui.shape };
+        board.blocked.delete(k); delete board.mirrors[k];
+        if ($('#autoL').checked) addL(board, cell);
+      }
+    } else if (ui.tool === 'mirror') {
+      const cur = board.mirrors[k];
+      if (ev.button === 2) delete board.mirrors[k];
+      else if (cur && cur.color === ui.mcolor) board.mirrors[k] = { color: cur.color, dir: cur.dir === '/' ? '\\' : '/' };
+      else { board.mirrors[k] = { color: ui.mcolor, dir: ui.mdir }; delete board.targets[k]; board.blocked.delete(k); }
+    } else if (ui.tool === 'block') {
+      const add = ev.button !== 2 && !board.blocked.has(k);
+      drag = { mode: 'block', add, last: k };
+      applyBlock(board, k, add);
+    } else {
+      drag = { mode: 'erase', last: k };
+      delete board.targets[k]; delete board.mirrors[k]; board.blocked.delete(k);
+    }
+    changed();
+  });
+  function applyBlock(board, k, add) { if (add) { board.blocked.add(k); delete board.targets[k]; delete board.mirrors[k]; } else board.blocked.delete(k); }
+  function addL(board, [r, c]) {
+    const corners = [[C.hKey(r, c), C.vKey(r, c)], [C.hKey(r, c), C.vKey(r, c + 1)], [C.hKey(r + 1, c), C.vKey(r, c)], [C.hKey(r + 1, c), C.vKey(r, c + 1)]];
+    for (const k of corners[Math.floor(Math.random() * 4)]) if (!C.isOuter(board, k)) board.walls.add(k);
+  }
+  svg.addEventListener('pointermove', (ev) => {
+    const [x, y] = toBoard(ev);
+    if (drag) {
+      if (drag.mode === 'robot') {
+        const cell = cellAt(x, y);
+        const key = cell && cell.join(':');
+        if (key !== (drag.to && drag.to.join(':'))) { drag.to = cell; render(); }
+        return;
+      }
+      const board = pr[ui.view];
+      if (drag.mode === 'wall') {
+        const e = edgeAt(x, y);
+        if (e && e.key !== drag.last && e.dist < 0.3) { drag.last = e.key; drag.add ? board.walls.add(e.key) : board.walls.delete(e.key); ui.hover = e; changed(); }
+      } else {
+        const cell = cellAt(x, y); if (!cell) return;
+        const k = `${cell[0]}:${cell[1]}`;
+        if (k === drag.last) return;
+        drag.last = k;
+        if (drag.mode === 'block') applyBlock(board, k, drag.add); else { delete board.targets[k]; delete board.mirrors[k]; board.blocked.delete(k); }
+        changed();
+      }
+      return;
+    }
+    const prev = ui.hover && (ui.hover.key || String(ui.hover.cell));
+    ui.hover = ui.tool === 'wall' ? edgeAt(x, y) : (cellAt(x, y) ? { cell: cellAt(x, y) } : null);
+    const now = ui.hover && (ui.hover.key || String(ui.hover.cell));
+    if (prev !== now) render();
+  });
+  const endDrag = () => {
+    if (drag && drag.mode === 'robot' && drag.to) {
+      const [r, c] = drag.to, k = `${r}:${c}`;
+      const occupied = robotAt(r, c);
+      if (!occupied && !curBoard().blocked.has(k)) {
+        checkpoint();
+        pr.robots[drag.name] = [r, c];
+        ui.moves = 0; ui.start = null;
+        drag = null; syncPalette(); changed(); return;
+      }
+    }
+    drag = null; render();
+  };
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', () => { drag = null; render(); });
+  svg.addEventListener('pointerleave', () => { if (!drag) { ui.hover = null; render(); } });
+
+  document.querySelectorAll('[data-dir]').forEach((b) => { b.onclick = () => moveRobot(b.dataset.dir); });
+  $('#resetMoves').onclick = () => {
+    if (!ui.start) return;
+    checkpoint(); pr.robots = JSON.parse(ui.start); ui.start = null; ui.moves = 0; syncPalette(); changed();
+  };
+  $('#randomRobots').onclick = () => { checkpoint(); pr.robots = C.randomRobots(curBoard()); ui.start = null; ui.moves = 0; syncPalette(); changed(); };
+
+  // ---------- Controles del tablero ----------
+  $('#size').value = pr.n;
+  $('#size').addEventListener('change', () => {
+    const n = C.evenSize($('#size').value);
+    $('#size').value = n;
+    if (n === pr.n) return;
+    checkpoint(); C.setSize(pr, n); changed();
+  });
+  const sideOp = (fn) => () => { if (!editable()) return; checkpoint(); fn(pr[ui.view]); changed(); };
+  $('#random').onclick = () => { if (!editable()) return; checkpoint(); pr[ui.view] = C.randomBoard(pr.n, Math.random, { mirrors: $('#randMirrors').checked }); changed(); };
+  $('#clearWalls').onclick = sideOp((b) => b.walls.clear());
+  $('#clearAll').onclick = sideOp((b) => { b.walls.clear(); b.targets = {}; b.mirrors = {}; b.blocked.clear(); });
+  $('#resetCenter').onclick = sideOp((b) => C.resetCenter(b));
+  $('#copyToOther').onclick = () => {
+    if (!editable()) return;
+    checkpoint();
+    const other = ui.view === 'A' ? 'B' : 'A';
+    pr[other] = C.deserializeProject({ version: 2, n: pr.n, A: C.serializeProject(pr)[ui.view], B: {} }).A;
+    changed();
+  };
+  $('#swapSides').onclick = () => { checkpoint(); [pr.A, pr.B] = [pr.B, pr.A]; changed(); };
+  $('#undo').onclick = () => { if (undoStack.length) { redoStack.push(snap()); restore(undoStack.pop()); } };
+  $('#redo').onclick = () => { if (redoStack.length) { undoStack.push(snap()); restore(redoStack.pop()); } };
+  document.addEventListener('keydown', (e) => {
+    if (e.target.matches('input, select')) return;
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey) { e.preventDefault(); $('#undo').click(); }
+    else if ((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); $('#redo').click(); }
+    else if (ui.tool === 'robot' && e.key.startsWith('Arrow')) { e.preventDefault(); moveRobot(e.key.slice(5).toLowerCase()); }
+    else if (ui.tool === 'robot' && '12345'.includes(e.key)) { ui.robot = Object.keys(C.ROBOTS)[+e.key - 1]; syncPalette(); render(); }
+  });
+
+  // ---------- Archivos ----------
+  // Dentro de un artefacto de claude.ai las descargas pasan por el visor (capacidad `downloads`),
+  // que sólo acepta ciertas extensiones: lo demás (.stl, .FCMacro) se entrega dentro de un .zip.
+  const ALLOWED = /\.(json|zip|txt|md|csv|html|svg|png|pdf)$/i;
+  const msg = (t) => { $('#exportMsg').textContent = t; };
+  async function download(name, data, type) {
+    const host = window.claude && typeof window.claude.use === 'function' ? window.claude : null;
+    if (host) {
+      if (!ALLOWED.test(name)) { data = C.zip([{ name, data }]); name += '.zip'; }
+      let d = null;
+      try { d = await host.use('downloads'); } catch { d = null; }
+      if (!d) { msg('Este visor no permite descargar archivos. Abre la página en un navegador de escritorio.'); return; }
+      try { await d.save({ filename: name, data }); msg(`Guardado: ${name}`); }
+      catch (e) {
+        const code = e && e.code;
+        msg(code === 'declined' ? 'Descarga cancelada.' : code === 'rate_limited' ? 'Ya hay una descarga pendiente; espera un momento.' : `No se pudo guardar el archivo (${code || 'error'}).`);
+      }
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([data], { type }));
+    const a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    msg(`Descargado: ${name}`);
+  }
+  $('#saveJson').onclick = () => download('ricochet_proyecto.json', JSON.stringify(C.serializeProject(pr), null, 1), 'application/json');
+  $('#loadJson').onclick = () => $('#fileInput').click();
+  $('#fileInput').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const next = C.deserializeProject(JSON.parse(await f.text()));
+      checkpoint(); pr = next; $('#size').value = pr.n; buildComboBar(); changed();
+    } catch (err) { $('#stats').textContent = 'No se pudo leer el archivo: ' + err.message; }
+    e.target.value = '';
+  };
+
+  // ---------- Parámetros ----------
+  document.querySelectorAll('[data-p]').forEach((el) => {
+    const k = el.dataset.p;
+    if (el.type === 'checkbox') el.checked = !!params[k];
+    else el.value = k === 'targetSize' ? Math.round(params[k] * 100) : params[k];
+    el.addEventListener('change', () => {
+      let v;
+      if (el.type === 'checkbox') v = el.checked;
+      else if (el.tagName === 'SELECT') v = el.value;
+      else { v = parseFloat(el.value); if (!isFinite(v)) v = C.DEFAULT_PARAMS[k]; if (k === 'targetSize') v = Math.max(0.2, Math.min(0.9, v / 100)); }
+      params[k] = v;
+      store.set(LS_PARAMS, JSON.stringify(params));
+      render();
+      document.dispatchEvent(new Event('rr-change'));
+    });
+  });
+
+  // ---------- Exportar ----------
+  $('#exportStl').onclick = () => {
+    const files = C.stlFiles(pr, params);
+    download(params.colorMode === 'inlay' ? 'ricochet_tablero_3mf.zip' : `ricochet_tablero_${files.length}_stl.zip`, C.zip(files.map((f) => ({ name: f.name, data: f.buffer }))), 'application/zip');
+  };
+  $('#exportRobot').onclick = () => { const f = C.robotStl(params); download(f.name, f.buffer, 'model/stl'); };
+  $('#exportFc').onclick = () => download('ricochet_tablero.FCMacro', C.freecadMacro(pr, params), 'text/x-python');
+
+  // API para el visor 3D
+  window.RRApp = { getProject: () => pr, getParams: () => params, getView: () => ui.view, getBoard: curBoard };
+
+  buildPalette();
+  buildComboBar();
+  syncPalette();
+  render();
+})();
+</script>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const C = window.RRCore, App = window.RRApp;
+const host = document.getElementById('preview');
+document.getElementById('previewMsg').remove();
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+host.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function applyTheme() {
+  scene.background = new THREE.Color(cssVar('--preview') || '#e3e7ec');
+  PART_COLORS.base = new THREE.Color(cssVar('--cell-a') || '#e9e4d8');
+  PART_COLORS.walls = new THREE.Color(cssVar('--wall') || '#262a2f');
+  PART_COLORS.blocks = new THREE.Color(cssVar('--block') || '#4b4f55');
+  PART_COLORS.lines = new THREE.Color(cssVar('--grid-line') || '#8a8f96');
+}
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 10000);
+camera.up.set(0, 0, 1);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8478, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(-0.5, -1, 1.6);
+scene.add(sun);
+
+const PART_COLORS = { lines: 0x8a8f96, base: 0xdcd4c4, walls: 0x3a3833, blocks: 0x55524b, label: 0xf2f4f6 };
+applyTheme();
+const group = new THREE.Group();
+scene.add(group);
+let framedFor = null;
+
+function rebuild() {
+  const pr = App.getProject(), view = App.getView();
+  let p = App.getParams(), board;
+  if (view === 'combo') { board = App.getBoard(); p = { ...p, split: 'full', joints: false }; }
+  else board = pr[view];
+  group.children.forEach((m) => { m.geometry.dispose(); m.material.dispose(); });
+  group.clear();
+  const pieces = C.buildModel(board, p, view === 'combo' ? 'A' : view);
+  const explode = C.isSplit(p) ? p.cell * 0.4 : 0;
+  const buckets = {};
+  const add = (key, it, dx, dy, dz) => { (buckets[key] ||= []); C.itemTris(it, buckets[key], dx, dy, dz); };
+  for (const piece of pieces) {
+    const dx = piece.off[0] * explode, dy = piece.off[1] * explode;
+    for (const it of piece.items) add(it.part === 'targets' || it.part === 'mirrors' ? 'T:' + it.color : it.part, it, dx, dy, 0);
+  }
+  // Robots sobre el tablero
+  const N = board.n, cs = p.cell, h = N / 2, top = C.surfaceZ(p);
+  const robot = C.robotItems(p);
+  for (const [name, [r, c]] of Object.entries(pr.robots)) {
+    const ex = C.isSplit(p) ? (c >= h ? 1 : -1) * explode : 0, ey = C.isSplit(p) ? (r >= h ? -1 : 1) * explode : 0;
+    for (const it of robot) add('R:' + name, it, c * cs + cs / 2 + ex, (N - 1 - r) * cs + cs / 2 + ey, top);
+  }
+  for (const [key, arr] of Object.entries(buckets)) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    g.computeVertexNormals();
+    let color = PART_COLORS[key];
+    if (key.startsWith('T:')) color = new THREE.Color(C.COLORS[key.slice(2)].hex);
+    if (key.startsWith('R:')) color = new THREE.Color(C.ROBOTS[key.slice(2)].hex);
+    group.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.7, flatShading: true })));
+  }
+  const L = N * cs, mid = L / 2, sig = `${N}:${cs}`;
+  if (framedFor !== sig) {
+    framedFor = sig;
+    controls.target.set(mid, mid, 0);
+    camera.position.set(mid, mid - L * 1.25, L * 1.2);
+    camera.near = L / 100; camera.far = L * 20; camera.updateProjectionMatrix();
+  }
+}
+
+function resize() {
+  const w = host.clientWidth, h = host.clientHeight;
+  renderer.setSize(w, h, false);
+  renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(host);
+
+let t = null;
+document.addEventListener('rr-change', () => { clearTimeout(t); t = setTimeout(rebuild, 120); });
+const retheme = () => { applyTheme(); rebuild(); };
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
+new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+rebuild(); resize();
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+<script>
+  setTimeout(() => { const m = document.getElementById('previewMsg'); if (m) m.textContent = 'No se pudo cargar el visor 3D (requiere internet). El editor y la exportación funcionan igual.'; }, 6000);
+</script>
+</body>
+</html>
