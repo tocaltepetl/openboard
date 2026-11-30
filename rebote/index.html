@@ -29,6 +29,7 @@
     --cell-a: #3b3832; --cell-b: #34312b; --wall: #ece7da; --block: #6b6f76; --block-ink: #12161b; --warn: #f08a74;
     color-scheme: dark; }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; font: 14px/1.45 var(--font-body); background: var(--bg); color: var(--ink); }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-block: 10px; padding-left: var(--gutter-l); padding-right: var(--gutter-r); border-bottom: 1px solid var(--line); background: var(--panel); }
   header h1 { font: 600 18px/1.2 var(--font-display); margin: 0; letter-spacing: -.01em; text-wrap: balance; }
@@ -95,6 +96,30 @@
   #gameBtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   #gameLog { margin: 6px 0 0; padding-left: 20px; font-size: 12px; font-variant-numeric: tabular-nums; max-height: 180px; overflow: auto; }
   #gameLog li.skip { color: var(--muted); }
+  #bidBox { grid-column: 1 / -1; display: none; gap: 4px; }
+  #bidBox.on { display: grid; }
+  .bid-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) 54px auto; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 7px; font-size: 13px; }
+  .bid-row .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .bid-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bid-row .bid { font: 600 15px/1 var(--font-display); font-variant-numeric: tabular-nums; text-align: right; }
+  .bid-row form { display: flex; gap: 4px; }
+  .bid-row input { width: 54px; font: inherit; padding: 3px 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); }
+  .bid-row button { padding: 3px 8px; }
+  .bid-row.turn { background: var(--accent-soft); }
+  .bid-row.failed .nm, .bid-row.failed .bid { text-decoration: line-through; color: var(--muted); }
+  .bid-row.won { background: #e3f4e7; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bid-row.won { background: #1d3a26; } }
+  .bid-row .st { font-size: 12px; color: var(--muted); }
+  #playerList { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
+  #playerList li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+  #playerList .dot { width: 12px; height: 12px; border-radius: 50%; }
+  #playerList input { width: 100%; font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); }
+  #playerList .chips { font: 600 14px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+  #playerList button { padding: 2px 7px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
+  .seg button { border: 0; border-radius: 0; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--ink); color: var(--on-ink); box-shadow: none; }
   #gameSol { grid-column: 1 / -1; font-size: 13px; display: none; }
   #gameSol.on { display: block; }
   #checkMsg { margin: 4px 0 0; }
@@ -133,6 +158,14 @@
 <main>
   <section class="panel play-only" id="playPanel">
       <h2>Partida</h2>
+      <div class="seg" id="playersMode"><button data-pm="solo">Solo</button><button data-pm="multi">Varios jugadores</button></div>
+      <div id="playersBox">
+        <ul id="playerList"></ul>
+        <div class="grid2" id="playersEdit">
+          <button id="addPlayer">+ Jugador</button>
+          <label class="row" style="grid-template-columns:1fr 54px;margin:0" title="Segundos del reloj de arena, desde la primera apuesta">⏳ s <input type="number" id="bidTime" min="10" max="300" step="10"></label>
+        </div>
+      </div>
       <button class="primary" id="gameStart" style="width:100%">Empezar partida</button>
       <p class="hint" id="gameHint">Los objetivos salen en orden aleatorio. Lleva cada uno con el robot de su color (al vórtice multicolor, cualquiera) en los menos movimientos posibles. Los robots avanzan hasta chocar con un muro u otro robot y se quedan donde terminan.</p>
       <ol id="gameLog"></ol>
@@ -221,9 +254,12 @@
         <button id="gameBack" title="Deshace el último movimiento (Z)">↶ Atrás</button>
         <button id="gameShow" title="Vuelve al inicio del objetivo y reproduce la solución más corta">Ver solución</button>
         <button id="gameReplay" title="Reproduce la solución óptima desde el inicio del objetivo; luego los robots vuelven a donde los dejaste">▶ Ver la óptima</button>
+        <button id="bidDone" class="primary" title="Termina las apuestas sin esperar al reloj">¡A demostrar!</button>
+        <button id="demoFail" title="El jugador que demuestra se rinde: pasa el turno al siguiente">No lo logré</button>
         <button id="gameNext" class="primary">Siguiente</button>
         <button id="gameEnd">Terminar</button>
       </div>
+      <div id="bidBox"></div>
       <div id="gameSol"></div>
     </div>
     <div id="boardWrap"><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg></div>
@@ -360,7 +396,9 @@
   if ((params.paramsRev || 0) < 5) { params.paramsRev = 5; store.set(LS_PARAMS, JSON.stringify(params)); }
   delete params.sides; delete params.joinType;
 
-  const ui = { mode: 'play', game: null, check: null, showRobots: store.get('rr-show-robots') !== '0', view: 'A', tool: 'wall', color: 'rojo', shape: 'circulo', robot: 'rojo', mcolor: 'rojo', mdir: '/', hover: null, moves: 0, start: null };
+  const PLAYER_COLORS = ['#7c3aed', '#0d9488', '#ea580c', '#db2777', '#65a30d', '#0369a1'];
+  const loadJSON = (k, d) => { try { const v = JSON.parse(store.get(k)); return v == null ? d : v; } catch { return d; } };
+  const ui = { players: loadJSON('rr-players', [{ name: 'Jugador 1' }, { name: 'Jugador 2' }]), multi: store.get('rr-multi') === '1', bidTime: +store.get('rr-bid-time') || 60, mode: 'play', game: null, check: null, showRobots: store.get('rr-show-robots') !== '0', view: 'A', tool: 'wall', color: 'rojo', shape: 'circulo', robot: 'rojo', mcolor: 'rojo', mdir: '/', hover: null, moves: 0, start: null };
   const undoStack = [], redoStack = [];
   const snap = () => JSON.stringify(C.serializeProject(pr));
   function checkpoint() { undoStack.push(snap()); if (undoStack.length > 300) undoStack.shift(); redoStack.length = 0; }
@@ -670,6 +708,8 @@
   let trails = [];
   function moveRobot(dir) {
     const name = ui.robot; if (!pr.robots[name]) return;
+    const gm = ui.game;
+    if (gm && gm.multi && !gm.playing && gm.phase !== 'demo') return; // en las apuestas nadie toca los robots
     const path = C.slidePath(curBoard(), pr.robots, name, dir), to = path[path.length - 1];
     if (to[0] === pr.robots[name][0] && to[1] === pr.robots[name][1]) return;
     trails.push({ name, path, t: performance.now() });
@@ -679,6 +719,11 @@
     pr.robots[name] = to;
     ui.moves++;
     checkGoal(name);
+    if (gm && gm.multi && gm.phase === 'demo' && !gm.playing && !gm.solved && ui.moves >= gm.bids[gm.order[gm.turn]].n) {
+      syncPalette(); changed();
+      setTimeout(() => failDemo('se quedó sin movimientos'), 450);
+      return;
+    }
     syncPalette(); changed();
   }
 
@@ -747,8 +792,12 @@
   function startGame() {
     const deck = shuffle(Object.keys(curBoard().targets));
     if (!deck.length) { $('#gameHint').textContent = 'Este tablero no tiene objetivos: coloca algunos primero.'; return; }
-    ui.game = { deck, i: 0, log: [], solved: false };
+    const multi = ui.multi && ui.players.length >= 2;
+    if (ui.multi && !multi) { $('#gameHint').textContent = 'Para jugar entre varios añade al menos dos jugadores.'; return; }
+    ui.game = { deck, i: 0, log: [], solved: false, multi };
+    if (multi) { ui.game.players = ui.players.map((p, i) => ({ name: p.name || `Jugador ${i + 1}`, color: PLAYER_COLORS[i % PLAYER_COLORS.length] })); ui.game.scores = ui.game.players.map(() => 0); }
     ui.tool = 'robot';
+    renderPlayers();
     startRound();
   }
   function startRound() {
@@ -757,6 +806,7 @@
     ui.moves = 0; ui.start = JSON.stringify(pr.robots);
     if (t && t.color !== 'multicolor' && pr.robots[t.color]) ui.robot = t.color;
     g.sol = null; g.revealed = false; g.playing = false; g.hist = []; g.showMin = false;
+    if (g.multi) { stopTimer(); g.phase = 'bid'; g.bids = {}; g.timerEnd = null; g.order = []; g.turn = 0; g.failed = []; g.winner = null; renderBids(); }
     const token = g.token = {};
     syncPalette(); renderGame(); render();
     Solver.cancel();
@@ -778,11 +828,19 @@
     if (`${r}:${c}` !== goalKey()) return;
     g.solved = true; g.myMoves = ui.moves;
     const opt = g.sol && g.sol.status === 'solved' ? g.sol.moves.length : null;
+    if (g.multi && !g.revealed) {
+      const pi = g.order[g.turn];
+      g.winner = pi; g.scores[pi]++; g.phase = 'done';
+      g.log.push({ t, by: pi, moves: ui.moves, bid: g.bids[pi].n, opt });
+      renderBids(); renderPlayers(); renderGame();
+      return;
+    }
     g.log.push(g.revealed ? { t, moves: null, why: `solución vista (${opt} mov.)` } : { t, robot: name, moves: ui.moves, opt });
     renderGame();
   }
   function nextRound(skipped) {
     const g = ui.game; if (!g) return;
+    stopTimer();
     if (skipped && !g.solved) g.log.push({ t: goalTarget(), moves: null });
     if (skipped) g.notice = null;
     g.i++;
@@ -791,12 +849,126 @@
   }
   function endGame(show = true) {
     if (!ui.game) return;
-    Solver.cancel();
+    Solver.cancel(); stopTimer();
     if (show && ui.game.log.length) ui.game.over = true; else ui.game = null;
     renderGame();
     ui.moves = 0; ui.start = null;
     syncPalette(); render();
   }
+  // ---------- Varios jugadores: apuestas, reloj de arena y demostración ----------
+  const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  let timerId = null;
+  function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+  function placeBid(pi, n) {
+    const g = ui.game; if (!g || !g.multi || g.phase !== 'bid') return false;
+    n = Math.round(n);
+    if (!(n >= 1 && n <= 99)) return false;
+    const cur = g.bids[pi];
+    if (cur && n >= cur.n) return false; // solo se puede bajar la apuesta
+    g.bids[pi] = { n, t: performance.now() };
+    if (!g.timerEnd) {
+      g.timerEnd = Date.now() + ui.bidTime * 1000;
+      timerId = setInterval(() => {
+        if (ui.game !== g || g.phase !== 'bid') { stopTimer(); return; }
+        if (Date.now() >= g.timerEnd) startDemo(); else renderGame();
+      }, 250);
+    }
+    renderBids(); renderGame();
+    return true;
+  }
+  function startDemo() {
+    const g = ui.game; if (!g || !g.multi || g.phase !== 'bid') return;
+    stopTimer();
+    g.order = Object.keys(g.bids).map(Number).sort((a, b) => g.bids[a].n - g.bids[b].n || g.bids[a].t - g.bids[b].t);
+    if (!g.order.length) return;
+    g.phase = 'demo'; g.turn = 0;
+    pr.robots = JSON.parse(ui.start); ui.moves = 0; g.hist = [];
+    const t = goalTarget();
+    if (t && t.color !== 'multicolor' && pr.robots[t.color]) ui.robot = t.color;
+    renderBids(); changed(); renderGame();
+  }
+  function failDemo(why) {
+    const g = ui.game; if (!g || !g.multi || g.phase !== 'demo' || g.solved) return;
+    g.failed.push(g.order[g.turn]);
+    g.lastFail = `${g.players[g.order[g.turn]].name} ${why}`;
+    pr.robots = JSON.parse(ui.start); ui.moves = 0; g.hist = [];
+    g.turn++;
+    if (g.turn >= g.order.length) {
+      g.phase = 'done'; g.solved = true; g.winner = null;
+      g.log.push({ t: goalTarget(), moves: null, why: 'nadie lo logró' });
+    }
+    renderBids(); changed(); renderGame();
+  }
+  function renderBids() {
+    const g = ui.game, box = $('#bidBox');
+    const on = !!(g && g.multi && !g.over);
+    box.classList.toggle('on', on);
+    if (!on) { box.replaceChildren(); return; }
+    const rows = g.phase === 'bid' ? g.players.map((_, i) => i)
+      : [...g.order, ...g.players.map((_, i) => i).filter((i) => !g.order.includes(i))];
+    box.replaceChildren(...rows.map((pi) => {
+      const p = g.players[pi], b = g.bids[pi], row = document.createElement('div');
+      row.className = 'bid-row';
+      if (g.phase === 'demo' && g.order[g.turn] === pi) row.classList.add('turn');
+      if (g.failed.includes(pi)) row.classList.add('failed');
+      if (g.winner === pi) row.classList.add('won');
+      const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = p.color;
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = p.name;
+      const bid = document.createElement('span'); bid.className = 'bid'; bid.textContent = b ? b.n : '—';
+      let tail;
+      if (g.phase === 'bid') {
+        tail = document.createElement('form');
+        const inp = document.createElement('input');
+        Object.assign(inp, { type: 'number', min: 1, max: 99, placeholder: b ? `< ${b.n}` : 'mov.', title: `Apuesta de ${p.name}` });
+        const btn = document.createElement('button'); btn.type = 'submit'; btn.textContent = b ? 'Bajar' : 'Apostar';
+        tail.append(inp, btn);
+        tail.onsubmit = (e) => { e.preventDefault(); if (!placeBid(pi, +inp.value)) { inp.select(); } };
+      } else {
+        tail = document.createElement('span'); tail.className = 'st';
+        tail.textContent = g.winner === pi ? '✓ lo logró' : g.failed.includes(pi) ? '✗ no lo logró' : g.phase === 'demo' && g.order[g.turn] === pi ? '▶ demuestra' : !b ? 'no apostó' : g.phase === 'done' ? 'no le tocó' : 'espera';
+      }
+      row.append(dot, nm, bid, tail);
+      return row;
+    }));
+  }
+  function renderPlayers() {
+    const g = ui.game, list = $('#playerList'), live = g && g.multi;
+    $('#playersMode').hidden = !!g;
+    document.querySelectorAll('[data-pm]').forEach((b) => b.classList.toggle('on', (b.dataset.pm === 'multi') === ui.multi));
+    $('#playersBox').hidden = !ui.multi && !live;
+    $('#playersEdit').hidden = !!g;
+    const players = live ? g.players : ui.players;
+    list.replaceChildren(...players.map((p, i) => {
+      const li = document.createElement('li');
+      const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = PLAYER_COLORS[i % PLAYER_COLORS.length];
+      if (live) {
+        const nm = document.createElement('span'); nm.textContent = p.name;
+        const chips = document.createElement('span'); chips.className = 'chips'; chips.textContent = g.scores[i]; chips.title = 'Fichas ganadas';
+        li.append(dot, nm, chips);
+      } else {
+        const inp = document.createElement('input'); inp.value = p.name; inp.maxLength = 20; inp.placeholder = `Jugador ${i + 1}`;
+        inp.oninput = () => { ui.players[i].name = inp.value; store.set('rr-players', JSON.stringify(ui.players)); };
+        const del = document.createElement('button'); del.textContent = '×'; del.title = 'Quitar jugador'; del.disabled = ui.players.length <= 2;
+        del.onclick = () => { ui.players.splice(i, 1); store.set('rr-players', JSON.stringify(ui.players)); renderPlayers(); };
+        li.append(dot, inp, del);
+      }
+      return li;
+    }));
+    $('#addPlayer').disabled = ui.players.length >= PLAYER_COLORS.length;
+  }
+  $('#playersMode').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pm]'); if (!b || ui.game) return;
+    ui.multi = b.dataset.pm === 'multi'; store.set('rr-multi', ui.multi ? '1' : '0'); renderPlayers();
+  });
+  $('#addPlayer').onclick = () => {
+    if (ui.players.length >= PLAYER_COLORS.length) return;
+    ui.players.push({ name: `Jugador ${ui.players.length + 1}` }); store.set('rr-players', JSON.stringify(ui.players)); renderPlayers();
+  };
+  $('#bidTime').value = ui.bidTime;
+  $('#bidTime').onchange = () => { ui.bidTime = Math.max(10, Math.min(300, +$('#bidTime').value || 60)); $('#bidTime').value = ui.bidTime; store.set('rr-bid-time', String(ui.bidTime)); };
+  $('#bidDone').onclick = startDemo;
+  $('#demoFail').onclick = () => failDemo('se rindió');
+
   function targetIcon(t) {
     const pts = C.shapeUnit(t.shape).map(([x, y]) => `${x.toFixed(3)},${(-y).toFixed(3)}`).join(' ');
     return `<defs><linearGradient id="gIconGrad" x1="0" y1="0" x2="1" y2="1">
@@ -809,9 +981,12 @@
     const g = ui.game, bar = $('#gameBar');
     bar.classList.toggle('on', !!g);
     bar.classList.toggle('solved', !!(g && (g.solved || g.over)));
+    if (!g || g.over) renderBids();
+    renderPlayers();
     const log = g ? g.log : [];
     $('#gameLog').replaceChildren(...log.map((e) => {
       const li = document.createElement('li');
+      if (e.by != null) { li.textContent = `${targetName(e.t)}: ${g.players[e.by].name} en ${e.moves} (apostó ${e.bid}${e.opt != null ? `, óptimo ${e.opt}` : ''})`; return li; }
       li.textContent = `${targetName(e.t)}: ` + (e.moves == null ? (e.why || 'saltado')
         : `${e.moves} mov.${e.opt != null ? (e.moves <= e.opt ? ' · óptimo' : ` · óptimo ${e.opt}`) : ''}${e.robot && e.t.color === 'multicolor' ? ` (robot ${ROBOT_NAMES[e.robot]})` : ''}`);
       if (e.moves == null) li.className = 'skip';
@@ -823,7 +998,13 @@
       $('#gameIcon').innerHTML = '<text x="0" y="0.45" text-anchor="middle" font-size="1.4">🏁</text>';
       $('#gameTitle').textContent = 'Partida terminada';
       const best = done.filter((e) => e.opt != null && e.moves <= e.opt).length;
-      $('#gameSub').textContent = `${done.length} de ${log.length} objetivos logrados · ${best} con la solución óptima · ${total} movimientos en total` + (done.length ? ` · media ${(total / done.length).toFixed(1)}` : '');
+      $('#bidDone').hidden = true; $('#demoFail').hidden = true;
+      if (g.multi) {
+        const rank = g.players.map((p, i) => ({ p, n: g.scores[i] })).sort((a, b) => b.n - a.n);
+        const top = rank[0].n, winners = rank.filter((x) => x.n === top && top > 0).map((x) => x.p.name);
+        $('#gameSub').textContent = (winners.length ? `${winners.length > 1 ? 'Empate entre ' + winners.join(' y ') : 'Gana ' + winners[0]} con ${top} ficha${top === 1 ? '' : 's'}` : 'Nadie ganó fichas')
+          + ' · ' + rank.map((x) => `${x.p.name} ${x.n}`).join(' · ');
+      } else $('#gameSub').textContent = `${done.length} de ${log.length} objetivos logrados · ${best} con la solución óptima · ${total} movimientos en total` + (done.length ? ` · media ${(total / done.length).toFixed(1)}` : '');
       $('#gameRetry').hidden = true; $('#gameNext').hidden = true; $('#gameShow').hidden = true; $('#gameReplay').hidden = true; $('#gameBack').hidden = true;
       $('#gameSol').classList.remove('on');
       $('#gameEnd').textContent = 'Cerrar';
@@ -838,20 +1019,33 @@
     const EYE_OFF = EYE + '<path d="M2.5 13.5l11-11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>';
     const eye = `<button class="eye" title="${g.showMin ? 'Ocultar' : 'Mostrar'} el mínimo de movimientos" aria-label="${g.showMin ? 'Ocultar' : 'Mostrar'} el mínimo"><svg viewBox="0 0 16 16" width="15" height="15">${g.showMin ? EYE_OFF : EYE}</svg></button>`;
     const info = !s ? 'buscando la solución…' : opt != null ? `mínimo: <b class="min-val">${g.showMin ? opt : '••'}</b>${eye}` : s.status === 'timeout' ? `muy difícil: no se encontró en ${s.depth + 1} o menos` : '';
-    $('#gameSub').innerHTML = g.solved
+    const fmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    const cur = g.multi && g.phase === 'demo' ? g.order[g.turn] : null;
+    if (g.multi) {
+      const head = `Objetivo ${g.i + 1} de ${g.deck.length}`;
+      $('#gameSub').innerHTML = g.phase === 'bid'
+        ? `${head} · ${g.timerEnd ? `⏳ <b>${fmt(g.timerEnd - Date.now())}</b>` : '¿En cuántos movimientos? La primera apuesta pone en marcha el reloj'} · ${info}` + (g.notice ? ` · ${esc(g.notice)}` : '')
+        : g.phase === 'demo'
+          ? `${head} · Demuestra <b>${esc(g.players[cur].name)}</b>: ${ui.moves} de ${pl(g.bids[cur].n)}` + (g.lastFail && g.turn > 0 ? ` · ${esc(g.lastFail)}` : '')
+          : g.winner != null
+            ? `¡${esc(g.players[g.winner].name)} lo logró en ${pl(g.myMoves)} y gana la ficha!${opt != null ? (g.myMoves <= opt ? ' Fue la solución óptima.' : ` La óptima era de ${opt}.`) : ''}`
+            : `Nadie lo logró.${opt != null ? ` Se podía en ${pl(opt)}.` : ''}`;
+    } else $('#gameSub').innerHTML = g.solved
       ? (g.revealed ? `Solución en ${pl(opt)} · objetivo ${g.i + 1} de ${g.deck.length}`
         : `¡Llegó en ${pl(g.myMoves)}!${opt != null ? (g.myMoves <= opt ? ' Es la solución óptima.' : ` La óptima era de ${opt}.`) : ''} · objetivo ${g.i + 1} de ${g.deck.length}`)
       : `Objetivo ${g.i + 1} de ${g.deck.length} · ${pl(ui.moves)} · ${info}` + (g.notice ? ` · ${g.notice}` : '');
-    $('#gameRetry').hidden = g.solved; $('#gameNext').hidden = false;
-    $('#gameShow').hidden = g.solved || opt == null;
+    $('#gameRetry').hidden = g.solved || g.multi; $('#gameNext').hidden = !!(g.multi && g.phase === 'demo');
+    $('#gameShow').hidden = g.solved || opt == null || g.multi;
     $('#gameReplay').hidden = !g.solved || g.revealed || opt == null;
-    $('#gameBack').hidden = g.solved;
+    $('#gameBack').hidden = g.solved || g.multi;
+    $('#bidDone').hidden = !(g.multi && g.phase === 'bid'); $('#bidDone').disabled = !(g.multi && Object.keys(g.bids || {}).length);
+    $('#demoFail').hidden = !(g.multi && g.phase === 'demo');
     $('#gameBack').disabled = !g.hist.length;
     for (const id of ['gameRetry', 'gameShow', 'gameReplay', 'gameBack', 'gameNext', 'gameEnd']) if (g.playing) $('#' + id).disabled = true; else if (id !== 'gameBack') $('#' + id).disabled = false;
     const showSol = (g.revealed || g.solved) && opt != null;
     $('#gameSol').classList.toggle('on', showSol);
     if (showSol) $('#gameSol').innerHTML = 'Solución óptima: ' + s.moves.map((m) => `<span style="color:${C.ROBOTS[m.robot].hex};font-weight:700">●${DIR_ARROW[m.dir]}</span>`).join(' ');
-    $('#gameNext').textContent = g.solved ? (g.i + 1 < g.deck.length ? 'Siguiente objetivo' : 'Ver resultado') : 'Saltar';
+    $('#gameNext').textContent = g.solved ? (g.i + 1 < g.deck.length ? 'Siguiente objetivo' : 'Ver resultado') : g.multi ? 'Nadie lo ve' : 'Saltar';
     $('#gameEnd').textContent = 'Terminar';
   }
   function playSolution() {
@@ -879,7 +1073,7 @@
   function undoMove() {
     const g = ui.game;
     if (g) {
-      if (g.playing || g.solved || !g.hist.length) return;
+      if (g.playing || g.solved || g.multi || !g.hist.length) return;
       pr.robots = JSON.parse(g.hist.pop()); ui.moves = Math.max(0, ui.moves - 1);
       changed(); renderGame();
     } else if (ui.tool === 'robot' && undoStack.length) {
@@ -1001,7 +1195,7 @@
     if (!ui.start) return;
     checkpoint(); pr.robots = JSON.parse(ui.start); ui.start = null; ui.moves = 0; syncPalette(); changed();
   };
-  $('#randomRobots').onclick = () => { checkpoint(); pr.robots = C.randomRobots(curBoard()); ui.start = ui.game ? JSON.stringify(pr.robots) : null; ui.moves = 0; if (ui.game) { ui.game.solved = false; ui.game.hist = []; } syncPalette(); changed(); };
+  $('#randomRobots').onclick = () => { if (ui.game && ui.game.multi && ui.game.phase !== 'bid') return; checkpoint(); pr.robots = C.randomRobots(curBoard()); ui.start = ui.game ? JSON.stringify(pr.robots) : null; ui.moves = 0; if (ui.game) { ui.game.solved = false; ui.game.hist = []; } syncPalette(); changed(); };
 
   // ---------- Controles del tablero ----------
   $('#size').value = pr.n;
@@ -1104,6 +1298,7 @@
   window.RRApp = { getProject: () => pr, getParams: () => params, getView: () => ui.view, getBoard: curBoard, getMode: () => ui.mode, getTrails: () => trails };
 
   document.body.dataset.mode = ui.mode; ui.tool = 'robot';
+  renderPlayers();
   buildPalette();
   buildComboBar();
   syncPalette();
