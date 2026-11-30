@@ -45,11 +45,17 @@
   #center { position: relative; }
   /* Avisos tipo chat: abajo a la izquierda, sobre el hueco libre del panel izquierdo, sin tapar el tablero. */
   #toasts { position: fixed; left: calc(var(--gutter-l) + 8px); bottom: 18px; width: 234px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; pointer-events: none; z-index: 5; }
-  .toast { display: flex; align-items: center; gap: 8px; background: var(--ink); color: var(--on-ink); font: 500 13px/1.3 var(--font-body); padding: 7px 11px; border-radius: 10px 10px 10px 3px; box-shadow: 0 4px 14px rgba(0,0,0,.18); animation: toastIn .18s ease-out, toastOut .6s ease-in 5.4s forwards; }
-  .toast .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(255,255,255,.7); }
-  .toast.warn { background: #c2410c; color: #fff; font-weight: 600; }
-  @keyframes toastIn { from { opacity: 0; transform: translateY(6px); } }
+  .toast { display: flex; align-items: center; gap: 8px; background: var(--ink); color: var(--on-ink); font: 600 14px/1.3 var(--font-body); padding: 9px 13px; border-radius: 12px 12px 12px 3px; box-shadow: 0 6px 18px rgba(0,0,0,.25); animation: toastIn .35s cubic-bezier(.2,1.4,.4,1), toastOut .6s ease-in 5.4s forwards; }
+  .toast.pc { color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.25); }
+  .toast.warn { background: #c2410c; color: #fff; }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(-16px) scale(.85); } }
   @keyframes toastOut { to { opacity: 0; } }
+  .bid-row.flash { animation: rowFlash 1.6s ease-out both; }
+  .bid-row.flash .bid { animation: bidPop .6s cubic-bezier(.2,1.6,.4,1) both; animation-delay: inherit; }
+  @keyframes rowFlash { 0%, 35% { background: color-mix(in srgb, var(--pc) 30%, transparent); box-shadow: inset 0 0 0 2px var(--pc); } }
+  @keyframes bidPop { 0% { transform: scale(1.9); color: var(--pc); } }
+  #gameBar.hurry { animation: barHurry 1s ease-in-out infinite; }
+  @keyframes barHurry { 50% { border-color: #ea580c; box-shadow: 0 0 0 3px rgba(234,88,12,.35); } }
   #gameSub .hurry { color: var(--warn); animation: pulse 1s ease-in-out infinite; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow: auto; min-width: 0; }
   h2 { font: 600 11px/1.3 var(--font-display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 14px 0 8px; }
@@ -166,6 +172,7 @@
     <button data-mode="print">Imprimir en 3D</button>
   </div>
   <span class="sp"></span>
+  <button id="toggleSound" title="Sonido de los avisos">🔔</button>
   <button id="toggle3d" title="Mostrar u ocultar la vista 3D">Vista 3D</button>
   <button id="undo" class="design-only" title="Deshacer (Ctrl+Z)">↶ Deshacer</button>
   <button id="redo" class="design-only" title="Rehacer (Ctrl+Y)">↷ Rehacer</button>
@@ -776,7 +783,8 @@
     checkGoal(name);
     if (gm && gm.multi && gm.phase === 'demo' && !gm.playing && !gm.solved && ui.moves >= gm.bids[gm.order[gm.turn]].n) {
       syncPalette(); changed();
-      setTimeout(() => failDemo('se quedó sin movimientos'), 450);
+      const turn = gm.turn;
+      setTimeout(() => { if (ui.game === gm && ui.moves >= gm.bids[gm.order[turn]].n) failDemo('se quedó sin movimientos', turn); }, 450);
       return;
     }
     syncPalette(); changed();
@@ -873,11 +881,14 @@
     g.sol = null; g.revealed = false; g.playing = false; g.hist = []; g.showMin = false;
     if (g.multi) { stopTimer(); g.phase = 'bid'; g.bids = {}; g.timerEnd = null; g.order = []; g.turn = 0; g.failed = []; g.winner = null; renderBids(); }
     const token = g.token = {};
+    g.stepAt = g.roundAt = performance.now();
     syncPalette(); renderGame(); render();
     Solver.cancel();
     solveNow(goalKey()).then((res) => {
       if (ui.game !== g || g.token !== token || res.status === 'cancelled') return;
       g.sol = res;
+      const busy = g.multi && (g.phase !== 'bid' || Object.keys(g.bids).length);
+      if (res.status === 'none' && busy) { g.notice = `No se encontró solución en ${MAX_DEPTH} movimientos o menos.`; renderGame(); return; }
       if (res.status === 'impossible' || res.status === 'none') {
         g.log.push({ t, moves: null, why: res.status === 'impossible' ? 'imposible' : `sin solución en ≤${MAX_DEPTH}` });
         g.notice = `El ${targetName(t)} no tenía solución desde esta posición: se saltó.`;
@@ -946,23 +957,37 @@
     stopTimer();
     g.order = Object.keys(g.bids).map(Number).sort((a, b) => g.bids[a].n - g.bids[b].n || g.bids[a].t - g.bids[b].t);
     if (!g.order.length) return;
-    g.phase = 'demo'; g.turn = 0;
+    g.phase = 'demo'; g.turn = 0; g.stepAt = performance.now();
     pr.robots = JSON.parse(ui.start); ui.moves = 0; g.hist = [];
+    skipAbsent(g);
     const t = goalTarget();
     if (t && t.color !== 'multicolor' && pr.robots[t.color]) ui.robot = t.color;
     renderBids(); changed(); renderGame();
   }
-  function failDemo(why) {
+  function failDemo(why, turn) {
     const g = ui.game; if (!g || !g.multi || g.phase !== 'demo' || g.solved) return;
+    if (turn != null && turn !== g.turn) return; // ese turno ya terminó (p. ej. se rindió y además se agotaron los movimientos)
     g.failed.push(g.order[g.turn]);
     g.lastFail = `${g.players[g.order[g.turn]].name} ${why}`;
     pr.robots = JSON.parse(ui.start); ui.moves = 0; g.hist = [];
-    g.turn++;
+    g.turn++; g.stepAt = performance.now();
+    skipAbsent(g);
+    renderBids(); changed(); renderGame();
+  }
+  // En línea, si a quien le toca demostrar no está en la sala, pierde el turno; si ya no queda nadie, nadie lo logró.
+  function skipAbsent(g) {
+    if (g.net && ui.net) {
+      const here = new Set(ui.net.conn.peers().map((p) => p.peer));
+      while (g.turn < g.order.length && !here.has(g.players[g.order[g.turn]].peer)) {
+        g.failed.push(g.order[g.turn]);
+        g.lastFail = `${g.players[g.order[g.turn]].name} no está en la sala`;
+        g.turn++;
+      }
+    }
     if (g.turn >= g.order.length) {
       g.phase = 'done'; g.solved = true; g.winner = null;
       g.log.push({ t: goalTarget(), moves: null, why: 'nadie lo logró' });
     }
-    renderBids(); changed(); renderGame();
   }
   function renderBids() {
     const g = ui.game, box = $('#bidBox');
@@ -975,7 +1000,7 @@
       : [...g.order, ...g.players.map((_, i) => i).filter((i) => !g.order.includes(i))];
     box.replaceChildren(...rows.map((pi) => {
       const p = g.players[pi], b = g.bids[pi], row = document.createElement('div');
-      row.className = 'bid-row';
+      row.className = 'bid-row'; row.dataset.pi = pi; row.style.setProperty('--pc', p.color);
       if (g.phase === 'demo' && g.order[g.turn] === pi) row.classList.add('turn');
       if (g.failed.includes(pi)) row.classList.add('failed');
       if (g.winner === pi) row.classList.add('won');
@@ -992,7 +1017,11 @@
         tail.append(inp, btn);
         tail.onsubmit = (e) => {
           e.preventDefault();
-          if (g.net && ui.net.role === 'client') { ui.net.conn.emit('bid', { n: +inp.value }); inp.value = ''; return; }
+          if (g.net && ui.net.role === 'client') {
+            const v = Math.round(+inp.value);
+            if (!(v >= 1 && v <= 99) || (b && v >= b.n)) { inp.select(); return; }
+            ui.net.conn.emit('bid', { n: v }); inp.value = ''; return;
+          }
           if (!placeBid(pi, +inp.value)) inp.select();
         };
       } else {
@@ -1046,10 +1075,11 @@
   $('#bidTime').value = ui.bidTime;
   $('#bidTime').onchange = () => { ui.bidTime = Math.max(10, Math.min(300, +$('#bidTime').value || 60)); $('#bidTime').value = ui.bidTime; store.set('rr-bid-time', String(ui.bidTime)); };
   $('#bidDone').onclick = startDemo;
+  const tooSoon = () => !ui.game || performance.now() - (ui.game.stepAt || 0) < 700;
   $('#demoFail').onclick = () => {
-    const g = ui.game;
+    const g = ui.game; if (tooSoon()) return;
     if (g && g.net && ui.net.role === 'client') { if (netMyTurn()) ui.net.conn.emit('act', { a: 'fail' }); return; }
-    failDemo(g && g.net && !netMyTurn() ? 'no lo logró (lo decidió el anfitrión)' : 'se rindió');
+    failDemo(g && g.net && !netMyTurn() ? 'no lo logró (lo decidió el anfitrión)' : 'se rindió', g && g.turn);
   };
 
   // ---------- En línea ----------
@@ -1447,6 +1477,7 @@
     const g = ui.game, bar = $('#gameBar');
     bar.classList.toggle('on', !!g);
     bar.classList.toggle('solved', !!(g && (g.solved || g.over)));
+    bar.classList.toggle('hurry', !!(g && g.multi && !g.over && g.phase === 'bid' && g.timerEnd && g.timerEnd - Date.now() <= 10000));
     if (!g || g.over) renderBids();
     renderPlayers();
     const log = g ? g.log : [];
@@ -1485,7 +1516,8 @@
     const EYE = '<path d="M1 8s2.6-5 7-5 7 5 7 5-2.6 5-7 5-7-5-7-5z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/>';
     const EYE_OFF = EYE + '<path d="M2.5 13.5l11-11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>';
     const eye = `<button class="eye" title="${g.showMin ? 'Ocultar' : 'Mostrar'} el mínimo de movimientos" aria-label="${g.showMin ? 'Ocultar' : 'Mostrar'} el mínimo"><svg viewBox="0 0 16 16" width="15" height="15">${g.showMin ? EYE_OFF : EYE}</svg></button>`;
-    const info = !s ? 'buscando la solución…' : opt != null ? `mínimo: <b class="min-val">${g.showMin ? opt : '••'}</b>${eye}` : s.status === 'timeout' ? `muy difícil: no se encontró en ${s.depth + 1} o menos` : '';
+    const hideMin = g.multi && g.phase !== 'done';
+    const info = !s ? 'buscando la solución…' : opt != null ? (hideMin ? 'mínimo: se revela al final' : `mínimo: <b class="min-val">${g.showMin ? opt : '••'}</b>${eye}`) : s.status === 'timeout' ? `muy difícil: no se encontró en ${s.depth + 1} o menos` : '';
     const fmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
     const cur = g.multi && g.phase === 'demo' ? g.order[g.turn] : null;
     if (g.multi) {
@@ -1524,14 +1556,59 @@
     netDirty();
   }
   // Avisos sobre el tablero: apuestas de los demás, últimos segundos del reloj y turnos de demostración.
+  const Sound = (() => {
+    let ctx = null, on = store.get('rr-sound') !== '0';
+    const unlock = () => {
+      if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { ctx = null; } }
+      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    };
+    addEventListener('pointerdown', unlock, true); addEventListener('keydown', unlock, true);
+    function tone(f, t0, d, type = 'sine', v = 0.12) {
+      const o = ctx.createOscillator(), gn = ctx.createGain();
+      o.type = type; o.frequency.value = f;
+      gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(v, t0 + 0.012); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      o.connect(gn).connect(ctx.destination); o.start(t0); o.stop(t0 + d + 0.03);
+    }
+    return {
+      get on() { return on; },
+      set(v) { on = v; store.set('rr-sound', v ? '1' : '0'); },
+      play(kind) {
+        if (!on || !ctx || ctx.state !== 'running') return;
+        const t = ctx.currentTime;
+        if (kind === 'bid') { tone(988, t, 0.09, 'triangle', 0.14); tone(1319, t + 0.07, 0.12, 'triangle', 0.1); }
+        else if (kind === 'warn') { for (const k of [0, 0.22, 0.44]) tone(740, t + k, 0.13, 'square', 0.05); }
+        else if (kind === 'turn') { tone(523, t, 0.16); tone(659, t + 0.11, 0.16); tone(784, t + 0.22, 0.3); }
+        else if (kind === 'win') { tone(659, t, 0.14); tone(784, t + 0.12, 0.14); tone(1047, t + 0.24, 0.4); }
+        else if (kind === 'fail') { tone(392, t, 0.18, 'triangle', 0.1); tone(311, t + 0.16, 0.3, 'triangle', 0.1); }
+      },
+    };
+  })();
+  const syncSound = () => { $('#toggleSound').textContent = Sound.on ? '🔔' : '🔕'; $('#toggleSound').title = Sound.on ? 'Silenciar los avisos' : 'Activar el sonido de los avisos'; };
+  $('#toggleSound').onclick = () => { Sound.set(!Sound.on); syncSound(); if (Sound.on) Sound.play('bid'); };
+  syncSound();
+  const BASE_TITLE = document.title;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = BASE_TITLE; });
   function toast(text, opt = {}) {
     const box = $('#toasts'), el = document.createElement('div');
-    el.className = 'toast' + (opt.warn ? ' warn' : '');
-    if (opt.color) { const d = document.createElement('span'); d.className = 'dot'; d.style.background = opt.color; el.append(d); }
-    el.append(document.createTextNode(text));
+    el.className = 'toast' + (opt.warn ? ' warn' : opt.color ? ' pc' : '');
+    if (opt.color && !opt.warn) el.style.background = opt.color;
+    el.textContent = text;
     box.append(el);
     while (box.children.length > 5) box.firstChild.remove();
     setTimeout(() => el.remove(), 6000);
+    Sound.play(opt.sound || (opt.warn ? 'warn' : 'bid'));
+    if (navigator.vibrate) try { navigator.vibrate(opt.warn ? [90, 60, 90] : 40); } catch { /* */ }
+    if (document.hidden) document.title = `● ${text} · ${BASE_TITLE}`;
+  }
+  // Destello en la fila de quien acaba de apostar (sobrevive a que se redibuje la lista).
+  const flashes = {};
+  function applyFlash() {
+    const now = performance.now();
+    document.querySelectorAll('#bidBox .bid-row[data-pi]').forEach((row) => {
+      const t0 = flashes[row.dataset.pi], age = t0 == null ? Infinity : now - t0;
+      if (age < 1600) { row.classList.add('flash'); row.style.animationDelay = `-${Math.round(age)}ms`; }
+      else { row.classList.remove('flash'); row.style.animationDelay = ''; }
+    });
   }
   function gameAlerts() {
     const g = ui.game;
@@ -1544,6 +1621,7 @@
     if (g.phase === 'bid') {
       for (const [k, n] of Object.entries(bids)) if (a.bids[k] !== n) {
         const p = g.players[+k];
+        flashes[k] = performance.now();
         if (p && !isMe(+k)) toast(a.bids[k] ? `${p.name} baja a ${n}` : `${p.name} apuesta ${n}`, { color: p.color });
       }
       if (g.timerEnd) {
@@ -1553,9 +1631,13 @@
       }
     } else if (g.phase === 'demo' && cur != null && (a.phase !== 'demo' || a.cur !== cur) && !g.solved) {
       const p = g.players[cur];
-      if (p) toast(isMe(cur) ? '¡Te toca demostrar!' : `Demuestra ${p.name}`, { color: p.color, warn: a.phase === 'bid' });
+      if (p) toast(isMe(cur) ? '¡Te toca demostrar!' : `Demuestra ${p.name}`, { color: p.color, sound: 'turn' });
+    } else if (g.phase === 'done' && a.phase !== 'done') {
+      const p = g.winner != null ? g.players[g.winner] : null;
+      toast(p ? (isMe(g.winner) ? '¡Ganaste la ficha!' : `¡${p.name} gana la ficha!`) : 'Nadie lo logró', p ? { color: p.color, sound: 'win' } : { sound: 'fail' });
     }
     a.bids = bids; a.phase = g.phase; a.cur = cur;
+    applyFlash();
   }
   function playSolution() {
     const g = ui.game; if (!g || !g.sol || g.sol.status !== 'solved' || g.playing) return;
@@ -1596,7 +1678,7 @@
   $('#gameBack').onclick = undoMove;
   $('#gameSub').addEventListener('click', (e) => { if (e.target.closest('.eye') && ui.game) { ui.game.showMin = !ui.game.showMin; renderGame(); } });
   $('#gameStart').onclick = startGame;
-  $('#gameNext').onclick = () => nextRound(true);
+  $('#gameNext').onclick = () => { if (ui.game && performance.now() - (ui.game.roundAt || 0) > 700) nextRound(true); };
   $('#gameRetry').onclick = () => { if (!ui.game || ui.game.solved) return; pr.robots = JSON.parse(ui.start); ui.moves = 0; ui.game.hist = []; changed(); renderGame(); };
   $('#gameEnd').onclick = () => { if (ui.game && ui.game.over) { ui.game = null; renderGame(); renderPlayers(); syncPalette(); render(); netDirty(); } else endGame(true); };
 
@@ -1708,7 +1790,7 @@
     if (!ui.start) return;
     checkpoint(); pr.robots = JSON.parse(ui.start); ui.start = null; ui.moves = 0; syncPalette(); changed();
   };
-  $('#randomRobots').onclick = () => { if ((ui.game && ui.game.multi && (ui.game.phase !== 'bid' || ui.game.timerEnd)) || (ui.net && ui.net.role === 'client')) return; checkpoint(); pr.robots = C.randomRobots(curBoard()); ui.start = ui.game ? JSON.stringify(pr.robots) : null; ui.moves = 0; if (ui.game) { ui.game.solved = false; ui.game.hist = []; } syncPalette(); changed(); };
+  $('#randomRobots').onclick = () => { if ((ui.game && ui.game.multi && (ui.game.phase !== 'bid' || ui.game.timerEnd)) || (ui.net && ui.net.role === 'client')) return; checkpoint(); pr.robots = C.randomRobots(curBoard()); ui.moves = 0; if (ui.game && !ui.game.over) { startRound(); changed(); return; } ui.start = null; syncPalette(); changed(); };
 
   // ---------- Controles del tablero ----------
   $('#size').value = pr.n;
