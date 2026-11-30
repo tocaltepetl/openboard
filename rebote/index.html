@@ -116,10 +116,15 @@
   #playerList input { width: 100%; font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); }
   #playerList .chips { font: 600 14px/1 var(--font-display); font-variant-numeric: tabular-nums; }
   #playerList button { padding: 2px 7px; }
-  .seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
   .seg button { border: 0; border-radius: 0; }
   .seg button + button { border-left: 1px solid var(--line); }
   .seg button.on { background: var(--ink); color: var(--on-ink); box-shadow: none; }
+  #netCodeShow { font: 600 22px/1 var(--font-display); letter-spacing: .12em; }
+  #netPeers { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
+  #netPeers li { display: flex; gap: 6px; align-items: center; }
+  #netPeers .tag { font-size: 11px; color: var(--muted); }
+  #netCode { width: 100%; font: 600 15px/1.2 var(--font-display); letter-spacing: .12em; text-transform: uppercase; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); color: var(--ink); }
   #gameSol { grid-column: 1 / -1; font-size: 13px; display: none; }
   #gameSol.on { display: block; }
   #checkMsg { margin: 4px 0 0; }
@@ -158,13 +163,26 @@
 <main>
   <section class="panel play-only" id="playPanel">
       <h2>Partida</h2>
-      <div class="seg" id="playersMode"><button data-pm="solo">Solo</button><button data-pm="multi">Varios jugadores</button></div>
+      <div class="seg" id="playersMode"><button data-pm="solo">Solo</button><button data-pm="multi">Varios</button><button data-pm="online">En línea</button></div>
       <div id="playersBox">
         <ul id="playerList"></ul>
         <div class="grid2" id="playersEdit">
           <button id="addPlayer">+ Jugador</button>
           <label class="row" style="grid-template-columns:1fr 54px;margin:0" title="Segundos del reloj de arena, desde la primera apuesta">⏳ s <input type="number" id="bidTime" min="10" max="300" step="10"></label>
         </div>
+      </div>
+      <div id="netBox" hidden>
+        <label class="row" style="grid-template-columns:1fr 150px">Tu nombre <input id="netName" maxlength="20"></label>
+        <div id="netIdle" class="stack">
+          <button id="netCreate">Crear sala</button>
+          <div class="grid2"><input id="netCode" maxlength="4" placeholder="CÓDIGO" autocomplete="off"><button id="netJoin">Unirse</button></div>
+        </div>
+        <div id="netOn" hidden>
+          <p style="margin:4px 0">Sala <span id="netCodeShow"></span> <span class="tag" id="netRole"></span></p>
+          <ul id="netPeers"></ul>
+          <button id="netLeave" style="width:100%">Salir de la sala</button>
+        </div>
+        <p class="hint" id="netInfo"></p>
       </div>
       <button class="primary" id="gameStart" style="width:100%">Empezar partida</button>
       <p class="hint" id="gameHint">Los objetivos salen en orden aleatorio. Lleva cada uno con el robot de su color (al vórtice multicolor, cualquiera) en los menos movimientos posibles. Los robots avanzan hasta chocar con un muro u otro robot y se quedan donde terminan.</p>
@@ -398,7 +416,7 @@
 
   const PLAYER_COLORS = ['#7c3aed', '#0d9488', '#ea580c', '#db2777', '#65a30d', '#0369a1'];
   const loadJSON = (k, d) => { try { const v = JSON.parse(store.get(k)); return v == null ? d : v; } catch { return d; } };
-  const ui = { players: loadJSON('rr-players', [{ name: 'Jugador 1' }, { name: 'Jugador 2' }]), multi: store.get('rr-multi') === '1', bidTime: +store.get('rr-bid-time') || 60, mode: 'play', game: null, check: null, showRobots: store.get('rr-show-robots') !== '0', view: 'A', tool: 'wall', color: 'rojo', shape: 'circulo', robot: 'rojo', mcolor: 'rojo', mdir: '/', hover: null, moves: 0, start: null };
+  const ui = { players: loadJSON('rr-players', [{ name: 'Jugador 1' }, { name: 'Jugador 2' }]), pmode: store.get('rr-pmode') || (store.get('rr-multi') === '1' ? 'multi' : 'solo'), net: null, bidTime: +store.get('rr-bid-time') || 60, mode: 'play', game: null, check: null, showRobots: store.get('rr-show-robots') !== '0', view: 'A', tool: 'wall', color: 'rojo', shape: 'circulo', robot: 'rojo', mcolor: 'rojo', mdir: '/', hover: null, moves: 0, start: null };
   const undoStack = [], redoStack = [];
   const snap = () => JSON.stringify(C.serializeProject(pr));
   function checkpoint() { undoStack.push(snap()); if (undoStack.length > 300) undoStack.shift(); redoStack.length = 0; }
@@ -409,9 +427,10 @@
 
   function changed() {
     if (ui.check && !ui.game) { if (ui.check.running) Solver.cancel(); ui.check = null; $('#checkMsg').textContent = ''; $('#checkTargets').disabled = false; }
-    store.set(LS_PROJECT, snap());
+    if (!(ui.net && ui.net.role === 'client')) store.set(LS_PROJECT, snap());
     render();
     document.dispatchEvent(new Event('rr-change'));
+    netDirty();
   }
 
   // ---------- Paletas ----------
@@ -453,7 +472,12 @@
     $('#resetMoves').style.display = ui.game ? 'none' : '';
     ['random', 'clearWalls', 'clearAll', 'resetCenter', 'copyToOther', 'swapSides'].forEach((id) => { $('#' + id).disabled = !!ui.game || (!editable() && id !== 'swapSides'); });
     $('#size').disabled = !!ui.game;
-    $('#playRandom').disabled = !!ui.game || !editable();
+    const netClient = !!(ui.net && ui.net.role === 'client');
+    $('#playRandom').disabled = !!ui.game || !editable() || netClient;
+    $('#randomRobots').disabled = netClient || !!(ui.game && ui.game.multi && ui.game.phase !== 'bid');
+    $('#resetMoves').disabled = netClient;
+    document.querySelectorAll('[data-mode]').forEach((b) => { b.disabled = netClient && b.dataset.mode !== 'play'; });
+    document.querySelectorAll('[data-view]').forEach((b) => { b.disabled = netClient || !!(ui.game && ui.game.net); });
     $('#playRandom').title = editable() ? '' : 'En la combinación no se puede: elige el tablero A o B';
     $('#checkTargets').disabled = !!ui.game || !!(ui.check && ui.check.running);
     $('#copyToOther').textContent = ui.view === 'B' ? 'Copiar al juego A' : 'Copiar al juego B';
@@ -473,6 +497,7 @@
   });
   function setMode(m) {
     if (m === ui.mode) return;
+    if (ui.net && ui.net.role === 'client' && m !== 'play') return;
     if (m === 'design' && ui.game) endGame(false);
     ui.mode = m; document.body.dataset.mode = m;
     if (m === 'play') ui.tool = 'robot';
@@ -486,6 +511,7 @@
   $('#tools').addEventListener('click', (e) => { const b = e.target.closest('[data-tool]'); if (b && !b.disabled) { ui.tool = b.dataset.tool; syncPalette(); render(); } });
   $('#views').addEventListener('click', (e) => {
     const b = e.target.closest('[data-view]'); if (!b) return;
+    if (ui.net && (ui.net.role === 'client' || (ui.game && ui.game.net))) return;
     if (b.dataset.view !== ui.view) { endGame(false); ui.check = null; $('#checkMsg').textContent = ''; }
     ui.view = b.dataset.view;
     if (ui.mode === 'play') ui.tool = 'robot';
@@ -710,9 +736,15 @@
     const name = ui.robot; if (!pr.robots[name]) return;
     const gm = ui.game;
     if (gm && gm.multi && !gm.playing && gm.phase !== 'demo') return; // en las apuestas nadie toca los robots
+    if (gm && gm.net && !gm.playing && !ui.netRemote) {
+      // En línea mueve solo quien demuestra: los demás envían su movimiento al anfitrión, que lo aplica.
+      if (!netMyTurn()) return;
+      if (ui.net.role === 'client') { ui.net.conn.emit('act', { a: 'move', robot: name, dir }); return; }
+    }
     const path = C.slidePath(curBoard(), pr.robots, name, dir), to = path[path.length - 1];
     if (to[0] === pr.robots[name][0] && to[1] === pr.robots[name][1]) return;
     trails.push({ name, path, t: performance.now() });
+    ui.lastTrail = { id: (ui.lastTrail ? ui.lastTrail.id : 0) + 1, name, path };
     if (ui.game && !ui.game.solved) ui.game.hist.push(JSON.stringify(pr.robots));
     if (!ui.start) ui.start = JSON.stringify(pr.robots);
     checkpoint();
@@ -792,10 +824,20 @@
   function startGame() {
     const deck = shuffle(Object.keys(curBoard().targets));
     if (!deck.length) { $('#gameHint').textContent = 'Este tablero no tiene objetivos: coloca algunos primero.'; return; }
-    const multi = ui.multi && ui.players.length >= 2;
-    if (ui.multi && !multi) { $('#gameHint').textContent = 'Para jugar entre varios añade al menos dos jugadores.'; return; }
-    ui.game = { deck, i: 0, log: [], solved: false, multi };
-    if (multi) { ui.game.players = ui.players.map((p, i) => ({ name: p.name || `Jugador ${i + 1}`, color: PLAYER_COLORS[i % PLAYER_COLORS.length] })); ui.game.scores = ui.game.players.map(() => 0); }
+    let players = null;
+    if (ui.pmode === 'online') {
+      if (!ui.net || ui.net.role !== 'host') { $('#gameHint').textContent = 'En línea, la partida la empieza quien creó la sala.'; return; }
+      const ps = netPlayers();
+      if (ps.length < 2) { $('#netInfo').textContent = 'Hace falta al menos otro jugador en la sala.'; return; }
+      players = ps;
+    } else if (ui.pmode === 'multi') {
+      if (ui.players.length < 2) { $('#gameHint').textContent = 'Para jugar entre varios añade al menos dos jugadores.'; return; }
+      players = ui.players.map((p, i) => ({ name: p.name || `Jugador ${i + 1}`, color: PLAYER_COLORS[i % PLAYER_COLORS.length] }));
+    }
+    const multi = !!players;
+    ui.game = { deck, i: 0, log: [], solved: false, multi, net: ui.pmode === 'online' };
+    if (multi) { ui.game.players = players; ui.game.scores = players.map(() => 0); }
+    if (ui.game.net) netSendBoard();
     ui.tool = 'robot';
     renderPlayers();
     startRound();
@@ -901,6 +943,8 @@
   }
   function renderBids() {
     const g = ui.game, box = $('#bidBox');
+    const act = document.activeElement, keep = act && act.closest && act.closest('#bidBox') && act.dataset.pi != null ? { pi: act.dataset.pi, val: act.value } : null;
+    const mine = g && g.net ? g.players.findIndex((p) => p.peer === netMe()) : -2;
     const on = !!(g && g.multi && !g.over);
     box.classList.toggle('on', on);
     if (!on) { box.replaceChildren(); return; }
@@ -916,26 +960,35 @@
       const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = p.name;
       const bid = document.createElement('span'); bid.className = 'bid'; bid.textContent = b ? b.n : '—';
       let tail;
-      if (g.phase === 'bid') {
+      if (g.phase === 'bid' && (mine === -2 || mine === pi)) {
         tail = document.createElement('form');
         const inp = document.createElement('input');
         Object.assign(inp, { type: 'number', min: 1, max: 99, placeholder: b ? `< ${b.n}` : 'mov.', title: `Apuesta de ${p.name}` });
+        inp.dataset.pi = pi;
         const btn = document.createElement('button'); btn.type = 'submit'; btn.textContent = b ? 'Bajar' : 'Apostar';
         tail.append(inp, btn);
-        tail.onsubmit = (e) => { e.preventDefault(); if (!placeBid(pi, +inp.value)) { inp.select(); } };
+        tail.onsubmit = (e) => {
+          e.preventDefault();
+          if (g.net && ui.net.role === 'client') { ui.net.conn.emit('bid', { n: +inp.value }); inp.value = ''; return; }
+          if (!placeBid(pi, +inp.value)) inp.select();
+        };
       } else {
         tail = document.createElement('span'); tail.className = 'st';
-        tail.textContent = g.winner === pi ? '✓ lo logró' : g.failed.includes(pi) ? '✗ no lo logró' : g.phase === 'demo' && g.order[g.turn] === pi ? '▶ demuestra' : !b ? 'no apostó' : g.phase === 'done' ? 'no le tocó' : 'espera';
+        tail.textContent = g.phase === 'bid' ? (b ? 'apostó' : 'pensando…') : g.winner === pi ? '✓ lo logró' : g.failed.includes(pi) ? '✗ no lo logró' : g.phase === 'demo' && g.order[g.turn] === pi ? '▶ demuestra' : !b ? 'no apostó' : g.phase === 'done' ? 'no le tocó' : 'espera';
       }
       row.append(dot, nm, bid, tail);
       return row;
     }));
+    if (keep) { const inp = box.querySelector(`input[data-pi="${keep.pi}"]`); if (inp) { inp.value = keep.val; inp.focus(); } }
+    netDirty();
   }
   function renderPlayers() {
     const g = ui.game, list = $('#playerList'), live = g && g.multi;
-    $('#playersMode').hidden = !!g;
-    document.querySelectorAll('[data-pm]').forEach((b) => b.classList.toggle('on', (b.dataset.pm === 'multi') === ui.multi));
-    $('#playersBox').hidden = !ui.multi && !live;
+    document.querySelectorAll('[data-pm]').forEach((b) => { b.classList.toggle('on', b.dataset.pm === ui.pmode); b.disabled = !!ui.net; });
+    $('#playersMode').hidden = !!(g && g.multi && !g.over);
+    $('#playersBox').hidden = !(ui.pmode === 'multi' || live);
+    $('#netBox').hidden = ui.pmode !== 'online';
+    $('#gameStart').hidden = ui.pmode === 'online' && !(ui.net && ui.net.role === 'host');
     $('#playersEdit').hidden = !!g;
     const players = live ? g.players : ui.players;
     list.replaceChildren(...players.map((p, i) => {
@@ -957,8 +1010,9 @@
     $('#addPlayer').disabled = ui.players.length >= PLAYER_COLORS.length;
   }
   $('#playersMode').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-pm]'); if (!b || ui.game) return;
-    ui.multi = b.dataset.pm === 'multi'; store.set('rr-multi', ui.multi ? '1' : '0'); renderPlayers();
+    const b = e.target.closest('[data-pm]'); if (!b || ui.net || (ui.game && ui.game.multi && !ui.game.over)) return;
+    if (ui.game) endGame(false);
+    ui.pmode = b.dataset.pm; store.set('rr-pmode', ui.pmode); renderPlayers();
   });
   $('#addPlayer').onclick = () => {
     if (ui.players.length >= PLAYER_COLORS.length) return;
@@ -967,7 +1021,239 @@
   $('#bidTime').value = ui.bidTime;
   $('#bidTime').onchange = () => { ui.bidTime = Math.max(10, Math.min(300, +$('#bidTime').value || 60)); $('#bidTime').value = ui.bidTime; store.set('rr-bid-time', String(ui.bidTime)); };
   $('#bidDone').onclick = startDemo;
-  $('#demoFail').onclick = () => failDemo('se rindió');
+  $('#demoFail').onclick = () => {
+    const g = ui.game;
+    if (g && g.net && ui.net.role === 'client') { if (netMyTurn()) ui.net.conn.emit('act', { a: 'fail' }); return; }
+    failDemo(g && g.net && !netMyTurn() ? 'no lo logró (lo decidió el anfitrión)' : 'se rindió');
+  };
+
+  // ---------- En línea ----------
+  // El anfitrión (quien crea la sala) lleva la partida y envía el estado completo; los demás lo dibujan y
+  // le mandan sus apuestas y, cuando les toca demostrar, sus movimientos. Dentro de claude.ai usa la
+  // capacidad `room`; fuera (para probar en local) usa un BroadcastChannel entre pestañas del navegador.
+  function localNet(name) {
+    const ch = new BroadcastChannel('rr-net-' + name), me = Math.random().toString(36).slice(2, 10);
+    const hs = {}, others = new Map();
+    let pres = {}, cbs = [];
+    const fire = () => cbs.forEach((f) => f());
+    const post = (m) => ch.postMessage({ ...m, peer: me });
+    ch.onmessage = (e) => {
+      const m = e.data; if (!m || m.peer === me) return;
+      if (m.type === 'pres') { const had = others.has(m.peer); others.set(m.peer, { presence: m.presence, seen: Date.now() }); if (!had) post({ type: 'pres', presence: pres }); fire(); }
+      else if (m.type === 'bye') { others.delete(m.peer); fire(); }
+      else if (m.type === 'msg') (hs[m.topic] || []).forEach((f) => f({ topic: m.topic, data: m.data, peer: m.peer, sameTab: false }));
+    };
+    const hb = setInterval(() => {
+      post({ type: 'pres', presence: pres });
+      let gone = false;
+      for (const [k, v] of others) if (Date.now() - v.seen > 4000) { others.delete(k); gone = true; }
+      if (gone) fire();
+    }, 1000);
+    return {
+      kind: 'local',
+      emit(topic, data) { const d = JSON.parse(JSON.stringify(data ?? null)); post({ type: 'msg', topic, data: d }); queueMicrotask(() => (hs[topic] || []).forEach((f) => f({ topic, data: d, peer: me, sameTab: true }))); },
+      on(topic, fn) { (hs[topic] ||= []).push(fn); return () => { hs[topic] = hs[topic].filter((x) => x !== fn); }; },
+      presence(p) { pres = { ...pres, ...p }; post({ type: 'pres', presence: pres }); fire(); },
+      peers() { return [{ peer: me, presence: pres, isMe: true }, ...[...others].map(([peer, v]) => ({ peer, presence: v.presence, isMe: false }))]; },
+      onPeers(fn) { cbs.push(fn); setTimeout(fn, 0); return () => { cbs = cbs.filter((x) => x !== fn); }; },
+      me: () => me,
+      leave() { post({ type: 'bye' }); clearInterval(hb); ch.close(); },
+    };
+  }
+  function roomNet(nr) {
+    let me = null;
+    const findMe = () => { if (!me) { const p = nr.peers().find((x) => x.isMe && x.sameTab); if (p) me = p.peer; } return me; };
+    return {
+      kind: 'room',
+      emit(topic, data) { nr.emit(topic, data).catch(() => {}); },
+      on(topic, fn) { return nr.on(topic, (m) => { if (m.sameTab) me = m.peer; fn(m); }); },
+      presence(p) { nr.presence(p).catch(() => {}); },
+      peers() { findMe(); return nr.peers().map((x) => ({ peer: x.peer, presence: x.presence || {}, isMe: x.isMe && x.sameTab })); },
+      onPeers(fn) { return nr.onPeers(() => { findMe(); fn(); }); },
+      me: findMe,
+      leave() { nr.leave().catch(() => {}); },
+    };
+  }
+  async function openNet(code) {
+    const name = 'rebote-' + code.toLowerCase();
+    let room = null;
+    if (window.claude && typeof window.claude.use === 'function') { try { room = await window.claude.use('room'); } catch { room = null; } }
+    if (room) { try { return roomNet(await room.join(name)); } catch (e) { $('#netInfo').textContent = 'No se pudo entrar a la sala (' + ((e && e.code) || 'error') + ').'; return null; } }
+    if (typeof BroadcastChannel === 'undefined') { $('#netInfo').textContent = 'Este navegador no permite el juego en línea.'; return null; }
+    return localNet(name);
+  }
+  const netMe = () => (ui.net ? ui.net.conn.me() : null);
+  function netMyTurn() {
+    const g = ui.game;
+    return !!(g && g.net && g.phase === 'demo' && !g.solved && g.players[g.order[g.turn]] && g.players[g.order[g.turn]].peer === netMe());
+  }
+  const netName = () => ($('#netName').value.trim() || 'Sin nombre').slice(0, 20);
+  function netPlayers() { // anfitrión primero, luego el resto por orden de nombre
+    const ps = ui.net.conn.peers().filter((p) => p.presence && p.presence.code === ui.net.code);
+    ps.sort((a, b) => (b.presence.role === 'host') - (a.presence.role === 'host') || String(a.presence.name).localeCompare(String(b.presence.name)));
+    return ps.slice(0, PLAYER_COLORS.length).map((p, i) => ({ name: String(p.presence.name || 'Sin nombre').slice(0, 20), color: PLAYER_COLORS[i], peer: p.peer }));
+  }
+  function renderNet() {
+    const n = ui.net;
+    $('#netIdle').hidden = !!n; $('#netOn').hidden = !n;
+    $('#netName').disabled = !!n;
+    renderPlayers();
+    if (!n) return;
+    $('#netCodeShow').textContent = n.code;
+    $('#netRole').textContent = n.role === 'host' ? '· eres el anfitrión' : '· te uniste';
+    const peers = n.conn.peers().filter((p) => p.presence && p.presence.code === n.code);
+    $('#netPeers').replaceChildren(...peers.map((p) => {
+      const li = document.createElement('li'), nm = document.createElement('span'), tag = document.createElement('span');
+      nm.textContent = String(p.presence.name || 'Sin nombre').slice(0, 20); tag.className = 'tag';
+      tag.textContent = [p.presence.role === 'host' ? 'anfitrión' : '', p.isMe ? 'tú' : ''].filter(Boolean).join(' · ');
+      li.append(nm, tag); return li;
+    }));
+    $('#netInfo').textContent = n.conn.kind === 'local'
+      ? 'Prueba local: abre esta página en otra pestaña de este navegador y únete con el código.'
+      : n.role === 'host' ? 'Comparte el código: quien tenga acceso a esta página puede unirse.' : 'Esperando a que el anfitrión empiece…';
+    if (n.role === 'client' && ui.game && !ui.game.over) $('#netInfo').textContent = '';
+  }
+  async function netStart(role, code) {
+    if (ui.net) return;
+    const name = netName(); store.set('rr-net-name', name);
+    const conn = await openNet(code); if (!conn) return;
+    const n = ui.net = { role, code, conn, unsub: [], hostPeer: null, seq: 0, trailId: 0, tick: null, sendT: 0, sendTimer: null };
+    conn.presence({ name, role, code });
+    if (role === 'host') {
+      n.unsub.push(conn.on('bid', (m) => {
+        const g = ui.game; if (!g || !g.net || m.sameTab) return;
+        const pi = g.players.findIndex((p) => p.peer === m.peer);
+        if (pi >= 0 && m.data && typeof m.data.n === 'number') placeBid(pi, m.data.n);
+      }));
+      n.unsub.push(conn.on('act', (m) => {
+        const g = ui.game, d = m.data || {}; if (!g || !g.net || m.sameTab || g.phase !== 'demo' || g.solved) return;
+        const cur = g.players[g.order[g.turn]]; if (!cur || cur.peer !== m.peer) return;
+        ui.netRemote = true;
+        try {
+          if (d.a === 'move' && C.ROBOTS[d.robot] && ['up', 'down', 'left', 'right'].includes(d.dir)) { ui.robot = d.robot; moveRobot(d.dir); }
+          else if (d.a === 'undo') undoMove();
+          else if (d.a === 'fail') failDemo('se rindió');
+        } finally { ui.netRemote = false; }
+      }));
+      n.unsub.push(conn.onPeers(() => {
+        renderNet();
+        const g = ui.game, here = new Set(conn.peers().map((p) => p.peer));
+        if (g && g.net && g.phase === 'demo' && !g.solved) { const cur = g.players[g.order[g.turn]]; if (cur && !here.has(cur.peer)) failDemo('se desconectó'); }
+        const known = n.known || new Set(); n.known = here;
+        if ([...here].some((p) => !known.has(p))) { netSendBoard(); netDirty(true); }
+      }));
+      n.keep = setInterval(() => netDirty(true), 3000); // por si se pierde algún mensaje
+    } else {
+      n.savedPr = pr; n.savedView = ui.view;
+      n.unsub.push(conn.on('board', (m) => { if (m.peer === netHost()) netApplyBoard(m.data); }));
+      n.unsub.push(conn.on('state', (m) => { if (m.peer === netHost()) netApplyState(m.data); }));
+      n.unsub.push(conn.onPeers(() => {
+        renderNet();
+        if (n.hostPeer && !conn.peers().some((p) => p.peer === n.hostPeer)) {
+          n.hostGoneT = n.hostGoneT || setTimeout(() => { if (ui.net === n && !conn.peers().some((p) => p.peer === n.hostPeer)) { netLeave(); $('#netInfo').textContent = 'El anfitrión salió de la sala.'; } }, 5000);
+        } else if (n.hostGoneT) { clearTimeout(n.hostGoneT); n.hostGoneT = null; }
+      }));
+      n.tick = setInterval(() => { const g = ui.game; if (g && g.net && g.phase === 'bid' && g.timerEnd) renderGame(); }, 250);
+      if (ui.game) endGame(false);
+    }
+    renderNet(); syncPalette(); render();
+  }
+  function netHost() {
+    const n = ui.net; if (!n) return null;
+    if (!n.hostPeer) { const h = n.conn.peers().find((p) => p.presence && p.presence.role === 'host' && p.presence.code === n.code && !p.isMe); if (h) n.hostPeer = h.peer; }
+    return n.hostPeer;
+  }
+  function netLeave() {
+    const n = ui.net; if (!n) return;
+    if (n.role === 'host' && ui.game && ui.game.net) endGame(false);
+    if (n.role === 'host') n.conn.emit('state', { closed: true });
+    n.unsub.forEach((u) => { try { u(); } catch { /* ya cerrado */ } });
+    clearInterval(n.keep); clearInterval(n.tick); clearTimeout(n.sendTimer); clearTimeout(n.hostGoneT);
+    setTimeout(() => n.conn.leave(), 50);
+    ui.net = null;
+    if (n.role === 'client') { ui.game = null; pr = n.savedPr; ui.view = n.savedView; $('#size').value = pr.n; renderBids(); renderGame(); }
+    renderNet(); syncPalette(); changed();
+  }
+  // --- anfitrión: envío del estado (agrupado, unas pocas veces por segundo como mucho) ---
+  function netDirty(force) {
+    const n = ui.net; if (!n || n.role !== 'host') return;
+    if (n.sendTimer && !force) return;
+    clearTimeout(n.sendTimer);
+    n.sendTimer = setTimeout(() => { n.sendTimer = null; netSendState(); }, force ? 0 : 120);
+  }
+  function netSendBoard() {
+    const n = ui.net; if (!n || n.role !== 'host') return;
+    const s = C.serializeProject({ ...pr, A: curBoard(), B: curBoard() });
+    n.conn.emit('board', { n: s.n, A: s.A });
+  }
+  function netSendState() {
+    const n = ui.net, g = ui.game; if (!n || n.role !== 'host') return;
+    if (!g || !g.net) { n.conn.emit('state', { lobby: true }); return; }
+    const board = curBoard(), keyOf = (t) => Object.keys(board.targets).find((k) => board.targets[k] === t) || null;
+    n.conn.emit('state', {
+      seq: ++n.seq, robots: pr.robots, start: ui.start ? JSON.parse(ui.start) : pr.robots, moves: ui.moves, deck: g.deck, i: g.i, over: !!g.over, phase: g.phase,
+      players: g.players, scores: g.scores, bids: Object.fromEntries(Object.entries(g.bids || {}).map(([k, b]) => [k, b.n])),
+      order: g.order, turn: g.turn, failed: g.failed, winner: g.winner, solved: !!g.solved, myMoves: g.myMoves,
+      remaining: g.timerEnd && g.phase === 'bid' ? Math.max(0, g.timerEnd - Date.now()) : null,
+      sol: g.sol ? { status: g.sol.status, depth: g.sol.depth, moves: (g.sol.moves || []).map((m) => [m.robot, m.dir]) } : null,
+      lastFail: g.lastFail || null, notice: g.notice || null,
+      log: g.log.map((e) => ({ k: keyOf(e.t), by: e.by, moves: e.moves, bid: e.bid, opt: e.opt, why: e.why })),
+      trail: ui.lastTrail || null,
+    });
+  }
+  // --- invitados: aplicar lo que manda el anfitrión (datos no confiables: se validan) ---
+  const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
+  function netApplyBoard(d) {
+    try {
+      const p = C.deserializeProject({ version: 2, n: d.n, A: d.A, B: d.A, robots: pr.robots });
+      pr = p; ui.view = 'A'; $('#size').value = pr.n;
+      ui.check = null; render(); document.dispatchEvent(new Event('rr-change'));
+    } catch { /* tablero inválido: se ignora */ }
+  }
+  function netApplyState(s) {
+    const n = ui.net; if (!n || !s || typeof s !== 'object') return;
+    if (s.closed) { netLeave(); $('#netInfo').textContent = 'El anfitrión cerró la sala.'; return; }
+    if (s.lobby) { if (ui.game) { ui.game = null; renderBids(); renderGame(); syncPalette(); render(); } renderNet(); return; }
+    const N = pr.n, board = curBoard(), prev = ui.game;
+    if (!Array.isArray(s.players) || !Array.isArray(s.deck)) return;
+    const robots = {};
+    for (const k of Object.keys(C.ROBOTS)) { const p = s.robots && s.robots[k]; if (!Array.isArray(p) || int(p[0], 0, N - 1) == null || int(p[1], 0, N - 1) == null) return; robots[k] = [p[0], p[1]]; }
+    const players = s.players.slice(0, PLAYER_COLORS.length).map((p, i) => ({ name: String((p && p.name) || 'Sin nombre').slice(0, 20), color: PLAYER_COLORS[i], peer: String((p && p.peer) || '') }));
+    const np = players.length, idx = (v) => int(v, 0, np - 1);
+    const bids = {};
+    for (const [k, v] of Object.entries(s.bids || {})) if (idx(+k) != null && int(v, 1, 99) != null) bids[+k] = { n: v };
+    const sol = s.sol && typeof s.sol === 'object' ? { status: String(s.sol.status), depth: int(s.sol.depth, 0, 99) ?? 0,
+      moves: Array.isArray(s.sol.moves) ? s.sol.moves.filter((m) => Array.isArray(m) && C.ROBOTS[m[0]] && DIR_ARROW[m[1]]).map(([robot, dir]) => ({ robot, dir })) : undefined } : null;
+    const i = int(s.i, 0, s.deck.length) ?? 0;
+    const g = {
+      net: true, multi: true, deck: s.deck.map(String).filter((k) => board.targets[k]), i, over: !!s.over,
+      phase: ['bid', 'demo', 'done'].includes(s.phase) ? s.phase : 'bid', players, scores: players.map((_, j) => int(s.scores && s.scores[j], 0, 999) ?? 0),
+      bids, order: (Array.isArray(s.order) ? s.order : []).map(idx).filter((v) => v != null), turn: int(s.turn, 0, np) ?? 0,
+      failed: (Array.isArray(s.failed) ? s.failed : []).map(idx).filter((v) => v != null), winner: idx(s.winner),
+      solved: !!s.solved, myMoves: int(s.myMoves, 0, 999) ?? 0, timerEnd: typeof s.remaining === 'number' ? Date.now() + Math.min(s.remaining, 600000) : null,
+      sol, lastFail: s.lastFail ? String(s.lastFail).slice(0, 80) : null, notice: s.notice ? String(s.notice).slice(0, 120) : null,
+      log: (Array.isArray(s.log) ? s.log : []).filter((e) => e && board.targets[e.k]).map((e) => ({ t: board.targets[e.k], by: idx(e.by) ?? undefined,
+        moves: int(e.moves, 0, 999), bid: int(e.bid, 1, 99), opt: int(e.opt, 0, 99), why: e.why ? String(e.why).slice(0, 60) : undefined })),
+      hist: [], playing: !!(prev && prev.playing), showMin: !!(prev && prev.showMin && prev.i === i), revealed: false,
+    };
+    if (g.deck.length !== s.deck.length) return; // el tablero aún no llegó
+    if (g.playing) return; // reproduciendo la óptima en local: se aplica el siguiente estado
+    const t = s.trail;
+    if (t && Number.isInteger(t.id) && t.id !== n.trailId && C.ROBOTS[t.name] && Array.isArray(t.path)) {
+      n.trailId = t.id;
+      const path = t.path.filter((c) => Array.isArray(c) && int(c[0], 0, N - 1) != null && int(c[1], 0, N - 1) != null);
+      if (prev && path.length > 1) trails.push({ name: t.name, path, t: performance.now() });
+    }
+    const start = {};
+    for (const k of Object.keys(C.ROBOTS)) { const p = s.start && s.start[k]; start[k] = Array.isArray(p) && int(p[0], 0, N - 1) != null && int(p[1], 0, N - 1) != null ? [p[0], p[1]] : robots[k]; }
+    ui.game = g; pr.robots = robots; ui.start = JSON.stringify(start); ui.moves = int(s.moves, 0, 999) ?? 0; ui.tool = 'robot';
+    if (!prev || prev.i !== g.i) { const gt = goalTarget(); if (gt && gt.color !== 'multicolor') ui.robot = gt.color; }
+    renderBids(); syncPalette(); renderNet(); render(); document.dispatchEvent(new Event('rr-change'));
+  }
+  $('#netCreate').onclick = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; netStart('host', Array.from({ length: 4 }, () => L[Math.floor(Math.random() * L.length)]).join('')); };
+  $('#netJoin').onclick = () => { const c = $('#netCode').value.trim().toUpperCase(); if (/^[A-Z]{4}$/.test(c)) netStart('client', c); else $('#netInfo').textContent = 'El código son 4 letras.'; };
+  $('#netCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#netJoin').click(); });
+  $('#netLeave').onclick = netLeave;
 
   function targetIcon(t) {
     const pts = C.shapeUnit(t.shape).map(([x, y]) => `${x.toFixed(3)},${(-y).toFixed(3)}`).join(' ');
@@ -1007,7 +1293,8 @@
       } else $('#gameSub').textContent = `${done.length} de ${log.length} objetivos logrados · ${best} con la solución óptima · ${total} movimientos en total` + (done.length ? ` · media ${(total / done.length).toFixed(1)}` : '');
       $('#gameRetry').hidden = true; $('#gameNext').hidden = true; $('#gameShow').hidden = true; $('#gameReplay').hidden = true; $('#gameBack').hidden = true;
       $('#gameSol').classList.remove('on');
-      $('#gameEnd').textContent = 'Cerrar';
+      $('#gameEnd').textContent = 'Cerrar'; $('#gameEnd').hidden = false;
+      netDirty();
       return;
     }
     const t = goalTarget();
@@ -1040,6 +1327,12 @@
     $('#gameBack').hidden = g.solved || (g.multi && g.phase !== 'demo');
     $('#bidDone').hidden = !(g.multi && g.phase === 'bid'); $('#bidDone').disabled = !(g.multi && Object.keys(g.bids || {}).length);
     $('#demoFail').hidden = !(g.multi && g.phase === 'demo');
+    $('#gameEnd').hidden = false;
+    if (g.net) {
+      const host = ui.net && ui.net.role === 'host', myTurn = netMyTurn();
+      if (!host) { $('#bidDone').hidden = true; $('#gameNext').hidden = true; $('#gameEnd').hidden = true; $('#demoFail').hidden = !myTurn; }
+      $('#gameBack').hidden = !myTurn || g.solved;
+    }
     $('#gameBack').disabled = !g.hist.length;
     for (const id of ['gameRetry', 'gameShow', 'gameReplay', 'gameBack', 'gameNext', 'gameEnd']) if (g.playing) $('#' + id).disabled = true; else if (id !== 'gameBack') $('#' + id).disabled = false;
     const showSol = (g.revealed || g.solved) && opt != null;
@@ -1047,6 +1340,7 @@
     if (showSol) $('#gameSol').innerHTML = 'Solución óptima: ' + s.moves.map((m) => `<span style="color:${C.ROBOTS[m.robot].hex};font-weight:700">●${DIR_ARROW[m.dir]}</span>`).join(' ');
     $('#gameNext').textContent = g.solved ? (g.i + 1 < g.deck.length ? 'Siguiente objetivo' : 'Ver resultado') : g.multi ? 'Nadie lo ve' : 'Saltar';
     $('#gameEnd').textContent = 'Terminar';
+    netDirty();
   }
   function playSolution() {
     const g = ui.game; if (!g || !g.sol || g.sol.status !== 'solved' || g.playing) return;
@@ -1072,6 +1366,10 @@
   $('#gameReplay').onclick = playSolution;
   function undoMove() {
     const g = ui.game;
+    if (g && g.net && !ui.netRemote) {
+      if (!netMyTurn() || g.solved) return;
+      if (ui.net.role === 'client') { ui.net.conn.emit('act', { a: 'undo' }); return; }
+    }
     if (g) {
       if (g.playing || g.solved || (g.multi && g.phase !== 'demo') || !g.hist.length) return;
       pr.robots = JSON.parse(g.hist.pop()); ui.moves = Math.max(0, ui.moves - 1);
@@ -1085,7 +1383,7 @@
   $('#gameStart').onclick = startGame;
   $('#gameNext').onclick = () => nextRound(true);
   $('#gameRetry').onclick = () => { if (!ui.game || ui.game.solved) return; pr.robots = JSON.parse(ui.start); ui.moves = 0; ui.game.hist = []; changed(); renderGame(); };
-  $('#gameEnd').onclick = () => { if (ui.game && ui.game.over) { ui.game = null; renderGame(); syncPalette(); render(); } else endGame(true); };
+  $('#gameEnd').onclick = () => { if (ui.game && ui.game.over) { ui.game = null; renderGame(); renderPlayers(); syncPalette(); render(); netDirty(); } else endGame(true); };
 
   let drag = null;
   svg.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -1195,7 +1493,7 @@
     if (!ui.start) return;
     checkpoint(); pr.robots = JSON.parse(ui.start); ui.start = null; ui.moves = 0; syncPalette(); changed();
   };
-  $('#randomRobots').onclick = () => { if (ui.game && ui.game.multi && ui.game.phase !== 'bid') return; checkpoint(); pr.robots = C.randomRobots(curBoard()); ui.start = ui.game ? JSON.stringify(pr.robots) : null; ui.moves = 0; if (ui.game) { ui.game.solved = false; ui.game.hist = []; } syncPalette(); changed(); };
+  $('#randomRobots').onclick = () => { if ((ui.game && ui.game.multi && ui.game.phase !== 'bid') || (ui.net && ui.net.role === 'client')) return; checkpoint(); pr.robots = C.randomRobots(curBoard()); ui.start = ui.game ? JSON.stringify(pr.robots) : null; ui.moves = 0; if (ui.game) { ui.game.solved = false; ui.game.hist = []; } syncPalette(); changed(); };
 
   // ---------- Controles del tablero ----------
   $('#size').value = pr.n;
@@ -1304,7 +1602,8 @@
   syncPalette();
   render();
   // La página abre directamente en una partida.
-  if (Object.keys(curBoard().targets).length) startGame();
+  if (ui.pmode !== 'online' && Object.keys(curBoard().targets).length) startGame();
+  $('#netName').value = store.get('rr-net-name') || '';
 })();
 </script>
 
