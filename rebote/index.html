@@ -38,7 +38,18 @@
   .tabs button { border: 0; border-radius: 0; border-right: 1px solid var(--line); padding: 6px 14px; }
   .tabs button:last-child { border-right: 0; }
   .tabs button.on { background: var(--ink); color: var(--on-ink); box-shadow: none; }
-  main { display: grid; grid-template-columns: 270px minmax(0, 1fr) 340px; gap: 14px; padding-block: 14px; padding-left: var(--gutter-l); padding-right: var(--gutter-r); height: calc(100vh - 55px); }
+  main { display: grid; grid-template-columns: 250px minmax(0, 1fr) 300px; gap: 10px; padding-block: 10px; padding-left: var(--gutter-l); padding-right: var(--gutter-r); height: calc(100vh - 55px); }
+  body.no3d:not([data-mode="print"]) main { grid-template-columns: 250px minmax(0, 1fr); }
+  body.no3d:not([data-mode="print"]) #sidePanel, body.no3d #preview, body.no3d #previewTitle { display: none; }
+  body[data-mode="play"] #viewNote { display: none; }
+  #center { position: relative; }
+  #toasts { position: absolute; left: 50%; top: 38%; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; pointer-events: none; z-index: 5; }
+  .toast { display: flex; align-items: center; gap: 10px; background: var(--ink); color: var(--on-ink); font: 600 19px/1.2 var(--font-display); padding: 11px 20px; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.28); animation: toastIn .18s ease-out, toastOut .45s ease-in 2.3s forwards; white-space: nowrap; }
+  .toast .dot { width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.7); }
+  .toast.warn { background: #c2410c; color: #fff; }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+  @keyframes toastOut { to { opacity: 0; transform: translateY(-6px); } }
+  #gameSub .hurry { color: var(--warn); animation: pulse 1s ease-in-out infinite; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow: auto; min-width: 0; }
   h2 { font: 600 11px/1.3 var(--font-display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 14px 0 8px; }
   h2:first-child { margin-top: 0; }
@@ -135,6 +146,8 @@
   .arrows { display: grid; grid-template-columns: repeat(3, 38px); gap: 4px; justify-content: center; }
   .arrows button { padding: 4px 0; }
   body[data-mode="print"] main { grid-template-columns: minmax(0, 1fr) 380px; }
+  .robot-acts:has(> [hidden]:first-child) { grid-template-columns: 1fr; }
+  #toggle3d.on { background: var(--accent-soft); border-color: var(--accent); }
   body:not([data-mode="play"]) .play-only, body:not([data-mode="design"]) .design-only,
   body:not([data-mode="print"]) .print-only, body[data-mode="print"] .not-print { display: none !important; }
   #modes button { font-weight: 500; }
@@ -151,12 +164,8 @@
     <button data-mode="design">Diseñar tablero</button>
     <button data-mode="print">Imprimir en 3D</button>
   </div>
-  <div class="tabs" id="views">
-    <button data-view="A" class="on">Tablero A</button>
-    <button data-view="B">Tablero B</button>
-    <button data-view="combo">Combinación</button>
-  </div>
   <span class="sp"></span>
+  <button id="toggle3d" title="Mostrar u ocultar la vista 3D">Vista 3D</button>
   <button id="undo" class="design-only" title="Deshacer (Ctrl+Z)">↶ Deshacer</button>
   <button id="redo" class="design-only" title="Rehacer (Ctrl+Y)">↷ Rehacer</button>
 </header>
@@ -196,7 +205,7 @@
         <span></span><button data-dir="down" title="Abajo (↓)">↓</button><span></span>
       </div>
       <p class="stats" id="moves">Movimientos: 0</p>
-      <div class="grid2">
+      <div class="grid2 robot-acts">
         <button id="resetMoves">Volver al inicio</button>
         <button id="randomRobots">Robots al azar</button>
       </div>
@@ -241,10 +250,10 @@
       <label class="chk"><input type="checkbox" id="randMirrors"> Con espejos diagonales</label>
       <div class="grid2">
         <button id="clearWalls">Quitar muros</button>
-        <button id="clearAll">Vaciar juego</button>
+        <button id="clearAll">Vaciar tablero</button>
       </div>
       <button id="resetCenter">Restaurar bloque central</button>
-      <div class="grid2">
+      <div class="grid2" hidden>
         <button id="copyToOther">Copiar al juego B</button>
         <button id="swapSides">Intercambiar A ↔ B</button>
       </div>
@@ -264,6 +273,7 @@
 
   <section class="panel" id="center">
     <div id="comboBar"></div>
+    <div id="toasts" aria-live="polite"></div>
     <div id="gameBar">
       <svg id="gameIcon" viewBox="-1.2 -1.2 2.4 2.4"></svg>
       <div><div id="gameTitle"></div><div id="gameSub"></div></div>
@@ -285,7 +295,7 @@
   </section>
 
   <section class="panel" id="sidePanel">
-    <h2>Vista 3D</h2>
+    <h2 id="previewTitle">Vista 3D</h2>
     <div id="preview"><div class="msg" id="previewMsg">Cargando visor 3D…</div></div>
     <div class="print-only">
     <p class="stats" id="dims"></p>
@@ -316,7 +326,7 @@
     </div>
     <div>
       <label class="chk"><input type="checkbox" data-p="labels"> Etiqueta del panel (A1…B4) hundida en el bloque central</label>
-      <label class="chk"><input type="checkbox" data-p="exportB"> Exportar también el juego B</label>
+      <label class="chk" hidden><input type="checkbox" data-p="exportB"> Exportar también el juego B</label>
     </div>
     <h2>Color</h2>
     <label class="row">Modo
@@ -405,6 +415,7 @@
     else params = { ...C.DEFAULT_PARAMS, ...JSON.parse(store.get(LS_PARAMS_OLD) || '{}') };
   } catch { params = { ...C.DEFAULT_PARAMS }; }
   // Migración: en la revisión 4 llega el modo «todo en el tablero» y pasa a ser el predeterminado.
+  params.exportB = false; // ya no hay tablero B en la interfaz
   if ((params.paramsRev || 0) < 5 || params.colorMode === 'direct') { params.colorMode = 'inlay'; delete params.bandLayers; }
   // Migración: los muros y el bloque central pasan a 2 capas (0.4 mm) en la revisión 3.
   if ((params.paramsRev || 0) < 3) {
@@ -451,7 +462,9 @@
     $('#robotBtns').innerHTML = Object.keys(C.ROBOTS).map((r) => `<button data-robot="${r}" title="Robot ${NAMES[r].toLowerCase()}"><div class="robot-dot" style="background:${C.ROBOTS[r].hex}"></div></button>`).join('');
     syncPalette();
   }
+  function syncArrows() { const lock = robotsLocked(); document.querySelectorAll('[data-dir]').forEach((x) => { x.disabled = lock; }); }
   function syncPalette() {
+    syncArrows();
     document.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('on', b.dataset.color === ui.color));
     document.querySelectorAll('[data-shape]').forEach((b) => b.classList.toggle('on', b.dataset.shape === ui.shape));
     document.querySelectorAll('[data-robot]').forEach((b) => b.classList.toggle('on', b.dataset.robot === ui.robot));
@@ -469,7 +482,7 @@
     $('#undo').disabled = $('#redo').disabled = !!ui.game;
     $('#gameStart').textContent = ui.game ? 'Partida en curso' : 'Empezar partida';
     $('#gameStart').disabled = !!ui.game;
-    $('#resetMoves').style.display = ui.game ? 'none' : '';
+    $('#resetMoves').hidden = !!ui.game;
     ['random', 'clearWalls', 'clearAll', 'resetCenter', 'copyToOther', 'swapSides'].forEach((id) => { $('#' + id).disabled = !!ui.game || (!editable() && id !== 'swapSides'); });
     $('#size').disabled = !!ui.game;
     const netClient = !!(ui.net && ui.net.role === 'client');
@@ -509,7 +522,7 @@
   }
   $('#modes').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); });
   $('#tools').addEventListener('click', (e) => { const b = e.target.closest('[data-tool]'); if (b && !b.disabled) { ui.tool = b.dataset.tool; syncPalette(); render(); } });
-  $('#views').addEventListener('click', (e) => {
+  $('#views')?.addEventListener('click', (e) => {
     const b = e.target.closest('[data-view]'); if (!b) return;
     if (ui.net && (ui.net.role === 'client' || (ui.game && ui.game.net))) return;
     if (b.dataset.view !== ui.view) { endGame(false); ui.check = null; $('#checkMsg').textContent = ''; }
@@ -555,6 +568,7 @@
   const svg = $('#board');
   const PAD = 0.5;
   function render() {
+    syncArrows();
     const board = curBoard(), N = board.n, h = N / 2;
     svg.setAttribute('viewBox', `${-PAD} ${-PAD} ${N + 2 * PAD} ${N + 2 * PAD}`);
     const parts = [];
@@ -571,11 +585,11 @@
     if (C.isSplit(params) || ui.view === 'combo') {
       if (ui.mode !== 'play') parts.push(`<path d="M${h} 0V${N}M0 ${h}H${N}" stroke="#2d6fd8" stroke-width="0.03" stroke-dasharray="0.15 0.12" opacity=".6"/>`);
       // Etiquetas de pieza
-      const labels = ui.view === 'combo' ? pr.combo.map((s) => `${s.side}${s.piece + 1}`) : [1, 2, 3, 4].map((n) => `${ui.view}${n}`);
+      const labels = ui.mode === 'play' ? [] : ui.view === 'combo' ? pr.combo.map((s) => `${s.side}${s.piece + 1}`) : [1, 2, 3, 4].map((n) => `${ui.view}${n}`);
       [[0, 0], [0, 1], [1, 0], [1, 1]].forEach(([qr, qc], i) => {
         // Etiqueta sobre la casilla central del panel (como se imprime)
         const r = qr ? h : h - 1, c = qc ? h : h - 1;
-        if (board.blocked.has(`${r}:${c}`)) parts.push(`<text x="${c + 0.5}" y="${r + 0.62}" text-anchor="middle" font-size="0.36" fill="var(--block-ink)" font-weight="700">${labels[i]}</text>`);
+        if (labels[i] && board.blocked.has(`${r}:${c}`)) parts.push(`<text x="${c + 0.5}" y="${r + 0.62}" text-anchor="middle" font-size="0.36" fill="var(--block-ink)" font-weight="700">${labels[i]}</text>`);
       });
     }
     for (const [k, t] of Object.entries(board.targets)) {
@@ -664,9 +678,7 @@
     $('#viewNote').textContent = ui.mode === 'play'
       ? (ui.view === 'combo' ? 'Jugando en la combinación de paneles.' : `Jugando en el tablero ${ui.view}.`) + ' Teclas: 1–5 eligen robot, flechas lo mueven, Z deshace.'
       : ui.mode === 'print' ? 'Así quedará impreso. Para cambiarlo, ve a Diseñar tablero.'
-      : ui.view === 'combo'
-      ? 'Vista de juego: cualquier panel va en cualquier posición; se gira solo hasta su sitio. Para editar, vuelve al juego A o B.'
-      : `Editando el juego ${ui.view}: paneles ${ui.view}1–${ui.view}4 (aquí en su posición de origen; en Combinación pueden ir girados a cualquier otra).`;
+      : 'Editando el tablero (paneles A1–A4 tal como se imprimen).';
     $('#jointOpts').style.display = C.isSplit(params) ? '' : 'none';
     const mode = params.colorMode;
     $('#inlayOpts').hidden = mode !== 'inlay';
@@ -732,9 +744,19 @@
 
   const TRAIL_MS = 2000;
   let trails = [];
+  // Con varios jugadores (o en línea) los robots solo se mueven en la demostración.
+  const lobbyLock = () => ui.mode === 'play' && !ui.game && ui.pmode !== 'solo';
+  function robotsLocked() {
+    const g = ui.game;
+    if (lobbyLock()) return true;
+    if (!g || !g.multi || g.playing) return false;
+    if (g.phase !== 'demo' || g.solved) return true;
+    return !!(g.net && !netMyTurn());
+  }
   function moveRobot(dir) {
     const name = ui.robot; if (!pr.robots[name]) return;
     const gm = ui.game;
+    if (lobbyLock()) return; // con varios jugadores, nadie mueve hasta que empiece la partida
     if (gm && gm.multi && !gm.playing && gm.phase !== 'demo') return; // en las apuestas nadie toca los robots
     if (gm && gm.net && !gm.playing && !ui.netRemote) {
       // En línea mueve solo quien demuestra: los demás envían su movimiento al anfitrión, que lo aplica.
@@ -980,11 +1002,13 @@
       return row;
     }));
     if (keep) { const inp = box.querySelector(`input[data-pi="${keep.pi}"]`); if (inp) { inp.value = keep.val; inp.focus(); } }
+    gameAlerts();
     netDirty();
   }
   function renderPlayers() {
     const g = ui.game, list = $('#playerList'), live = g && g.multi;
     document.querySelectorAll('[data-pm]').forEach((b) => { b.classList.toggle('on', b.dataset.pm === ui.pmode); b.disabled = !!ui.net; });
+    syncArrows();
     $('#playersMode').hidden = !!(g && g.multi && !g.over);
     $('#playersBox').hidden = !(ui.pmode === 'multi' || live);
     $('#netBox').hidden = ui.pmode !== 'online';
@@ -1448,7 +1472,7 @@
     if (g.multi) {
       const head = `Objetivo ${g.i + 1} de ${g.deck.length}`;
       $('#gameSub').innerHTML = g.phase === 'bid'
-        ? `${head} · ${g.timerEnd ? `⏳ <b>${fmt(g.timerEnd - Date.now())}</b>` : '¿En cuántos movimientos? La primera apuesta pone en marcha el reloj'} · ${info}` + (g.notice ? ` · ${esc(g.notice)}` : '')
+        ? `${head} · ${g.timerEnd ? `⏳ <b class="${g.timerEnd - Date.now() <= 10000 ? 'hurry' : ''}">${fmt(g.timerEnd - Date.now())}</b>` : '¿En cuántos movimientos? La primera apuesta pone en marcha el reloj'} · ${info}` + (g.notice ? ` · ${esc(g.notice)}` : '')
         : g.phase === 'demo'
           ? `${head} · Demuestra <b>${esc(g.players[cur].name)}</b>: ${ui.moves} de ${pl(g.bids[cur].n)}` + (g.lastFail && g.turn > 0 ? ` · ${esc(g.lastFail)}` : '')
           : g.winner != null
@@ -1477,7 +1501,42 @@
     if (showSol) $('#gameSol').innerHTML = 'Solución óptima: ' + s.moves.map((m) => `<span style="color:${C.ROBOTS[m.robot].hex};font-weight:700">●${DIR_ARROW[m.dir]}</span>`).join(' ');
     $('#gameNext').textContent = g.solved ? (g.i + 1 < g.deck.length ? 'Siguiente objetivo' : 'Ver resultado') : g.multi ? 'Nadie lo ve' : 'Saltar';
     $('#gameEnd').textContent = 'Terminar';
+    gameAlerts(); syncArrows();
     netDirty();
+  }
+  // Avisos sobre el tablero: apuestas de los demás, últimos segundos del reloj y turnos de demostración.
+  function toast(text, opt = {}) {
+    const box = $('#toasts'), el = document.createElement('div');
+    el.className = 'toast' + (opt.warn ? ' warn' : '');
+    if (opt.color) { const d = document.createElement('span'); d.className = 'dot'; d.style.background = opt.color; el.append(d); }
+    el.append(document.createTextNode(text));
+    box.append(el);
+    while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => el.remove(), 2800);
+  }
+  function gameAlerts() {
+    const g = ui.game;
+    if (!g || !g.multi || g.over) { ui.alertSnap = null; return; }
+    const key = `${g.i}:${g.deck[g.i]}`, bids = Object.fromEntries(Object.entries(g.bids || {}).map(([k, b]) => [k, b.n]));
+    const cur = g.phase === 'demo' ? g.order[g.turn] : null;
+    let a = ui.alertSnap;
+    if (!a || a.key !== key) { ui.alertSnap = { key, bids, phase: g.phase, cur, warned: false, long: false }; return; }
+    const isMe = (pi) => !!(g.net && g.players[pi] && g.players[pi].peer === netMe());
+    if (g.phase === 'bid') {
+      for (const [k, n] of Object.entries(bids)) if (a.bids[k] !== n) {
+        const p = g.players[+k];
+        if (p && !isMe(+k)) toast(a.bids[k] ? `${p.name} baja a ${n}` : `${p.name} apuesta ${n}`, { color: p.color });
+      }
+      if (g.timerEnd) {
+        const rem = g.timerEnd - Date.now();
+        if (rem > 10500) a.long = true;
+        if (a.long && !a.warned && rem <= 10000 && rem > 0) { a.warned = true; toast('¡Quedan 10 segundos!', { warn: true }); }
+      }
+    } else if (g.phase === 'demo' && cur != null && (a.phase !== 'demo' || a.cur !== cur) && !g.solved) {
+      const p = g.players[cur];
+      if (p) toast(isMe(cur) ? '¡Te toca demostrar!' : `Demuestra ${p.name}`, { color: p.color, warn: a.phase === 'bid' });
+    }
+    a.bids = bids; a.phase = g.phase; a.cur = cur;
   }
   function playSolution() {
     const g = ui.game; if (!g || !g.sol || g.sol.status !== 'solved' || g.playing) return;
@@ -1532,7 +1591,7 @@
       if (ui.game && ui.game.playing) return;
       const cell = cellAt(x, y); if (!cell) return;
       const who = robotAt(...cell);
-      if (who) { ui.robot = who; if (!ui.game) drag = { mode: 'robot', name: who, to: null }; syncPalette(); render(); return; }
+      if (who) { ui.robot = who; if (!ui.game && !lobbyLock()) drag = { mode: 'robot', name: who, to: null }; syncPalette(); render(); return; }
       const [r, c] = pr.robots[ui.robot] || [];
       if (r === cell[0] && c !== cell[1]) moveRobot(cell[1] > c ? 'right' : 'left');
       else if (c === cell[1] && r !== cell[0]) moveRobot(cell[0] > r ? 'down' : 'up');
@@ -1630,7 +1689,7 @@
     if (!ui.start) return;
     checkpoint(); pr.robots = JSON.parse(ui.start); ui.start = null; ui.moves = 0; syncPalette(); changed();
   };
-  $('#randomRobots').onclick = () => { if ((ui.game && ui.game.multi && ui.game.phase !== 'bid') || (ui.net && ui.net.role === 'client')) return; checkpoint(); pr.robots = C.randomRobots(curBoard()); ui.start = ui.game ? JSON.stringify(pr.robots) : null; ui.moves = 0; if (ui.game) { ui.game.solved = false; ui.game.hist = []; } syncPalette(); changed(); };
+  $('#randomRobots').onclick = () => { if ((ui.game && ui.game.multi && (ui.game.phase !== 'bid' || ui.game.timerEnd)) || (ui.net && ui.net.role === 'client')) return; checkpoint(); pr.robots = C.randomRobots(curBoard()); ui.start = ui.game ? JSON.stringify(pr.robots) : null; ui.moves = 0; if (ui.game) { ui.game.solved = false; ui.game.hist = []; } syncPalette(); changed(); };
 
   // ---------- Controles del tablero ----------
   $('#size').value = pr.n;
@@ -1730,6 +1789,9 @@
   $('#exportFc').onclick = () => download('ricochet_tablero.FCMacro', C.freecadMacro(pr, params), 'text/x-python');
 
   // API para el visor 3D
+  const set3d = (on) => { document.body.classList.toggle('no3d', !on); $('#toggle3d').classList.toggle('on', on); $('#toggle3d').textContent = on ? 'Ocultar 3D' : 'Ver 3D'; store.set('rr-3d', on ? '1' : '0'); };
+  set3d(store.get('rr-3d') !== '0');
+  $('#toggle3d').onclick = () => set3d(document.body.classList.contains('no3d'));
   window.RRApp = { getProject: () => pr, getParams: () => params, getView: () => ui.view, getBoard: curBoard, getMode: () => ui.mode, getTrails: () => trails };
 
   document.body.dataset.mode = ui.mode; ui.tool = 'robot';
@@ -1857,6 +1919,7 @@ function rebuild() {
 
 function resize() {
   const w = host.clientWidth, h = host.clientHeight;
+  if (!w || !h) return;
   renderer.setSize(w, h, false);
   renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
   camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -1869,7 +1932,7 @@ const retheme = () => { applyTheme(); rebuild(); };
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
 new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 rebuild(); resize();
-renderer.setAnimationLoop(() => { updateTrails(); controls.update(); renderer.render(scene, camera); });
+renderer.setAnimationLoop(() => { if (!host.offsetParent) return; updateTrails(); controls.update(); renderer.render(scene, camera); });
 </script>
 <script>
   setTimeout(() => { const m = document.getElementById('previewMsg'); if (m) m.textContent = 'No se pudo cargar el visor 3D (requiere internet). El editor y la exportación funcionan igual.'; }, 6000);
