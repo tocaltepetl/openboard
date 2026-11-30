@@ -883,8 +883,28 @@
     renderPlayers();
     startRound();
   }
+  // ¿El objetivo ya tiene encima un robot que vale para él? (sería una ronda de 0 movimientos)
+  function goalCovered(k) {
+    const t = curBoard().targets[k]; if (!t) return false;
+    const [r, c] = k.split(':').map(Number);
+    return Object.keys(pr.robots).some((n) => canReach(t, n) && pr.robots[n][0] === r && pr.robots[n][1] === c);
+  }
   function startRound() {
-    const g = ui.game, t = goalTarget();
+    const g = ui.game;
+    // Como en el juego de mesa: si su robot ya está encima, ese objetivo se deja para después.
+    if (goalCovered(g.deck[g.i])) {
+      const k0 = g.deck[g.i];
+      let tries = g.deck.length - g.i - 1;
+      while (tries-- > 0 && goalCovered(g.deck[g.i])) g.deck.push(g.deck.splice(g.i, 1)[0]);
+      if (goalCovered(g.deck[g.i])) {
+        const t0 = curBoard().targets[g.deck[g.i]];
+        g.log.push({ t: t0, moves: null, why: 'su robot ya estaba encima' });
+        g.notice = `El ${targetName(t0)} ya tenía su robot encima: se saltó.`;
+        nextRound(false); return;
+      }
+      g.notice = `El ${targetName(curBoard().targets[k0])} ya tenía su robot encima: queda para después.`;
+    }
+    const t = goalTarget();
     g.solved = false;
     ui.moves = 0; ui.start = JSON.stringify(pr.robots);
     if (t && t.color !== 'multicolor' && pr.robots[t.color]) ui.robot = t.color;
@@ -1005,9 +1025,13 @@
     const mine = g && g.net ? g.players.findIndex((p) => p.peer === netMe()) : -2;
     const on = !!(g && g.multi && !g.over);
     box.classList.toggle('on', on);
-    if (!on) { box.replaceChildren(); return; }
+    if (!on) { box.replaceChildren(); box.dataset.sig = ''; return; }
     const rows = g.phase === 'bid' ? g.players.map((_, i) => i)
       : [...g.order, ...g.players.map((_, i) => i).filter((i) => !g.order.includes(i))];
+    // Redibujar solo si cambió algo: si se reemplaza el botón entre que se presiona y se suelta, el clic se pierde.
+    const sig = JSON.stringify([g.phase, rows, g.bids && Object.fromEntries(Object.entries(g.bids).map(([k, v]) => [k, v.n])), g.turn, g.failed, g.winner, mine, g.players.map((p) => p.name + p.color)]);
+    if (box.dataset.sig === sig && box.children.length) { gameAlerts(); netDirty(); return; }
+    box.dataset.sig = sig;
     box.replaceChildren(...rows.map((pi) => {
       const p = g.players[pi], b = g.bids[pi], row = document.createElement('div');
       row.className = 'bid-row'; row.dataset.pi = pi; row.style.setProperty('--pc', p.color);
@@ -1399,19 +1423,19 @@
     const n = ui.net; if (!n || n.role !== 'host') return;
     if (n.sendTimer && !force) return;
     clearTimeout(n.sendTimer);
-    n.sendTimer = setTimeout(() => { n.sendTimer = null; netSendState(); }, force ? 0 : 120);
+    n.sendTimer = setTimeout(() => { n.sendTimer = null; netSendState(force); }, force ? 0 : 120);
   }
   function netSendBoard() {
     const n = ui.net; if (!n || n.role !== 'host') return;
     const s = C.serializeProject({ ...pr, A: curBoard(), B: curBoard() });
     n.conn.emit('board', { n: s.n, A: s.A });
   }
-  function netSendState() {
+  function netSendState(force) {
     const n = ui.net, g = ui.game; if (!n || n.role !== 'host') return;
-    if (!g || !g.net) { n.conn.emit('state', { lobby: true }); return; }
+    if (!g || !g.net) { n.lastSig = null; n.conn.emit('state', { lobby: true }); return; }
     const board = curBoard(), keyOf = (t) => Object.keys(board.targets).find((k) => board.targets[k] === t) || null;
-    n.conn.emit('state', {
-      seq: ++n.seq, robots: pr.robots, start: ui.start ? JSON.parse(ui.start) : pr.robots, moves: ui.moves, deck: g.deck, i: g.i, over: !!g.over, phase: g.phase,
+    const st = {
+      robots: pr.robots, start: ui.start ? JSON.parse(ui.start) : pr.robots, moves: ui.moves, deck: g.deck, i: g.i, over: !!g.over, phase: g.phase,
       players: g.players, scores: g.scores, bids: Object.fromEntries(Object.entries(g.bids || {}).map(([k, b]) => [k, b.n])),
       order: g.order, turn: g.turn, failed: g.failed, winner: g.winner, solved: !!g.solved, myMoves: g.myMoves,
       remaining: g.timerEnd && g.phase === 'bid' ? Math.max(0, g.timerEnd - Date.now()) : null,
@@ -1419,7 +1443,12 @@
       lastFail: g.lastFail || null, notice: g.notice || null,
       log: g.log.map((e) => ({ k: keyOf(e.t), by: e.by, moves: e.moves, bid: e.bid, opt: e.opt, why: e.why })),
       trail: ui.lastTrail || null,
-    });
+    };
+    // Solo se reenvía si algo cambió (el reloj lo cuenta cada invitado) o cada pocos segundos por si se perdió algo.
+    const sig = JSON.stringify({ ...st, remaining: null });
+    if (!force && sig === n.lastSig) return;
+    n.lastSig = sig;
+    n.conn.emit('state', { seq: ++n.seq, ...st });
   }
   // --- invitados: aplicar lo que manda el anfitrión (datos no confiables: se validan) ---
   const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
