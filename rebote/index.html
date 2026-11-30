@@ -1099,7 +1099,9 @@
       let pres = {}, cbs = [], me = null, hostConn = null, hostSeen = 0, hostList = [], settled = false, closed = false, hb = null;
       const fire = () => cbs.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
       const deliver = (topic, data, from, sameTab) => (hs[topic] || []).forEach((f) => f({ topic, data, peer: from, sameTab }));
-      const fail = (txt) => { if (settled) return; settled = true; try { peer.destroy(); } catch { /* */ } $('#netInfo').textContent = txt; resolve(null); };
+      const fail = (txt, fallback) => { if (settled) return; settled = true; clearTimeout(openTo); try { peer.destroy(); } catch { /* */ } if (fallback) { resolve({ fallback: true }); return; } $('#netInfo').textContent = txt; resolve(null); };
+      // Si el servidor de PeerJS no responde (sin red, o lo bloquea el sitio), quien llama prueba otra vía.
+      const openTo = setTimeout(() => fail('', true), 9000);
       const list = () => [{ peer: me, presence: pres }, ...[...others].map(([peer, v]) => ({ peer, presence: v.presence }))];
       const sendAll = (m) => conns.forEach((c) => { if (c.open) try { c.send(m); } catch { /* */ } });
       const api = {
@@ -1128,15 +1130,16 @@
       };
       peer.on('error', (e) => {
         const t = e && e.type;
-        if (!settled) fail(t === 'unavailable-id' ? 'Ese código ya está en uso; crea la sala otra vez.'
-          : t === 'peer-unavailable' ? 'No hay ninguna sala con ese código.'
-          : t === 'browser-incompatible' ? 'Este navegador no permite el juego en línea.'
-          : 'No se pudo conectar (' + (t || 'error') + ').');
+        if (!settled) {
+          if (t === 'unavailable-id') fail('Ese código ya está en uso; crea la sala otra vez.');
+          else if (t === 'peer-unavailable') fail('No hay ninguna sala con ese código.');
+          else fail('', true);
+        }
         else console.warn('peerjs', t);
       });
       peer.on('disconnected', () => { if (!closed) setTimeout(() => { if (!closed && peer.disconnected && !peer.destroyed) peer.reconnect(); }, 1000); });
       peer.on('open', (id) => {
-        me = id;
+        me = id; clearTimeout(openTo);
         if (role === 'host') {
           peer.on('connection', (c) => {
             c.on('data', (m) => {
@@ -1186,21 +1189,24 @@
   }
   async function openNet(code, role) {
     const name = 'rebote-' + code.toLowerCase();
+    const forceLocal = /[?&]net=local\b/.test(location.search) || location.protocol === 'file:';
+    if (forceLocal) {
+      if (typeof BroadcastChannel === 'undefined') { $('#netInfo').textContent = 'Este navegador no permite el juego en línea.'; return null; }
+      return localNet(name);
+    }
+    // 1) WebRTC (no pide cuenta a nadie); 2) dentro de claude.ai, sus salas en vivo.
+    $('#netInfo').textContent = 'Conectando…';
+    let Peer = null;
+    try { Peer = await loadPeerJs(); } catch { Peer = null; }
+    if (Peer && typeof RTCPeerConnection !== 'undefined') {
+      const r = await peerNet(Peer, code, role);
+      if (!r || !r.fallback) return r;
+    }
     let room = null;
     if (window.claude && typeof window.claude.use === 'function') { try { room = await window.claude.use('room'); } catch { room = null; } }
     if (room) { try { return roomNet(await room.join(name)); } catch (e) { $('#netInfo').textContent = 'No se pudo entrar a la sala (' + ((e && e.code) || 'error') + ').'; return null; } }
-    if (window.claude) { $('#netInfo').textContent = 'Aquí no está disponible el juego en línea.'; return null; }
-    const forceLocal = /[?&]net=local\b/.test(location.search) || location.protocol === 'file:';
-    if (!forceLocal) {
-      $('#netInfo').textContent = 'Conectando…';
-      let Peer = null;
-      try { Peer = await loadPeerJs(); } catch { Peer = null; }
-      if (Peer) return peerNet(Peer, code, role);
-      $('#netInfo').textContent = 'No se pudo cargar la conexión en línea (¿sin internet?).';
-      return null;
-    }
-    if (typeof BroadcastChannel === 'undefined') { $('#netInfo').textContent = 'Este navegador no permite el juego en línea.'; return null; }
-    return localNet(name);
+    $('#netInfo').textContent = 'No se pudo conectar al juego en línea (¿sin internet?).';
+    return null;
   }
   const netMe = () => (ui.net ? ui.net.conn.me() : null);
   function netMyTurn() {
@@ -1220,7 +1226,7 @@
     renderPlayers();
     if (!n) return;
     $('#netCodeShow').textContent = n.code;
-    $('#netRole').textContent = n.role === 'host' ? '· eres el anfitrión' : '· te uniste';
+    $('#netRole').textContent = (n.role === 'host' ? '· eres el anfitrión' : '· te uniste') + ({ peer: ' · conexión directa', room: ' · sala de claude.ai', local: ' · prueba local' }[n.conn.kind] || '');
     const peers = n.conn.peers().filter((p) => p.presence && p.presence.code === n.code);
     $('#netPeers').replaceChildren(...peers.map((p) => {
       const li = document.createElement('li'), nm = document.createElement('span'), tag = document.createElement('span');
