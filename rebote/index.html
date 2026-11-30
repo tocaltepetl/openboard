@@ -276,8 +276,8 @@
 
   // ---------- Almacenamiento (puede no estar disponible) ----------
   const store = {
-    get(k) { try { return store.get(k); } catch { return null; } },
-    set(k, v) { try { store.set(k, v); } catch { /* sin almacenamiento */ } },
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
   };
 
   // ---------- Estado ----------
