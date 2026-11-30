@@ -126,7 +126,7 @@
       <button class="tool" data-tool="block">Casillas bloqueadas <small>Como el bloque central.</small></button>
       <button class="tool" data-tool="mirror">Espejos diagonales <small>Paredes diagonales de color: desvían 90° a los robots de otro color; el de su color pasa.</small></button>
       <button class="tool" data-tool="erase">Borrador <small>Quita objetivos, espejos y bloqueos.</small></button>
-      <button class="tool" data-tool="robot">Robots <small>Arrastra para colocar. Clic en una casilla en línea, o flechas, para deslizar.</small></button>
+      <button class="tool" data-tool="robot">Robots <small>Arrastra para colocar. Clic en una casilla en línea, o flechas, para deslizar. Z deshace.</small></button>
     </div>
     <label class="chk"><input type="checkbox" id="showRobots"> Mostrar robots en el tablero</label>
 
@@ -203,7 +203,9 @@
       <div><div id="gameTitle"></div><div id="gameSub"></div></div>
       <div id="gameBtns">
         <button id="gameRetry" title="Devuelve los robots a donde estaban al empezar este objetivo">Reintentar</button>
+        <button id="gameBack" title="Deshace el último movimiento (Z)">↶ Atrás</button>
         <button id="gameShow" title="Vuelve al inicio del objetivo y reproduce la solución más corta">Ver solución</button>
+        <button id="gameReplay" title="Reproduce la solución óptima desde el inicio del objetivo; luego los robots vuelven a donde los dejaste">▶ Ver la óptima</button>
         <button id="gameNext" class="primary">Siguiente</button>
         <button id="gameEnd">Terminar</button>
       </div>
@@ -634,6 +636,7 @@
     const path = C.slidePath(curBoard(), pr.robots, name, dir), to = path[path.length - 1];
     if (to[0] === pr.robots[name][0] && to[1] === pr.robots[name][1]) return;
     trails.push({ name, path, t: performance.now() });
+    if (ui.game && !ui.game.solved) ui.game.hist.push(JSON.stringify(pr.robots));
     if (!ui.start) ui.start = JSON.stringify(pr.robots);
     checkpoint();
     pr.robots[name] = to;
@@ -716,7 +719,7 @@
     g.solved = false;
     ui.moves = 0; ui.start = JSON.stringify(pr.robots);
     if (t && t.color !== 'multicolor' && pr.robots[t.color]) ui.robot = t.color;
-    g.sol = null; g.revealed = false; g.playing = false;
+    g.sol = null; g.revealed = false; g.playing = false; g.hist = [];
     const token = g.token = {};
     syncPalette(); renderGame(); render();
     Solver.cancel();
@@ -736,7 +739,7 @@
     if (!g || g.solved || !t || !canReach(t, name)) return;
     const [r, c] = pr.robots[name];
     if (`${r}:${c}` !== goalKey()) return;
-    g.solved = true;
+    g.solved = true; g.myMoves = ui.moves;
     const opt = g.sol && g.sol.status === 'solved' ? g.sol.moves.length : null;
     g.log.push(g.revealed ? { t, moves: null, why: `solución vista (${opt} mov.)` } : { t, robot: name, moves: ui.moves, opt });
     renderGame();
@@ -784,7 +787,7 @@
       $('#gameTitle').textContent = 'Partida terminada';
       const best = done.filter((e) => e.opt != null && e.moves <= e.opt).length;
       $('#gameSub').textContent = `${done.length} de ${log.length} objetivos logrados · ${best} con la solución óptima · ${total} movimientos en total` + (done.length ? ` · media ${(total / done.length).toFixed(1)}` : '');
-      $('#gameRetry').hidden = true; $('#gameNext').hidden = true; $('#gameShow').hidden = true;
+      $('#gameRetry').hidden = true; $('#gameNext').hidden = true; $('#gameShow').hidden = true; $('#gameReplay').hidden = true; $('#gameBack').hidden = true;
       $('#gameSol').classList.remove('on');
       $('#gameEnd').textContent = 'Cerrar';
       return;
@@ -797,11 +800,14 @@
     const info = !s ? 'buscando la solución…' : opt != null ? `se puede en ${pl(opt)}` : s.status === 'timeout' ? `muy difícil: no se encontró en ${s.depth + 1} o menos` : '';
     $('#gameSub').textContent = g.solved
       ? (g.revealed ? `Solución en ${pl(opt)} · objetivo ${g.i + 1} de ${g.deck.length}`
-        : `¡Llegó en ${pl(ui.moves)}!${opt != null ? (ui.moves <= opt ? ' Es la solución óptima.' : ` La óptima era de ${opt}.`) : ''} · objetivo ${g.i + 1} de ${g.deck.length}`)
+        : `¡Llegó en ${pl(g.myMoves)}!${opt != null ? (g.myMoves <= opt ? ' Es la solución óptima.' : ` La óptima era de ${opt}.`) : ''} · objetivo ${g.i + 1} de ${g.deck.length}`)
       : `Objetivo ${g.i + 1} de ${g.deck.length} · ${pl(ui.moves)} · ${info}` + (g.notice ? ` · ${g.notice}` : '');
     $('#gameRetry').hidden = g.solved; $('#gameNext').hidden = false;
     $('#gameShow').hidden = g.solved || opt == null;
-    for (const id of ['gameRetry', 'gameShow', 'gameNext', 'gameEnd']) $('#' + id).disabled = !!g.playing;
+    $('#gameReplay').hidden = !g.solved || g.revealed || opt == null;
+    $('#gameBack').hidden = g.solved;
+    $('#gameBack').disabled = !g.hist.length;
+    for (const id of ['gameRetry', 'gameShow', 'gameReplay', 'gameBack', 'gameNext', 'gameEnd']) if (g.playing) $('#' + id).disabled = true; else if (id !== 'gameBack') $('#' + id).disabled = false;
     const showSol = (g.revealed || g.solved) && opt != null;
     $('#gameSol').classList.toggle('on', showSol);
     if (showSol) $('#gameSol').innerHTML = 'Solución óptima: ' + s.moves.map((m) => `<span style="color:${C.ROBOTS[m.robot].hex};font-weight:700">●${DIR_ARROW[m.dir]}</span>`).join(' ');
@@ -810,22 +816,40 @@
   }
   function playSolution() {
     const g = ui.game; if (!g || !g.sol || g.sol.status !== 'solved' || g.playing) return;
-    g.revealed = true; g.playing = true; g.notice = null;
+    // Ya resuelto: solo se muestra y al final los robots vuelven a donde los dejó el jugador.
+    const replay = g.solved, after = JSON.stringify(pr.robots), afterMoves = ui.moves;
+    if (!replay) g.revealed = true;
+    g.playing = true; g.notice = null;
     pr.robots = JSON.parse(ui.start); ui.moves = 0; changed(); renderGame();
     const moves = g.sol.moves.slice();
     const tick = () => {
       if (ui.game !== g) return;
       const m = moves.shift();
-      if (!m) { g.playing = false; renderGame(); return; }
+      if (!m) {
+        if (replay) { setTimeout(() => { if (ui.game !== g) return; g.playing = false; pr.robots = JSON.parse(after); ui.moves = afterMoves; changed(); renderGame(); }, 900); return; }
+        g.playing = false; renderGame(); return;
+      }
       ui.robot = m.robot; moveRobot(m.dir);
       setTimeout(tick, 650);
     };
     setTimeout(tick, 400);
   }
   $('#gameShow').onclick = playSolution;
+  $('#gameReplay').onclick = playSolution;
+  function undoMove() {
+    const g = ui.game;
+    if (g) {
+      if (g.playing || g.solved || !g.hist.length) return;
+      pr.robots = JSON.parse(g.hist.pop()); ui.moves = Math.max(0, ui.moves - 1);
+      changed(); renderGame();
+    } else if (ui.tool === 'robot' && undoStack.length) {
+      $('#undo').click(); ui.moves = Math.max(0, ui.moves - 1); syncPalette();
+    }
+  }
+  $('#gameBack').onclick = undoMove;
   $('#gameStart').onclick = startGame;
   $('#gameNext').onclick = () => nextRound(true);
-  $('#gameRetry').onclick = () => { if (!ui.game || ui.game.solved) return; pr.robots = JSON.parse(ui.start); ui.moves = 0; changed(); renderGame(); };
+  $('#gameRetry').onclick = () => { if (!ui.game || ui.game.solved) return; pr.robots = JSON.parse(ui.start); ui.moves = 0; ui.game.hist = []; changed(); renderGame(); };
   $('#gameEnd').onclick = () => { if (ui.game && ui.game.over) { ui.game = null; renderGame(); syncPalette(); render(); } else endGame(true); };
 
   let drag = null;
@@ -935,7 +959,7 @@
     if (!ui.start) return;
     checkpoint(); pr.robots = JSON.parse(ui.start); ui.start = null; ui.moves = 0; syncPalette(); changed();
   };
-  $('#randomRobots').onclick = () => { checkpoint(); pr.robots = C.randomRobots(curBoard()); ui.start = ui.game ? JSON.stringify(pr.robots) : null; ui.moves = 0; if (ui.game) ui.game.solved = false; syncPalette(); changed(); };
+  $('#randomRobots').onclick = () => { checkpoint(); pr.robots = C.randomRobots(curBoard()); ui.start = ui.game ? JSON.stringify(pr.robots) : null; ui.moves = 0; if (ui.game) { ui.game.solved = false; ui.game.hist = []; } syncPalette(); changed(); };
 
   // ---------- Controles del tablero ----------
   $('#size').value = pr.n;
@@ -967,6 +991,7 @@
     if ((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey) { e.preventDefault(); $('#undo').click(); }
     else if ((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); $('#redo').click(); }
     else if (ui.game && ui.game.playing) return;
+    else if (k === 'z' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); undoMove(); }
     else if (ui.tool === 'robot' && e.key.startsWith('Arrow')) { e.preventDefault(); moveRobot(e.key.slice(5).toLowerCase()); }
     else if (ui.tool === 'robot' && '12345'.includes(e.key)) { ui.robot = Object.keys(C.ROBOTS)[+e.key - 1]; syncPalette(); render(); }
   });
