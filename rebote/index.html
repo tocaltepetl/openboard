@@ -1099,9 +1099,9 @@
       let pres = {}, cbs = [], me = null, hostConn = null, hostSeen = 0, hostList = [], settled = false, closed = false, hb = null;
       const fire = () => cbs.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
       const deliver = (topic, data, from, sameTab) => (hs[topic] || []).forEach((f) => f({ topic, data, peer: from, sameTab }));
-      const fail = (txt, fallback) => { if (settled) return; settled = true; clearTimeout(openTo); try { peer.destroy(); } catch { /* */ } if (fallback) { resolve({ fallback: true }); return; } $('#netInfo').textContent = txt; resolve(null); };
+      const fail = (txt, fallback) => { if (settled) return; settled = true; clearTimeout(openTo); try { peer.destroy(); } catch { /* */ } if (fallback) { resolve({ fallback: txt || 'error' }); return; } $('#netInfo').textContent = txt; resolve(null); };
       // Si el servidor de PeerJS no responde (sin red, o lo bloquea el sitio), quien llama prueba otra vía.
-      const openTo = setTimeout(() => fail('', true), 9000);
+      const openTo = setTimeout(() => fail('sin respuesta del servidor', true), 9000);
       const list = () => [{ peer: me, presence: pres }, ...[...others].map(([peer, v]) => ({ peer, presence: v.presence }))];
       const sendAll = (m) => conns.forEach((c) => { if (c.open) try { c.send(m); } catch { /* */ } });
       const api = {
@@ -1133,7 +1133,7 @@
         if (!settled) {
           if (t === 'unavailable-id') fail('Ese código ya está en uso; crea la sala otra vez.');
           else if (t === 'peer-unavailable') fail('No hay ninguna sala con ese código.');
-          else fail('', true);
+          else fail(String(t || 'error'), true);
         }
         else console.warn('peerjs', t);
       });
@@ -1196,16 +1196,25 @@
     }
     // 1) WebRTC (no pide cuenta a nadie); 2) dentro de claude.ai, sus salas en vivo.
     $('#netInfo').textContent = 'Conectando…';
+    const why = [];
     let Peer = null;
     try { Peer = await loadPeerJs(); } catch { Peer = null; }
-    if (Peer && typeof RTCPeerConnection !== 'undefined') {
+    if (!Peer) why.push('directa: no cargó PeerJS');
+    else if (typeof RTCPeerConnection === 'undefined') why.push('directa: sin WebRTC');
+    else {
       const r = await peerNet(Peer, code, role);
       if (!r || !r.fallback) return r;
+      why.push('directa: ' + r.fallback);
     }
     let room = null;
-    if (window.claude && typeof window.claude.use === 'function') { try { room = await window.claude.use('room'); } catch { room = null; } }
-    if (room) { try { return roomNet(await room.join(name)); } catch (e) { $('#netInfo').textContent = 'No se pudo entrar a la sala (' + ((e && e.code) || 'error') + ').'; return null; } }
-    $('#netInfo').textContent = 'No se pudo conectar al juego en línea (¿sin internet?).';
+    if (!window.claude || typeof window.claude.use !== 'function') why.push('claude.ai: no está dentro de claude.ai');
+    else {
+      try { room = await window.claude.use('room'); } catch (e) { why.push('claude.ai: ' + ((e && (e.code || e.message)) || 'error')); }
+      if (room) { try { return roomNet(await room.join(name)); } catch (e) { why.push('claude.ai: ' + ((e && (e.code || e.message)) || 'error al unirse')); } }
+      else if (why.length < 2) why.push('claude.ai: sala no disponible en esta vista');
+    }
+    $('#netInfo').textContent = 'No se pudo conectar al juego en línea (' + why.join('; ') + ').';
+    console.warn('[Rebote] en línea:', why);
     return null;
   }
   const netMe = () => (ui.net ? ui.net.conn.me() : null);
