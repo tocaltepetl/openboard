@@ -1037,7 +1037,7 @@
     $('#gameRetry').hidden = g.solved || g.multi; $('#gameNext').hidden = !!(g.multi && g.phase === 'demo');
     $('#gameShow').hidden = g.solved || opt == null || g.multi;
     $('#gameReplay').hidden = !g.solved || g.revealed || opt == null;
-    $('#gameBack').hidden = g.solved || g.multi;
+    $('#gameBack').hidden = g.solved || (g.multi && g.phase !== 'demo');
     $('#bidDone').hidden = !(g.multi && g.phase === 'bid'); $('#bidDone').disabled = !(g.multi && Object.keys(g.bids || {}).length);
     $('#demoFail').hidden = !(g.multi && g.phase === 'demo');
     $('#gameBack').disabled = !g.hist.length;
@@ -1073,7 +1073,7 @@
   function undoMove() {
     const g = ui.game;
     if (g) {
-      if (g.playing || g.solved || g.multi || !g.hist.length) return;
+      if (g.playing || g.solved || (g.multi && g.phase !== 'demo') || !g.hist.length) return;
       pr.robots = JSON.parse(g.hist.pop()); ui.moves = Math.max(0, ui.moves - 1);
       changed(); renderGame();
     } else if (ui.tool === 'robot' && undoStack.length) {
