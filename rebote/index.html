@@ -110,6 +110,7 @@
       <button class="tool" data-tool="erase">Borrador <small>Quita objetivos, espejos y bloqueos.</small></button>
       <button class="tool" data-tool="robot">Robots <small>Arrastra para colocar. Clic en una casilla en línea, o flechas, para deslizar.</small></button>
     </div>
+    <label class="chk"><input type="checkbox" id="showRobots"> Mostrar robots en el tablero</label>
 
     <div id="targetOpts">
       <h2>Color del objetivo</h2>
@@ -302,7 +303,7 @@
   if ((params.paramsRev || 0) < 5) { params.paramsRev = 5; store.set(LS_PARAMS, JSON.stringify(params)); }
   delete params.sides; delete params.joinType;
 
-  const ui = { view: 'A', tool: 'wall', color: 'rojo', shape: 'circulo', robot: 'rojo', mcolor: 'rojo', mdir: '/', hover: null, moves: 0, start: null };
+  const ui = { showRobots: store.get('rr-show-robots') !== '0', view: 'A', tool: 'wall', color: 'rojo', shape: 'circulo', robot: 'rojo', mcolor: 'rojo', mdir: '/', hover: null, moves: 0, start: null };
   const undoStack = [], redoStack = [];
   const snap = () => JSON.stringify(C.serializeProject(pr));
   function checkpoint() { undoStack.push(snap()); if (undoStack.length > 300) undoStack.shift(); redoStack.length = 0; }
@@ -349,6 +350,8 @@
     document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === ui.view));
     $('#targetOpts').style.display = ui.tool === 'target' ? '' : 'none';
     $('#robotOpts').style.display = ui.tool === 'robot' ? '' : 'none';
+    $('#showRobots').checked = ui.showRobots;
+    document.querySelector('[data-tool="robot"]').style.display = ui.showRobots ? '' : 'none';
     ['random', 'clearWalls', 'clearAll', 'resetCenter', 'copyToOther', 'swapSides'].forEach((id) => { $('#' + id).disabled = !editable() && id !== 'swapSides'; });
     $('#copyToOther').textContent = ui.view === 'B' ? 'Copiar al juego A' : 'Copiar al juego B';
     $('#comboBar').style.display = ui.view === 'combo' ? 'grid' : 'none';
@@ -359,11 +362,17 @@
   $('#mirrorColors').addEventListener('click', (e) => { const b = e.target.closest('[data-mcolor]'); if (b) { ui.mcolor = b.dataset.mcolor; syncPalette(); } });
   $('#mirrorDirs').addEventListener('click', (e) => { const b = e.target.closest('[data-mdir]'); if (b) { ui.mdir = b.dataset.mdir; syncPalette(); } });
   $('#robotBtns').addEventListener('click', (e) => { const b = e.target.closest('[data-robot]'); if (b) { ui.robot = b.dataset.robot; syncPalette(); render(); } });
+  $('#showRobots').addEventListener('change', (e) => {
+    ui.showRobots = e.target.checked; store.set('rr-show-robots', ui.showRobots ? '1' : '0');
+    if (!ui.showRobots && ui.tool === 'robot') ui.tool = editable() ? 'wall' : null;
+    syncPalette(); render();
+  });
   $('#tools').addEventListener('click', (e) => { const b = e.target.closest('[data-tool]'); if (b && !b.disabled) { ui.tool = b.dataset.tool; syncPalette(); render(); } });
   $('#views').addEventListener('click', (e) => {
     const b = e.target.closest('[data-view]'); if (!b) return;
     ui.view = b.dataset.view;
-    if (!editable()) ui.tool = 'robot';
+    if (!editable()) ui.tool = ui.showRobots ? 'robot' : null;
+    else if (!ui.tool) ui.tool = 'wall';
     ui.moves = 0; ui.start = null;
     syncPalette(); render();
     document.dispatchEvent(new Event('rr-change'));
@@ -442,7 +451,7 @@
     parts.push(`<path d="${d}" stroke="var(--wall)" stroke-width="${wt}" stroke-linecap="square"/>`);
 
     // Robots
-    for (const [name, [r, c]] of Object.entries(pr.robots)) {
+    if (ui.showRobots) for (const [name, [r, c]] of Object.entries(pr.robots)) {
       const sel = ui.tool === 'robot' && name === ui.robot;
       const dragging = drag && drag.mode === 'robot' && drag.name === name && drag.to;
       const [rr, cc] = dragging ? drag.to : [r, c];
