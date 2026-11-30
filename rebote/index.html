@@ -669,6 +669,16 @@
         <rect x="-0.15" y="-0.2" width="0.3" height="0.2" rx="0.04" fill="rgba(255,255,255,.85)"/>
         <circle cx="-0.07" cy="-0.1" r="0.035" fill="#2b2a27"/><circle cx="0.07" cy="-0.1" r="0.035" fill="#2b2a27"/></g>`);
     }
+    // Si un robot tapa el objetivo de la ronda, se muestra en miniatura en la esquina de la casilla, encima del robot.
+    if (robotsOn && ui.mode === 'play' && goalKey()) {
+      const gk = goalKey(), t = board.targets[gk], [r, c] = gk.split(':').map(Number);
+      if (t && robotAt(r, c)) {
+        const R = 0.17, cx = c + 0.8, cy = r + 0.2;
+        const pts = C.shapeUnit(t.shape).map(([x, y]) => `${(cx + x * R).toFixed(3)},${(cy - y * R).toFixed(3)}`).join(' ');
+        parts.push(`<g pointer-events="none"><circle cx="${cx}" cy="${cy}" r="0.24" fill="var(--panel)" stroke="var(--ink)" stroke-width="0.035"/>
+          <polygon points="${pts}" fill="${fillFor(t.color)}" stroke="rgba(0,0,0,.3)" stroke-width="0.015"/></g>`);
+      }
+    }
 
     if (ui.hover && ui.tool === 'wall' && editable()) {
       const e = ui.hover;
