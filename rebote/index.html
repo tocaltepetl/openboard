@@ -461,6 +461,7 @@
     render();
     document.dispatchEvent(new Event('rr-change'));
     netDirty();
+    syncUrl();
   }
 
   // ---------- Paletas ----------
@@ -848,7 +849,7 @@
   // ---------- Semilla y código para compartir ----------
   // La semilla da el mismo tablero, robots y orden de objetivos. El código (en el enlace, ?t=rr1.…) lleva además
   // el tablero tal cual (aunque se haya editado) y el estado de la partida: robots al empezar el objetivo en
-  // curso, orden de los objetivos y cuál toca.
+  // curso, orden de los objetivos y cuál toca. La dirección de la página lleva siempre el código de ahora.
   const boardSig = () => JSON.stringify(C.serializeProject(pr).board);
   const cleanSeed = (s) => String(s ?? '').trim().toUpperCase().slice(0, 40);
   const newSeed = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from({ length: 6 }, () => L[Math.floor(Math.random() * L.length)]).join(''); };
@@ -864,15 +865,26 @@
     return C.encodeState({
       board: pr.board,
       robots: live && ui.start ? JSON.parse(ui.start) : pr.robots,
-      deck: g ? g.deck : null,
+      deck: live ? g.deck : null,
       i: live ? g.i : 0,
     });
+  }
+  // La URL se pone al día poco después de cada cambio (los navegadores limitan replaceState si se llama mucho).
+  // Al invitado de una sala no se le toca: su tablero es el del anfitrión.
+  let urlTimer = null;
+  function syncUrl() {
+    if (urlTimer) return;
+    urlTimer = setTimeout(() => {
+      urlTimer = null;
+      const href = urlWith(ui.net && ui.net.role === 'client' ? null : currentCode());
+      if (href !== location.href) try { history.replaceState(history.state, '', href); } catch { /* vista incrustada: sin URL propia */ }
+    }, 300);
   }
   function setSeed(s) {
     ui.seed = s;
     $('#seed').value = s ? (s.text || '') : '';
     $('#seed').classList.remove('code');
-    try { history.replaceState(history.state, '', urlWith(s && s.fromUrl && s.code)); } catch { /* vista incrustada: sin URL propia */ }
+    syncUrl();
   }
   function applySeed(text, { n = pr.n, mirrors = $('#randMirrors').checked } = {}) {
     text = cleanSeed(text); if (!text) return false;
@@ -939,7 +951,8 @@
     const multi = !!players;
     if (sd) pr.robots = JSON.parse(sd.robots);
     // Un código abre en el objetivo en que iba la partida (solo la primera vez: al volver a empezar, desde el 1).
-    const i0 = sd && sd.code && sd.i < deck.length ? sd.i : 0;
+    if (sd && sd.code && sd.i == null) sd.deck = shuffle(deck).slice(); // el código se copió sin partida en curso
+    const i0 = sd && sd.code && sd.i != null && sd.i < deck.length ? sd.i : 0;
     if (sd && sd.code) sd.i = 0;
     ui.game = { deck, i: i0, log: [], solved: false, multi, net: ui.pmode === 'online' };
     if (multi) { ui.game.players = players; ui.game.scores = players.map(() => 0); }
@@ -1626,6 +1639,7 @@
   }
   const targetName = (t) => `${SHAPE_NAMES[t.shape] || t.shape} ${COLOR_ADJ[t.color]}`;
   function renderGame() {
+    syncUrl();
     const g = ui.game, bar = $('#gameBar');
     bar.classList.toggle('on', !!g);
     bar.classList.toggle('solved', !!(g && (g.solved || g.over)));
@@ -2125,7 +2139,13 @@
   syncPalette();
   render();
   const q = new URLSearchParams(location.search);
-  if (q.get('t')) { if (!applyCode(q.get('t'), { fromUrl: true })) setTimeout(() => toast('El enlace no trae un tablero válido', { warn: true })); }
+  // La URL siempre lleva el estado: si su tablero es el guardado, es una recarga propia y se sigue guardando;
+  // si es otro, es un enlace ajeno y no pisa lo guardado hasta que se edite.
+  if (q.get('t')) {
+    const mine = boardSig();
+    if (applyCode(q.get('t'), { fromUrl: true })) { if (boardSig() === mine) ui.seed.fromUrl = false; }
+    else setTimeout(() => toast('El enlace no trae un tablero válido', { warn: true }));
+  }
   // La página abre directamente en una partida.
   if (ui.pmode !== 'online' && Object.keys(pr.board.targets).length) startGame();
   $('#netName').value = store.get('rr-net-name') || '';

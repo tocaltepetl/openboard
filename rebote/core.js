@@ -140,7 +140,8 @@
 
   // ---------- Código para compartir: tablero, robots y partida en un texto corto ----------
   // «rr1.» + bits en base64url. Los objetivos van en el orden de la baraja; i es el objetivo en curso.
-  const CODE_PREFIX = 'rr1.';
+  // Sin baraja (no hay partida) i vale NO_GAME y al decodificar sale i: null.
+  const CODE_PREFIX = 'rr1.', NO_GAME = 2047;
   function encodeState({ board: b, robots, deck, i = 0 }) {
     const bits = [], put = (v, w) => { for (let k = w - 1; k >= 0; k--) bits.push((v >> k) & 1); };
     const N = b.n, cb = Math.ceil(Math.log2(N + 1));
@@ -156,7 +157,7 @@
     const keys = Object.keys(b.targets), order = [...new Set([...(deck || []).filter((k) => b.targets[k]), ...keys.sort()])];
     put(order.length, 11);
     for (const k of order) { const t = b.targets[k]; cell(k); put(Object.keys(COLORS).indexOf(t.color), 3); put(SHAPES.indexOf(t.shape), 3); }
-    put(Math.max(0, Math.min(2047, i | 0)), 11);
+    put(deck ? Math.max(0, Math.min(NO_GAME - 1, i | 0)) : NO_GAME, 11);
     const mirrors = Object.entries(b.mirrors || {});
     put(mirrors.length, 11);
     for (const [k, m] of mirrors) { cell(k); put(MIRROR_COLORS.indexOf(m.color), 2); put(m.dir === '/' ? 0 : 1, 1); }
@@ -202,7 +203,7 @@
       for (const name of Object.keys(ROBOTS)) if (get(1)) { const r = get(cb), c = get(cb); if (r < N && c < N) robots[name] = [r, c]; }
       if (Object.keys(robots).length !== Object.keys(ROBOTS).length) robots = randomRobots(board);
       const d = deck.filter((k) => board.targets[k]);
-      return { board, robots, deck: d, i: Math.min(i, Math.max(0, d.length - 1)) };
+      return { board, robots, deck: d, i: i === NO_GAME ? null : Math.min(i, Math.max(0, d.length - 1)) };
     } catch { return null; }
   }
 
