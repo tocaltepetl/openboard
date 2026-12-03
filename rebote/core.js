@@ -66,6 +66,18 @@
 
   const evenSize = (n) => { n = Math.max(4, Math.min(32, Math.round(+n || 16))); return n % 2 ? n + 1 : n; };
 
+  // Azar repetible: la misma semilla (texto) da siempre la misma secuencia (FNV-1a + mulberry32).
+  function seededRandom(seed) {
+    let a = 2166136261;
+    for (const ch of String(seed)) a = Math.imul(a ^ ch.codePointAt(0), 16777619);
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
   // ---------- Tablero ----------
   // mirrors: { 'r:c': { color, dir: '/' | '\\' } } — espejos diagonales (variante)
   function newBoard(n) {
@@ -1406,7 +1418,7 @@ App.Console.PrintMessage("Tablero Ricochet Robots generado.\\n")
 
   const api = {
     COLORS, SHAPES, ROBOTS, MIRROR_COLORS, DEFAULT_PARAMS, QUADS,
-    evenSize, newBoard, resetCenter, randomBoard, clampToSize, rotateCW,
+    seededRandom, evenSize, newBoard, resetCenter, randomBoard, clampToSize, rotateCW,
     newProject, serializeProject, deserializeProject, setSize, randomRobots, slide, slidePath, compose, solve, solverSpec, solverResult, solverSource, solveSpec: (spec) => SOLVER.solve(spec),
     hKey, vKey, isOuter, hasWall, allWallEdges, shapeUnit, markIsDot, edgeM,
     buildItems, buildModel, robotItems, itemTris, trisOf, triangulate,

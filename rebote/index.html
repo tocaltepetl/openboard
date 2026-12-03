@@ -90,6 +90,8 @@
   label.chk { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
   #preview { width: 100%; max-width: 100%; aspect-ratio: 1 / 0.8; border-radius: 8px; background: var(--preview); overflow: hidden; position: relative; }
   #preview .msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 12px; padding: 12px; text-align: center; }
+  body.main3d #preview { height: 100%; aspect-ratio: auto; }
+  body.main3d #sidePanel #board { height: auto; aspect-ratio: 1; }
   .stats { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .warn { font-size: 12px; color: var(--warn); }
   #exportMsg { min-height: 1.2em; }
@@ -106,6 +108,7 @@
   #gameBar.solved { border-color: #2fa84f; box-shadow: inset 0 0 0 1px #2fa84f; }
   #gameIcon { width: 40px; height: 40px; }
   #gameTitle { font: 600 15px/1.25 var(--font-display); }
+  #gameClock { float: right; margin-left: 10px; font: 600 15px/1.25 var(--font-display); font-variant-numeric: tabular-nums; }
   #gameSub { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   #gameBar.solved #gameSub { color: #23863f; font-weight: 600; }
   #gameSub .eye { border: 0; background: none; padding: 0 3px; margin-left: 2px; vertical-align: -3px; color: var(--muted); box-shadow: none; }
@@ -134,6 +137,9 @@
   #playerList input { width: 100%; font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); }
   #playerList .chips { font: 600 14px/1 var(--font-display); font-variant-numeric: tabular-nums; }
   #playerList button { padding: 2px 7px; }
+  #seedRow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; margin-top: 6px; }
+  #seed { width: 100%; font: inherit; text-transform: uppercase; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); color: var(--ink); }
+  #seed::placeholder { text-transform: none; }
   .seg { display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
   .seg button { border: 0; border-radius: 0; }
   .seg button + button { border-left: 1px solid var(--line); }
@@ -173,6 +179,7 @@
   </div>
   <span class="sp"></span>
   <button id="toggleSound" title="Sonido de los avisos">🔔</button>
+  <button id="toggleMain3d" class="play-only" title="Poner el tablero 3D como vista principal (el 2D pasa a un lado)">3D principal</button>
   <button id="toggle3d" title="Mostrar u ocultar la vista 3D">Vista 3D</button>
   <button id="undo" class="design-only" title="Deshacer (Ctrl+Z)">↶ Deshacer</button>
   <button id="redo" class="design-only" title="Rehacer (Ctrl+Y)">↷ Rehacer</button>
@@ -218,6 +225,11 @@
         <button id="randomRobots">Robots al azar</button>
       </div>
       <button id="playRandom" style="width:100%;margin-top:6px">🎲 Tablero nuevo al azar</button>
+      <div id="seedRow" title="La misma semilla da el mismo tablero, los mismos robots y los objetivos en el mismo orden">
+        <input id="seed" maxlength="40" placeholder="Semilla" aria-label="Semilla" autocomplete="off" spellcheck="false">
+        <button id="seedPlay">Usar</button>
+        <button id="seedLink" title="Copiar el enlace a esta partida" aria-label="Copiar el enlace a esta partida">🔗</button>
+      </div>
   </section>
 
   <section class="panel design-only" id="designPanel">
@@ -284,11 +296,12 @@
     <div id="toasts" aria-live="polite"></div>
     <div id="gameBar">
       <svg id="gameIcon" viewBox="-1.2 -1.2 2.4 2.4"></svg>
-      <div><div id="gameTitle"></div><div id="gameSub"></div></div>
+      <div><span id="gameClock" title="Tiempo pensando la solución" hidden></span><div id="gameTitle"></div><div id="gameSub"></div></div>
       <div id="gameBtns">
         <button id="gameRetry" title="Devuelve los robots a donde estaban al empezar este objetivo">Reintentar</button>
         <button id="gameBack" title="Deshace el último movimiento (Z)">↶ Atrás</button>
         <button id="gameShow" title="Vuelve al inicio del objetivo y reproduce la solución más corta">Ver solución</button>
+        <button id="gameExplore" title="Prueba otras rutas desde el inicio del objetivo; no cambia el resultado">Explorar otras</button>
         <button id="gameReplay" title="Reproduce la solución óptima desde el inicio del objetivo; luego los robots vuelven a donde los dejaste">▶ Ver la óptima</button>
         <button id="bidDone" class="primary" title="Termina las apuestas sin esperar al reloj">¡A demostrar!</button>
         <button id="demoFail" title="El jugador que demuestra se rinde: pasa el turno al siguiente">No lo logré</button>
@@ -446,7 +459,10 @@
 
   function changed() {
     if (ui.check && !ui.game) { if (ui.check.running) Solver.cancel(); ui.check = null; $('#checkMsg').textContent = ''; $('#checkTargets').disabled = false; }
-    if (!(ui.net && ui.net.role === 'client')) store.set(LS_PROJECT, snap());
+    if (!(ui.net && ui.net.role === 'client')) {
+      if (ui.seed && boardSig() !== ui.seed.sig) setSeed(null); // se editó: ya no es el tablero de la semilla
+      if (!(ui.seed && ui.seed.fromUrl)) store.set(LS_PROJECT, snap()); // abrir un enlace no pisa el tablero guardado
+    }
     render();
     document.dispatchEvent(new Event('rr-change'));
     netDirty();
@@ -497,6 +513,8 @@
     $('#playRandom').disabled = !!ui.game || !editable() || netClient;
     $('#randomRobots').disabled = netClient || !!(ui.game && ui.game.multi && ui.game.phase !== 'bid');
     $('#resetMoves').disabled = netClient;
+    $('#seed').disabled = $('#seedPlay').disabled = netClient || !editable() || !!(ui.game && ui.game.multi && !ui.game.over);
+    $('#seedLink').disabled = netClient || !ui.seed;
     document.querySelectorAll('[data-mode]').forEach((b) => { b.disabled = netClient && b.dataset.mode !== 'play'; });
     document.querySelectorAll('[data-view]').forEach((b) => { b.disabled = netClient || !!(ui.game && ui.game.net); });
     $('#playRandom').title = editable() ? '' : 'En la combinación no se puede: elige el tablero A o B';
@@ -525,6 +543,7 @@
     else if (m === 'design') ui.tool = editable() ? (ui.tool && ui.tool !== 'robot' ? ui.tool : 'wall') : null;
     ui.hover = null;
     document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+    layout3d();
     syncPalette(); render();
     document.dispatchEvent(new Event('rr-change'));
   }
@@ -575,6 +594,12 @@
   // ---------- Dibujo del tablero ----------
   const svg = $('#board');
   const PAD = 0.5;
+  // Objetivo de la ronda, para mostrarlo sobre el bloque central (si sus 4 casillas siguen bloqueadas).
+  function centerGoal() {
+    const b = curBoard(), h = b.n / 2;
+    if (ui.mode !== 'play' || ![[h - 1, h - 1], [h - 1, h], [h, h - 1], [h, h]].every(([r, c]) => b.blocked.has(`${r}:${c}`))) return null;
+    return goalTarget() || null;
+  }
   function render() {
     syncArrows();
     const board = curBoard(), N = board.n, h = N / 2;
@@ -615,6 +640,12 @@
       const [r, c] = k.split(':').map(Number), i = 0.14;
       const d = m.dir === '/' ? `M${c + i} ${r + 1 - i}L${c + 1 - i} ${r + i}` : `M${c + i} ${r + i}L${c + 1 - i} ${r + 1 - i}`;
       parts.push(`<path d="${d}" stroke="rgba(0,0,0,.35)" stroke-width="0.17" stroke-linecap="round"/><path d="${d}" stroke="${C.COLORS[m.color].hex}" stroke-width="0.12" stroke-linecap="round"/>`);
+    }
+    const cg = centerGoal();
+    if (cg) {
+      const pts = C.shapeUnit(cg.shape).map(([x, y]) => `${(h + x * 0.58).toFixed(3)},${(h - y * 0.58).toFixed(3)}`).join(' ');
+      parts.push(`<g pointer-events="none"><circle cx="${h}" cy="${h}" r="0.82" fill="var(--cell-a)"/>
+        <polygon points="${pts}" fill="${fillFor(cg.color)}" stroke="rgba(0,0,0,.25)" stroke-width="0.03"/></g>`);
     }
     const wt = Math.max(0.08, Math.min(0.2, params.wallT / params.cell));
     let d = '';
@@ -767,6 +798,8 @@
   function robotsLocked() {
     const g = ui.game;
     if (lobbyLock()) return true;
+    if (g && g.explore) return false;
+    if (g && !g.over && g.solved && !g.playing) return true; // ya resuelto: solo se mueve al explorar
     if (!g || !g.multi || g.playing) return false;
     if (g.phase !== 'demo' || g.solved) return true;
     return !!(g.net && !netMyTurn());
@@ -775,8 +808,10 @@
     const name = ui.robot; if (!pr.robots[name]) return;
     const gm = ui.game;
     if (lobbyLock()) return; // con varios jugadores, nadie mueve hasta que empiece la partida
-    if (gm && gm.multi && !gm.playing && gm.phase !== 'demo') return; // en las apuestas nadie toca los robots
-    if (gm && gm.net && !gm.playing && !ui.netRemote) {
+    const exploring = !!(gm && gm.explore);
+    if (gm && !gm.over && gm.solved && !gm.playing && !exploring) return;
+    if (gm && gm.multi && !gm.playing && !exploring && gm.phase !== 'demo') return; // en las apuestas nadie toca los robots
+    if (gm && gm.net && !gm.playing && !exploring && !ui.netRemote) {
       // En línea mueve solo quien demuestra: los demás envían su movimiento al anfitrión, que lo aplica.
       if (!netMyTurn()) return;
       if (ui.net.role === 'client') { ui.net.conn.emit('act', { a: 'move', robot: name, dir }); return; }
@@ -784,8 +819,8 @@
     const path = C.slidePath(curBoard(), pr.robots, name, dir), to = path[path.length - 1];
     if (to[0] === pr.robots[name][0] && to[1] === pr.robots[name][1]) return;
     trails.push({ name, path, t: performance.now() });
-    ui.lastTrail = { id: (ui.lastTrail ? ui.lastTrail.id : 0) + 1, name, path };
-    if (ui.game && !ui.game.solved) ui.game.hist.push(JSON.stringify(pr.robots));
+    if (!exploring) ui.lastTrail = { id: (ui.lastTrail ? ui.lastTrail.id : 0) + 1, name, path };
+    if (gm && (exploring ? !gm.playing : !gm.solved)) gm.hist.push(JSON.stringify(pr.robots));
     if (!ui.start) ui.start = JSON.stringify(pr.robots);
     checkpoint();
     pr.robots[name] = to;
@@ -857,13 +892,59 @@
   const ROBOT_NAMES = { rojo: 'rojo', verde: 'verde', azul: 'azul', amarillo: 'amarillo', plata: 'plateado' };
   const SHAPE_NAMES = { circulo: 'círculo', triangulo: 'triángulo', cuadrado: 'cuadrado', hexagono: 'hexágono', estrella: 'estrella', vortice: 'vórtice' };
   const COLOR_ADJ = { rojo: 'rojo', verde: 'verde', azul: 'azul', amarillo: 'amarillo', multicolor: 'multicolor' };
-  function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  function shuffle(a, rnd = Math.random) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   const goalKey = () => ui.game && !ui.game.over && ui.game.deck[ui.game.i];
   const goalTarget = () => goalKey() && curBoard().targets[goalKey()];
   const canReach = (t, name) => t.color === 'multicolor' || t.color === name;
 
+  // ---------- Semilla: mismo tablero, robots y orden de objetivos; también por URL (?seed=…) ----------
+  const boardSig = () => JSON.stringify(C.serializeProject(pr)[ui.view === 'B' ? 'B' : 'A']);
+  const cleanSeed = (s) => String(s ?? '').trim().toUpperCase().slice(0, 40);
+  const newSeed = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from({ length: 6 }, () => L[Math.floor(Math.random() * L.length)]).join(''); };
+  function seedUrl() {
+    const u = new URL(location.href), s = ui.seed;
+    for (const k of ['seed', 'n', 'espejos']) u.searchParams.delete(k);
+    if (s) {
+      u.searchParams.set('seed', s.text);
+      if (s.n !== 16) u.searchParams.set('n', s.n);
+      if (s.mirrors) u.searchParams.set('espejos', '1');
+    }
+    return u.href;
+  }
+  function setSeed(s) {
+    ui.seed = s;
+    $('#seed').value = s ? s.text : '';
+    $('#seedLink').disabled = !s;
+    try { history.replaceState(history.state, '', seedUrl()); } catch { /* vista incrustada: sin URL propia */ }
+  }
+  function applySeed(text, { n = pr.n, mirrors = $('#randMirrors').checked, fromUrl = false } = {}) {
+    text = cleanSeed(text); if (!text || !editable()) return false;
+    checkpoint();
+    n = C.evenSize(n);
+    if (n !== pr.n) { C.setSize(pr, n); $('#size').value = n; }
+    const rnd = C.seededRandom(text);
+    pr[ui.view] = C.randomBoard(n, rnd, { mirrors });
+    pr.robots = C.randomRobots(pr[ui.view], rnd);
+    ui.moves = 0; ui.start = null;
+    setSeed({ text, n, mirrors, fromUrl, sig: boardSig(), robots: JSON.stringify(pr.robots) });
+    changed();
+    return true;
+  }
+  function playSeed() {
+    if ($('#seedPlay').disabled || !cleanSeed($('#seed').value)) { $('#seed').focus(); return; }
+    const text = $('#seed').value;
+    if (ui.game) endGame(false);
+    if (applySeed(text) && ui.pmode !== 'online') startGame();
+    $('#seed').blur();
+  }
+  $('#seedPlay').onclick = playSeed;
+  $('#seed').addEventListener('keydown', (e) => { if (e.key === 'Enter') playSeed(); });
+  $('#seedLink').onclick = async () => {
+    try { await navigator.clipboard.writeText(seedUrl()); toast('Enlace copiado'); } catch { toast('No se pudo copiar: usa la dirección de la página', { warn: true }); }
+  };
+
   function startGame() {
-    const deck = shuffle(Object.keys(curBoard().targets));
+    const deck = ui.seed ? shuffle(Object.keys(curBoard().targets).sort(), C.seededRandom(ui.seed.text + '/objetivos')) : shuffle(Object.keys(curBoard().targets));
     if (!deck.length) { $('#gameHint').textContent = 'Este tablero no tiene objetivos: coloca algunos primero.'; return; }
     let players = null;
     if (ui.pmode === 'online') {
@@ -876,12 +957,14 @@
       players = ui.players.map((p, i) => ({ name: p.name || `Jugador ${i + 1}`, color: PLAYER_COLORS[i % PLAYER_COLORS.length] }));
     }
     const multi = !!players;
+    if (ui.seed) pr.robots = JSON.parse(ui.seed.robots);
     ui.game = { deck, i: 0, log: [], solved: false, multi, net: ui.pmode === 'online' };
     if (multi) { ui.game.players = players; ui.game.scores = players.map(() => 0); }
     if (ui.game.net) netSendBoard();
     ui.tool = 'robot';
     renderPlayers();
     startRound();
+    document.dispatchEvent(new Event('rr-change'));
   }
   // ¿El objetivo ya tiene encima un robot que vale para él? (sería una ronda de 0 movimientos)
   function goalCovered(k) {
@@ -905,7 +988,7 @@
       g.notice = `El ${targetName(curBoard().targets[k0])} ya tenía su robot encima: queda para después.`;
     }
     const t = goalTarget();
-    g.solved = false;
+    g.solved = false; g.explore = null;
     ui.moves = 0; ui.start = JSON.stringify(pr.robots);
     if (t && t.color !== 'multicolor' && pr.robots[t.color]) ui.robot = t.color;
     g.sol = null; g.revealed = false; g.playing = false; g.hist = []; g.showMin = false;
@@ -927,25 +1010,66 @@
       renderGame();
     });
   }
+  // ---------- Tiempo que tomó pensar cada solución ----------
+  // Solo: hasta llegar al objetivo. Con varios: hasta la apuesta que se demuestra.
+  const fmtTime = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const logTime = (e) => (e.ms != null ? ` · ⏱ ${fmtTime(e.ms)}` : '');
+  function avgTime(log) {
+    const ts = log.filter((e) => e.ms != null).map((e) => e.ms);
+    return ts.length ? ` · ⏱ promedio ${fmtTime(ts.reduce((a, b) => a + b, 0) / ts.length)} por solución` : '';
+  }
+  function thinkTime(g) {
+    if (!g || g.over || g.roundAt == null) return null;
+    if (g.multi && g.phase !== 'bid') {
+      const b = g.bids[g.phase === 'done' ? g.winner : g.order[g.turn]];
+      return b && b.ms != null ? b.ms : null;
+    }
+    if (g.revealed) return null;
+    return g.solved ? g.think : performance.now() - g.roundAt;
+  }
+  function renderClock() {
+    const ms = thinkTime(ui.game), el = $('#gameClock'), txt = ms == null ? '' : `⏱ ${fmtTime(ms)}`;
+    if (el.textContent !== txt) el.textContent = txt;
+    el.hidden = !txt;
+  }
+  setInterval(renderClock, 250);
   function checkGoal(name) {
     const g = ui.game, t = goalTarget();
+    if (g && g.explore && !g.playing && t && canReach(t, name) && pr.robots[name].join(':') === goalKey()) g.explore.found = ui.moves;
     if (!g || g.solved || !t || !canReach(t, name)) return;
     const [r, c] = pr.robots[name];
     if (`${r}:${c}` !== goalKey()) return;
-    g.solved = true; g.myMoves = ui.moves;
+    g.solved = true; g.myMoves = ui.moves; g.think = Math.round(performance.now() - g.roundAt);
     const opt = g.sol && g.sol.status === 'solved' ? g.sol.moves.length : null;
     if (g.multi && !g.revealed) {
       const pi = g.order[g.turn];
       g.winner = pi; g.scores[pi]++; g.phase = 'done';
-      g.log.push({ t, by: pi, moves: ui.moves, bid: g.bids[pi].n, opt });
+      g.log.push({ t, by: pi, moves: ui.moves, bid: g.bids[pi].n, opt, ms: g.bids[pi].ms });
       renderBids(); renderPlayers(); renderGame();
       return;
     }
-    g.log.push(g.revealed ? { t, moves: null, why: `solución vista (${opt} mov.)` } : { t, robot: name, moves: ui.moves, opt });
+    g.log.push(g.revealed ? { t, moves: null, why: `solución vista (${opt} mov.)` } : { t, robot: name, moves: ui.moves, opt, ms: g.think });
     renderGame();
   }
+  // Ya resuelto, se pueden probar otras rutas desde el inicio. Al salir (o al seguir) los robots vuelven a
+  // donde los dejó la solución que cuenta. En línea cada quien explora en su pantalla.
+  function startExplore() {
+    const g = ui.game; if (!g || g.over || !g.solved || g.playing || g.explore) return;
+    g.explore = { after: JSON.stringify(pr.robots), moves: ui.moves, found: null };
+    pr.robots = JSON.parse(ui.start); ui.moves = 0; g.hist = [];
+    const t = goalTarget();
+    if (t && t.color !== 'multicolor' && pr.robots[t.color]) ui.robot = t.color;
+    syncPalette(); changed();
+  }
+  function stopExplore() {
+    const g = ui.game; if (!g || !g.explore) return;
+    pr.robots = JSON.parse(g.explore.after); ui.moves = g.explore.moves; g.hist = []; g.explore = null;
+    syncPalette(); changed();
+  }
+  $('#gameExplore').onclick = () => { if (ui.game && ui.game.explore) stopExplore(); else startExplore(); };
   function nextRound(skipped) {
     const g = ui.game; if (!g) return;
+    stopExplore();
     stopTimer();
     if (skipped && !g.solved) g.log.push({ t: goalTarget(), moves: null });
     if (skipped) g.notice = null;
@@ -955,6 +1079,7 @@
   }
   function endGame(show = true) {
     if (!ui.game) return;
+    stopExplore();
     Solver.cancel(); stopTimer();
     if (show && ui.game.log.length) ui.game.over = true; else ui.game = null;
     renderGame();
@@ -971,7 +1096,8 @@
     if (!(n >= 1 && n <= 99)) return false;
     const cur = g.bids[pi];
     if (cur && n >= cur.n) return false; // solo se puede bajar la apuesta
-    g.bids[pi] = { n, t: performance.now() };
+    const now = performance.now();
+    g.bids[pi] = { n, t: now, ms: Math.round(now - g.roundAt) };
     if (!g.timerEnd) {
       g.timerEnd = Date.now() + ui.bidTime * 1000;
       timerId = setInterval(() => {
@@ -1435,23 +1561,25 @@
     if (!g || !g.net) { n.lastSig = null; n.conn.emit('state', { lobby: true }); return; }
     const board = curBoard(), keyOf = (t) => Object.keys(board.targets).find((k) => board.targets[k] === t) || null;
     const st = {
-      robots: pr.robots, start: ui.start ? JSON.parse(ui.start) : pr.robots, moves: ui.moves, deck: g.deck, i: g.i, over: !!g.over, phase: g.phase,
+      robots: g.explore ? JSON.parse(g.explore.after) : pr.robots, start: ui.start ? JSON.parse(ui.start) : pr.robots, moves: g.explore ? g.explore.moves : ui.moves, deck: g.deck, i: g.i, over: !!g.over, phase: g.phase,
       players: g.players, scores: g.scores, bids: Object.fromEntries(Object.entries(g.bids || {}).map(([k, b]) => [k, b.n])),
+      times: Object.fromEntries(Object.entries(g.bids || {}).map(([k, b]) => [k, b.ms])), elapsed: Math.round(performance.now() - g.roundAt),
       order: g.order, turn: g.turn, failed: g.failed, winner: g.winner, solved: !!g.solved, myMoves: g.myMoves,
       remaining: g.timerEnd && g.phase === 'bid' ? Math.max(0, g.timerEnd - Date.now()) : null,
       sol: g.sol ? { status: g.sol.status, depth: g.sol.depth, moves: (g.sol.moves || []).map((m) => [m.robot, m.dir]) } : null,
       lastFail: g.lastFail || null, notice: g.notice || null,
-      log: g.log.map((e) => ({ k: keyOf(e.t), by: e.by, moves: e.moves, bid: e.bid, opt: e.opt, why: e.why })),
+      log: g.log.map((e) => ({ k: keyOf(e.t), by: e.by, moves: e.moves, bid: e.bid, opt: e.opt, why: e.why, ms: e.ms })),
       trail: ui.lastTrail || null,
     };
     // Solo se reenvía si algo cambió (el reloj lo cuenta cada invitado) o cada pocos segundos por si se perdió algo.
-    const sig = JSON.stringify({ ...st, remaining: null });
+    const sig = JSON.stringify({ ...st, remaining: null, elapsed: null });
     if (!force && sig === n.lastSig) return;
     n.lastSig = sig;
     n.conn.emit('state', { seq: ++n.seq, ...st });
   }
   // --- invitados: aplicar lo que manda el anfitrión (datos no confiables: se validan) ---
   const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
+  const MAX_MS = 864e5;
   function netApplyBoard(d) {
     try {
       const p = C.deserializeProject({ version: 2, n: d.n, A: d.A, B: d.A, robots: pr.robots });
@@ -1470,7 +1598,7 @@
     const players = s.players.slice(0, PLAYER_COLORS.length).map((p, i) => ({ name: String((p && p.name) || 'Sin nombre').slice(0, 20), color: PLAYER_COLORS[i], peer: String((p && p.peer) || '') }));
     const np = players.length, idx = (v) => int(v, 0, np - 1);
     const bids = {};
-    for (const [k, v] of Object.entries(s.bids || {})) if (idx(+k) != null && int(v, 1, 99) != null) bids[+k] = { n: v };
+    for (const [k, v] of Object.entries(s.bids || {})) if (idx(+k) != null && int(v, 1, 99) != null) bids[+k] = { n: v, ms: int(s.times && s.times[k], 0, MAX_MS) };
     const sol = s.sol && typeof s.sol === 'object' ? { status: String(s.sol.status), depth: int(s.sol.depth, 0, 99) ?? 0,
       moves: Array.isArray(s.sol.moves) ? s.sol.moves.filter((m) => Array.isArray(m) && C.ROBOTS[m[0]] && DIR_ARROW[m[1]]).map(([robot, dir]) => ({ robot, dir })) : undefined } : null;
     const i = int(s.i, 0, s.deck.length) ?? 0;
@@ -1482,10 +1610,12 @@
       solved: !!s.solved, myMoves: int(s.myMoves, 0, 999) ?? 0, timerEnd: typeof s.remaining === 'number' ? Date.now() + Math.min(s.remaining, 600000) : null,
       sol, lastFail: s.lastFail ? String(s.lastFail).slice(0, 80) : null, notice: s.notice ? String(s.notice).slice(0, 120) : null,
       log: (Array.isArray(s.log) ? s.log : []).filter((e) => e && board.targets[e.k]).map((e) => ({ t: board.targets[e.k], by: idx(e.by) ?? undefined,
-        moves: int(e.moves, 0, 999), bid: int(e.bid, 1, 99), opt: int(e.opt, 0, 99), why: e.why ? String(e.why).slice(0, 60) : undefined })),
+        moves: int(e.moves, 0, 999), bid: int(e.bid, 1, 99), opt: int(e.opt, 0, 99), why: e.why ? String(e.why).slice(0, 60) : undefined, ms: int(e.ms, 0, MAX_MS) })),
+      roundAt: int(s.elapsed, 0, MAX_MS) != null ? performance.now() - s.elapsed : null,
       hist: [], playing: !!(prev && prev.playing), showMin: !!(prev && prev.showMin && prev.i === i), revealed: false,
     };
     if (g.deck.length !== s.deck.length) return; // el tablero aún no llegó
+    if (prev && prev.explore && prev.i === i && g.phase === 'done' && !g.over) return; // explorando en local hasta que siga la partida
     if (g.playing) return; // reproduciendo la óptima en local: se aplica el siguiente estado
     const t = s.trail;
     if (t && Number.isInteger(t.id) && t.id !== n.trailId && C.ROBOTS[t.name] && Array.isArray(t.path)) {
@@ -1498,6 +1628,7 @@
     ui.game = g; pr.robots = robots; ui.start = JSON.stringify(start); ui.moves = int(s.moves, 0, 999) ?? 0; ui.tool = 'robot';
     if (!prev || prev.i !== g.i) { const gt = goalTarget(); if (gt && gt.color !== 'multicolor') ui.robot = gt.color; }
     renderBids(); syncPalette(); renderNet(); render(); document.dispatchEvent(new Event('rr-change'));
+    if (g.over) renderGame(); // syncPalette no dibuja el resultado final
   }
   $('#netCreate').onclick = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; netStart('host', Array.from({ length: 4 }, () => L[Math.floor(Math.random() * L.length)]).join('')); };
   $('#netJoin').onclick = () => { const c = $('#netCode').value.trim().toUpperCase(); if (/^[A-Z]{4}$/.test(c)) netStart('client', c); else $('#netInfo').textContent = 'El código son 4 letras.'; };
@@ -1518,13 +1649,13 @@
     bar.classList.toggle('solved', !!(g && (g.solved || g.over)));
     bar.classList.toggle('hurry', !!(g && g.multi && !g.over && g.phase === 'bid' && g.timerEnd && g.timerEnd - Date.now() <= 10000));
     if (!g || g.over) renderBids();
-    renderPlayers();
+    renderPlayers(); renderClock();
     const log = g ? g.log : [];
     $('#gameLog').replaceChildren(...log.map((e) => {
       const li = document.createElement('li');
-      if (e.by != null) { li.textContent = `${targetName(e.t)}: ${g.players[e.by].name} en ${e.moves} (apostó ${e.bid}${e.opt != null ? `, óptimo ${e.opt}` : ''})`; return li; }
+      if (e.by != null) { li.textContent = `${targetName(e.t)}: ${g.players[e.by].name} en ${e.moves} (apostó ${e.bid}${e.opt != null ? `, óptimo ${e.opt}` : ''})${logTime(e)}`; return li; }
       li.textContent = `${targetName(e.t)}: ` + (e.moves == null ? (e.why || 'saltado')
-        : `${e.moves} mov.${e.opt != null ? (e.moves <= e.opt ? ' · óptimo' : ` · óptimo ${e.opt}`) : ''}${e.robot && e.t.color === 'multicolor' ? ` (robot ${ROBOT_NAMES[e.robot]})` : ''}`);
+        : `${e.moves} mov.${e.opt != null ? (e.moves <= e.opt ? ' · óptimo' : ` · óptimo ${e.opt}`) : ''}${e.robot && e.t.color === 'multicolor' ? ` (robot ${ROBOT_NAMES[e.robot]})` : ''}${logTime(e)}`);
       if (e.moves == null) li.className = 'skip';
       return li;
     }));
@@ -1539,9 +1670,9 @@
         const rank = g.players.map((p, i) => ({ p, n: g.scores[i] })).sort((a, b) => b.n - a.n);
         const top = rank[0].n, winners = rank.filter((x) => x.n === top && top > 0).map((x) => x.p.name);
         $('#gameSub').textContent = (winners.length ? `${winners.length > 1 ? 'Empate entre ' + winners.join(' y ') : 'Gana ' + winners[0]} con ${top} ficha${top === 1 ? '' : 's'}` : 'Nadie ganó fichas')
-          + ' · ' + rank.map((x) => `${x.p.name} ${x.n}`).join(' · ');
-      } else $('#gameSub').textContent = `${done.length} de ${log.length} objetivos logrados · ${best} con la solución óptima · ${total} movimientos en total` + (done.length ? ` · media ${(total / done.length).toFixed(1)}` : '');
-      $('#gameRetry').hidden = true; $('#gameNext').hidden = true; $('#gameShow').hidden = true; $('#gameReplay').hidden = true; $('#gameBack').hidden = true;
+          + ' · ' + rank.map((x) => `${x.p.name} ${x.n}`).join(' · ') + avgTime(log);
+      } else $('#gameSub').textContent = `${done.length} de ${log.length} objetivos logrados · ${best} con la solución óptima · ${total} movimientos en total` + (done.length ? ` · media ${(total / done.length).toFixed(1)}` : '') + avgTime(log);
+      $('#gameRetry').hidden = true; $('#gameNext').hidden = true; $('#gameShow').hidden = true; $('#gameReplay').hidden = true; $('#gameBack').hidden = true; $('#gameExplore').hidden = true;
       $('#gameSol').classList.remove('on');
       $('#gameEnd').textContent = 'Cerrar'; $('#gameEnd').hidden = false;
       netDirty();
@@ -1572,7 +1703,10 @@
       ? (g.revealed ? `Solución en ${pl(opt)} · objetivo ${g.i + 1} de ${g.deck.length}`
         : `¡Llegó en ${pl(g.myMoves)}!${opt != null ? (g.myMoves <= opt ? ' Es la solución óptima.' : ` La óptima era de ${opt}.`) : ''} · objetivo ${g.i + 1} de ${g.deck.length}`)
       : `Objetivo ${g.i + 1} de ${g.deck.length} · ${pl(ui.moves)} · ${info}` + (g.notice ? ` · ${g.notice}` : '');
-    $('#gameRetry').hidden = g.solved || g.multi; $('#gameNext').hidden = !!(g.multi && g.phase === 'demo');
+    const ex = g.explore;
+    if (ex) $('#gameSub').textContent = `Explorando: ${pl(ui.moves)}` + (ex.found != null ? ` · llegaste en ${ex.found}` : '') + (opt != null ? ` · la óptima es de ${opt}` : '');
+    $('#gameExplore').hidden = !g.solved; $('#gameExplore').textContent = ex ? 'Dejar de explorar' : 'Explorar otras';
+    $('#gameRetry').hidden = !ex && (g.solved || g.multi); $('#gameNext').hidden = !!(g.multi && g.phase === 'demo');
     $('#gameShow').hidden = g.solved || opt == null || g.multi;
     $('#gameReplay').hidden = !g.solved || g.revealed || opt == null;
     $('#gameBack').hidden = g.solved || (g.multi && g.phase !== 'demo');
@@ -1584,8 +1718,9 @@
       if (!host) { $('#bidDone').hidden = true; $('#gameNext').hidden = true; $('#gameEnd').hidden = true; $('#demoFail').hidden = !myTurn; }
       $('#gameBack').hidden = !myTurn || g.solved;
     }
+    if (ex) $('#gameBack').hidden = false;
     $('#gameBack').disabled = !g.hist.length;
-    for (const id of ['gameRetry', 'gameShow', 'gameReplay', 'gameBack', 'gameNext', 'gameEnd']) if (g.playing) $('#' + id).disabled = true; else if (id !== 'gameBack') $('#' + id).disabled = false;
+    for (const id of ['gameExplore', 'gameRetry', 'gameShow', 'gameReplay', 'gameBack', 'gameNext', 'gameEnd']) if (g.playing) $('#' + id).disabled = true; else if (id !== 'gameBack') $('#' + id).disabled = false;
     const showSol = (g.revealed || g.solved) && opt != null;
     $('#gameSol').classList.toggle('on', showSol);
     if (showSol) $('#gameSol').innerHTML = 'Solución óptima: ' + s.moves.map((m) => `<span style="color:${C.ROBOTS[m.robot].hex};font-weight:700">●${DIR_ARROW[m.dir]}</span>`).join(' ');
@@ -1700,27 +1835,54 @@
   }
   $('#gameShow').onclick = playSolution;
   $('#gameReplay').onclick = playSolution;
+  // Traza del movimiento deshecho, recorrida al revés. `was`: robots antes de deshacer.
+  function undoTrail(was) {
+    const moved = Object.keys(pr.robots).filter((n) => was[n] && was[n].join() !== pr.robots[n].join());
+    if (moved.length !== 1) return;
+    const name = moved[0];
+    for (const dir of ['up', 'down', 'left', 'right']) {
+      const path = C.slidePath(curBoard(), pr.robots, name, dir);
+      if (path[path.length - 1].join() !== was[name].join()) continue;
+      path.reverse();
+      trails.push({ name, path, t: performance.now() });
+      if (!(ui.game && ui.game.explore)) ui.lastTrail = { id: (ui.lastTrail ? ui.lastTrail.id : 0) + 1, name, path };
+      return;
+    }
+  }
   function undoMove() {
+    const was = pr.robots;
     const g = ui.game;
-    if (g && g.net && !ui.netRemote) {
+    if (g && g.net && !g.explore && !ui.netRemote) {
       if (!netMyTurn() || g.solved) return;
       if (ui.net.role === 'client') { ui.net.conn.emit('act', { a: 'undo' }); return; }
     }
     if (g) {
-      if (g.playing || g.solved || (g.multi && g.phase !== 'demo') || !g.hist.length) return;
+      if (g.playing || (!g.explore && (g.solved || (g.multi && g.phase !== 'demo'))) || !g.hist.length) return;
       pr.robots = JSON.parse(g.hist.pop()); ui.moves = Math.max(0, ui.moves - 1);
+      undoTrail(was);
       changed(); renderGame();
     } else if (ui.tool === 'robot' && undoStack.length) {
-      $('#undo').click(); ui.moves = Math.max(0, ui.moves - 1); syncPalette();
+      $('#undo').click(); ui.moves = Math.max(0, ui.moves - 1);
+      undoTrail(was); syncPalette(); render();
     }
   }
   $('#gameBack').onclick = undoMove;
   $('#gameSub').addEventListener('click', (e) => { if (e.target.closest('.eye') && ui.game) { ui.game.showMin = !ui.game.showMin; renderGame(); } });
   $('#gameStart').onclick = startGame;
   $('#gameNext').onclick = () => { if (ui.game && performance.now() - (ui.game.roundAt || 0) > 700) nextRound(true); };
-  $('#gameRetry').onclick = () => { if (!ui.game || ui.game.solved) return; pr.robots = JSON.parse(ui.start); ui.moves = 0; ui.game.hist = []; changed(); renderGame(); };
+  $('#gameRetry').onclick = () => { if (!ui.game || (ui.game.solved && !ui.game.explore)) return; pr.robots = JSON.parse(ui.start); ui.moves = 0; ui.game.hist = []; changed(); renderGame(); };
   $('#gameEnd').onclick = () => { if (ui.game && ui.game.over) { ui.game = null; renderGame(); renderPlayers(); syncPalette(); render(); netDirty(); } else endGame(true); };
 
+  // Clic en una casilla (2D o 3D): elige el robot que haya ahí o desliza el elegido hacia ese lado.
+  function tapCell(cell) {
+    if (ui.game && ui.game.playing) return null;
+    const who = robotAt(...cell);
+    if (who) { ui.robot = who; syncPalette(); render(); return who; }
+    const [r, c] = pr.robots[ui.robot] || [];
+    if (r === cell[0] && c !== cell[1]) moveRobot(cell[1] > c ? 'right' : 'left');
+    else if (c === cell[1] && r !== cell[0]) moveRobot(cell[0] > r ? 'down' : 'up');
+    return null;
+  }
   let drag = null;
   svg.addEventListener('contextmenu', (e) => e.preventDefault());
   svg.addEventListener('pointerdown', (ev) => {
@@ -1728,13 +1890,9 @@
     const [x, y] = toBoard(ev);
     svg.setPointerCapture(ev.pointerId);
     if (ui.tool === 'robot') {
-      if (ui.game && ui.game.playing) return;
       const cell = cellAt(x, y); if (!cell) return;
-      const who = robotAt(...cell);
-      if (who) { ui.robot = who; if (!ui.game && !lobbyLock()) drag = { mode: 'robot', name: who, to: null }; syncPalette(); render(); return; }
-      const [r, c] = pr.robots[ui.robot] || [];
-      if (r === cell[0] && c !== cell[1]) moveRobot(cell[1] > c ? 'right' : 'left');
-      else if (c === cell[1] && r !== cell[0]) moveRobot(cell[0] > r ? 'down' : 'up');
+      const who = tapCell(cell);
+      if (who && !ui.game && !lobbyLock()) drag = { mode: 'robot', name: who, to: null };
       return;
     }
     if (!editable()) return;
@@ -1829,7 +1987,7 @@
     if (!ui.start) return;
     checkpoint(); pr.robots = JSON.parse(ui.start); ui.start = null; ui.moves = 0; syncPalette(); changed();
   };
-  $('#randomRobots').onclick = () => { if ((ui.game && ui.game.multi && (ui.game.phase !== 'bid' || ui.game.timerEnd)) || (ui.net && ui.net.role === 'client')) return; checkpoint(); pr.robots = C.randomRobots(curBoard()); ui.moves = 0; if (ui.game && !ui.game.over) { startRound(); changed(); return; } ui.start = null; syncPalette(); changed(); };
+  $('#randomRobots').onclick = () => { if ((ui.game && ui.game.multi && (ui.game.phase !== 'bid' || ui.game.timerEnd)) || (ui.net && ui.net.role === 'client')) return; checkpoint(); pr.robots = C.randomRobots(curBoard()); ui.moves = 0; if (!ui.game || ui.game.over) setSeed(null); if (ui.game && !ui.game.over) { startRound(); changed(); return; } ui.start = null; syncPalette(); changed(); };
 
   // ---------- Controles del tablero ----------
   $('#size').value = pr.n;
@@ -1840,7 +1998,7 @@
     checkpoint(); C.setSize(pr, n); changed();
   });
   const sideOp = (fn) => () => { if (!editable()) return; checkpoint(); fn(pr[ui.view]); changed(); };
-  $('#playRandom').onclick = () => { if (!editable() || ui.game) return; checkpoint(); pr[ui.view] = C.randomBoard(pr.n, Math.random, { mirrors: $('#randMirrors').checked }); pr.robots = C.randomRobots(pr[ui.view]); ui.moves = 0; ui.start = null; changed(); };
+  $('#playRandom').onclick = () => { if (!editable() || ui.game) return; applySeed(newSeed()); };
   $('#random').onclick = () => { if (!editable()) return; checkpoint(); pr[ui.view] = C.randomBoard(pr.n, Math.random, { mirrors: $('#randMirrors').checked }); changed(); };
   $('#clearWalls').onclick = sideOp((b) => b.walls.clear());
   $('#clearAll').onclick = sideOp((b) => { b.walls.clear(); b.targets = {}; b.mirrors = {}; b.blocked.clear(); });
@@ -1929,10 +2087,24 @@
   $('#exportFc').onclick = () => download('ricochet_tablero.FCMacro', C.freecadMacro(pr, params), 'text/x-python');
 
   // API para el visor 3D
-  const set3d = (on) => { document.body.classList.toggle('no3d', !on); $('#toggle3d').classList.toggle('on', on); $('#toggle3d').textContent = on ? 'Ocultar 3D' : 'Ver 3D'; store.set('rr-3d', on ? '1' : '0'); };
+  // Al jugar, el tablero 3D puede ocupar el centro y el 2D pasar al panel lateral.
+  function layout3d() {
+    const on = !!ui.main3d && ui.mode === 'play';
+    $('#toggleMain3d').classList.toggle('on', !!ui.main3d);
+    if (on === document.body.classList.contains('main3d')) return;
+    document.body.classList.toggle('main3d', on);
+    $('#boardWrap').append(on ? $('#preview') : svg);
+    $('#previewTitle').after(on ? svg : $('#preview'));
+    $('#previewTitle').textContent = on ? 'Tablero 2D' : 'Vista 3D';
+  }
+  function setMain3d(on) { ui.main3d = on; store.set('rr-main3d', on ? '1' : '0'); if (on) set3d(true); layout3d(); }
+  $('#toggleMain3d').onclick = () => setMain3d(!ui.main3d);
+  const set3d = (on) => { if (!on && ui.main3d) setMain3d(false); document.body.classList.toggle('no3d', !on); $('#toggle3d').classList.toggle('on', on); $('#toggle3d').textContent = on ? 'Ocultar 3D' : 'Ver 3D'; store.set('rr-3d', on ? '1' : '0'); };
   set3d(store.get('rr-3d') !== '0');
+  if (store.get('rr-main3d') === '1') setMain3d(true);
   $('#toggle3d').onclick = () => set3d(document.body.classList.contains('no3d'));
-  window.RRApp = { getProject: () => pr, getParams: () => params, getView: () => ui.view, getBoard: curBoard, getMode: () => ui.mode, getTrails: () => trails };
+  window.RRApp = { getProject: () => pr, getParams: () => params, getView: () => ui.view, getBoard: curBoard, getMode: () => ui.mode, getTrails: () => trails,
+    getCenterGoal: centerGoal, getGoal: () => goalKey() || null, getSelected: () => (ui.mode === 'play' && pr.robots[ui.robot]) || null, tapCell };
 
   document.body.dataset.mode = ui.mode; ui.tool = 'robot';
   renderPlayers();
@@ -1940,6 +2112,9 @@
   buildComboBar();
   syncPalette();
   render();
+  const q = new URLSearchParams(location.search);
+  if (cleanSeed(q.get('seed'))) applySeed(q.get('seed'), { n: q.get('n') || 16, mirrors: q.get('espejos') === '1', fromUrl: true });
+  $('#seedLink').disabled = !ui.seed;
   // La página abre directamente en una partida.
   if (ui.pmode !== 'online' && Object.keys(curBoard().targets).length) startGame();
   $('#netName').value = store.get('rr-net-name') || '';
@@ -1968,9 +2143,10 @@ function applyTheme() {
   PART_COLORS.base = new THREE.Color(cssVar('--cell-a') || '#e9e4d8');
   PART_COLORS.walls = new THREE.Color(cssVar('--wall') || '#262a2f');
   PART_COLORS.blocks = new THREE.Color(cssVar('--block') || '#4b4f55');
+  MARK.set(cssVar('--wall') || '#262a2f');
   PART_COLORS.lines = new THREE.Color(cssVar('--grid-line') || '#8a8f96');
 }
-const camera = new THREE.PerspectiveCamera(35, 1, 1, 10000);
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 10000); // isométrica
 camera.up.set(0, 0, 1);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -1980,10 +2156,67 @@ sun.position.set(-0.5, -1, 1.6);
 scene.add(sun);
 
 const PART_COLORS = { lines: 0x8a8f96, base: 0xdcd4c4, walls: 0x3a3833, blocks: 0x55524b, label: 0xf2f4f6 };
+const MARK = new THREE.Color();
 applyTheme();
 const group = new THREE.Group();
 scene.add(group);
 let framedFor = null, geo = null;
+
+// Al jugar: marco en la casilla objetivo y aro en el robot elegido.
+const flatRing = (inner, outer, seg, rot) => {
+  const m = new THREE.Mesh(new THREE.RingGeometry(inner, outer, seg, 1, rot), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  m.visible = false; scene.add(m); return m;
+};
+const goalMark = flatRing(0.56, 0.7, 4, Math.PI / 4), selMark = flatRing(0.42, 0.5, 40, 0);
+// El objetivo de la ronda, sobre el bloque central (tapa las etiquetas grabadas de los paneles).
+const centerCv = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
+const centerTex = new THREE.CanvasTexture(centerCv); centerTex.colorSpace = THREE.SRGBColorSpace;
+const centerMark = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: centerTex }));
+centerMark.visible = false; scene.add(centerMark);
+let centerSig = '';
+function updateCenter() {
+  const t = geo && App.getCenterGoal();
+  centerMark.visible = !!t;
+  if (!t) return;
+  centerMark.position.set((geo.N / 2) * geo.cs, (geo.N / 2) * geo.cs, geo.top + geo.blockH + 0.3); centerMark.scale.setScalar(geo.cs);
+  const bg = cssVar('--cell-a'), block = cssVar('--block'), sig = `${t.color}:${t.shape}:${bg}:${block}`;
+  if (sig === centerSig) return;
+  centerSig = sig;
+  const x = centerCv.getContext('2d'), R = 128 * 0.58; // 128 px por casilla
+  x.fillStyle = block; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = bg; x.beginPath(); x.arc(128, 128, 128 * 0.82, 0, 2 * Math.PI); x.fill();
+  if (t.color === 'multicolor') {
+    x.fillStyle = x.createLinearGradient(128 - R, 128 - R, 128 + R, 128 + R);
+    ['rojo', 'amarillo', 'verde', 'azul'].forEach((c, i) => { x.fillStyle.addColorStop(i / 4, C.COLORS[c].hex); x.fillStyle.addColorStop((i + 1) / 4, C.COLORS[c].hex); });
+  } else x.fillStyle = C.COLORS[t.color].hex;
+  x.beginPath(); C.shapeUnit(t.shape).forEach(([a, b]) => x.lineTo(128 + a * R, 128 - b * R)); x.closePath(); x.fill();
+  centerTex.needsUpdate = true;
+}
+function updateMarks() {
+  const place = (m, cell) => {
+    m.visible = !!(cell && geo && App.getMode() === 'play'); if (!m.visible) return;
+    m.position.set((cell[1] + 0.5) * geo.cs, (geo.N - 0.5 - cell[0]) * geo.cs, geo.top + 0.3); m.scale.setScalar(geo.cs);
+  };
+  updateCenter();
+  const k = App.getGoal();
+  goalMark.material.color.copy(MARK); selMark.material.color.copy(MARK);
+  place(goalMark, k && k.split(':').map(Number)); place(selMark, App.getSelected());
+  goalMark.material.opacity = 0.65 + 0.35 * Math.sin(performance.now() / 190);
+}
+// Clic sin arrastrar: elegir o deslizar un robot (arrastrar gira la vista).
+let down = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { down = e.button === 0 && e.isPrimary ? [e.clientX, e.clientY] : null; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!down || !geo || App.getMode() !== 'play' || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+  const b = renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2), camera);
+  const hit = ray.intersectObjects(group.children.filter((m) => m.userData.robot))[0];
+  if (hit) { App.tapCell(App.getProject().robots[hit.object.userData.robot]); return; }
+  const p = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -geo.top), new THREE.Vector3());
+  if (!p) return;
+  const r = geo.N - 1 - Math.floor(p.y / geo.cs), c = Math.floor(p.x / geo.cs);
+  if (r >= 0 && c >= 0 && r < geo.N && c < geo.N) App.tapCell([r, c]);
+});
 
 // Trazas de los robots en 3D: una cinta por movimiento que se desvanece igual que en el tablero 2D.
 const TRAIL_MS = 2000;
@@ -2045,15 +2278,17 @@ function rebuild() {
     let color = PART_COLORS[key];
     if (key.startsWith('T:')) color = new THREE.Color(C.COLORS[key.slice(2)].hex);
     if (key.startsWith('R:')) color = new THREE.Color(C.ROBOTS[key.slice(2)].hex);
-    group.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.7, flatShading: true })));
+    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.7, flatShading: true }));
+    if (key.startsWith('R:')) mesh.userData.robot = key.slice(2);
+    group.add(mesh);
   }
-  geo = { N, cs, top, explode, split: C.isSplit(p) };
+  geo = { N, cs, top, blockH: Math.max(0, p.blockH), explode, split: C.isSplit(p) };
   const L = N * cs, mid = L / 2, sig = `${N}:${cs}`;
   if (framedFor !== sig) {
     framedFor = sig;
     controls.target.set(mid, mid, 0);
-    camera.position.set(mid, mid - L * 1.25, L * 1.2);
-    camera.near = L / 100; camera.far = L * 20; camera.updateProjectionMatrix();
+    camera.position.set(mid + L * 2, mid - L * 2, L * 2); // mismos ángulos con los tres ejes
+    camera.near = L / 100; camera.far = L * 20; camera.zoom = 1; resize();
   }
 }
 
@@ -2062,7 +2297,10 @@ function resize() {
   if (!w || !h) return;
   renderer.setSize(w, h, false);
   renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
-  camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (!geo) return;
+  // El tablero visto en isométrica es un rombo de √2·L de ancho y 0.82·L de alto, más los robots.
+  const L = geo.N * geo.cs, hh = Math.max(L * 0.49, (L * 0.75 * h) / w), hw = (hh * w) / h;
+  Object.assign(camera, { left: -hw, right: hw, top: hh, bottom: -hh }); camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(host);
 
@@ -2072,7 +2310,7 @@ const retheme = () => { applyTheme(); rebuild(); };
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
 new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 rebuild(); resize();
-renderer.setAnimationLoop(() => { if (!host.offsetParent) return; updateTrails(); controls.update(); renderer.render(scene, camera); });
+renderer.setAnimationLoop(() => { if (!host.offsetParent) return; updateTrails(); updateMarks(); controls.update(); renderer.render(scene, camera); });
 </script>
 <script>
   setTimeout(() => { const m = document.getElementById('previewMsg'); if (m) m.textContent = 'No se pudo cargar el visor 3D (requiere internet). El editor y la exportación funcionan igual.'; }, 6000);
