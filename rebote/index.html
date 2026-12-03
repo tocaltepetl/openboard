@@ -79,9 +79,6 @@
   .shape-btn svg, #mirrorDirs svg { width: 22px; height: 22px; display: block; margin: auto; color: var(--ink); }
   .hint { color: var(--muted); font-size: 12px; margin: 6px 0; }
   #center { display: flex; flex-direction: column; gap: 10px; padding: 10px; }
-  #comboBar { display: none; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
-  #comboBar label { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 6px; font-size: 13px; }
-  #comboBar select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); }
   #boardWrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
   #board { width: 100%; height: 100%; touch-action: none; user-select: none; }
   #viewNote { font-size: 12px; color: var(--muted); text-align: center; min-height: 1.2em; }
@@ -139,8 +136,8 @@
   #playerList .chips { font: 600 14px/1 var(--font-display); font-variant-numeric: tabular-nums; }
   #playerList button { padding: 2px 7px; }
   #seedRow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; margin-top: 6px; }
-  #seed { width: 100%; font: inherit; text-transform: uppercase; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); color: var(--ink); }
-  #seed::placeholder { text-transform: none; }
+  #seed { width: 100%; font: inherit; text-transform: uppercase; text-overflow: ellipsis; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); color: var(--ink); }
+  #seed::placeholder, #seed.code { text-transform: none; }
   .seg { display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
   .seg button { border: 0; border-radius: 0; }
   .seg button + button { border-left: 1px solid var(--line); }
@@ -166,7 +163,6 @@
   body:not([data-mode="print"]) .print-only, body[data-mode="print"] .not-print { display: none !important; }
   #modes button { font-weight: 500; }
   @media (max-width: 1100px) { main { grid-template-columns: minmax(0, 1fr); height: auto; } #boardWrap { height: min(90vw, 80vh); } }
-  @media (max-width: 480px) { #comboBar { grid-template-columns: 1fr; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -226,10 +222,11 @@
         <button id="randomRobots">Robots al azar</button>
       </div>
       <button id="playRandom" style="width:100%;margin-top:6px">🎲 Tablero nuevo al azar</button>
-      <div id="seedRow" title="La misma semilla da el mismo tablero, los mismos robots y los objetivos en el mismo orden">
-        <input id="seed" maxlength="40" placeholder="Semilla" aria-label="Semilla" autocomplete="off" spellcheck="false">
+      <button data-photo-open style="width:100%;margin-top:6px" title="Sube una foto de un tablero (oficial, impreso o hecho a mano) y juega en él">📷 Tablero desde una foto</button>
+      <div id="seedRow" title="La misma semilla da el mismo tablero, los mismos robots y los objetivos en el mismo orden. También acepta el código o el enlace que copia 🔗, con el tablero y la partida tal como estaban.">
+        <input id="seed" maxlength="4000" placeholder="Semilla o código" aria-label="Semilla o código" autocomplete="off" spellcheck="false">
         <button id="seedPlay">Usar</button>
-        <button id="seedLink" title="Copiar el enlace a esta partida" aria-label="Copiar el enlace a esta partida">🔗</button>
+        <button id="seedLink" title="Copiar el enlace a este tablero y a la partida tal como va" aria-label="Copiar el enlace a este tablero y a la partida tal como va">🔗</button>
       </div>
   </section>
 
@@ -274,9 +271,10 @@
         <button id="clearAll">Vaciar tablero</button>
       </div>
       <button id="resetCenter">Restaurar bloque central</button>
-      <div class="grid2" hidden>
-        <button id="copyToOther">Copiar al juego B</button>
-        <button id="swapSides">Intercambiar A ↔ B</button>
+      <button data-photo-open title="Sube una foto de un tablero (oficial, impreso o hecho a mano) y cárgalo aquí">📷 Tablero desde una foto</button>
+      <div id="photoRefBox" hidden>
+        <label class="chk"><input type="checkbox" id="photoRef" checked> Ver la foto debajo del tablero</label>
+        <label class="row">Transparencia <input type="range" id="photoRefOp" min="0.15" max="0.9" step="0.05" value="0.5"></label>
       </div>
       <button id="checkTargets" title="Busca la solución más corta de cada objetivo con los robots donde están ahora">Revisar objetivos</button>
       <p class="hint" id="checkMsg"></p>
@@ -288,12 +286,11 @@
       <button id="loadJson">Abrir .json</button>
     </div>
     <input type="file" id="fileInput" accept=".json,application/json" hidden>
-    <p class="hint">El proyecto (los dos tableros, la combinación y los robots) se guarda solo en este navegador.</p>
+    <p class="hint">El tablero y los robots se guardan solos en este navegador.</p>
     <p class="stats" id="stats"></p>
   </section>
 
   <section class="panel" id="center">
-    <div id="comboBar"></div>
     <div id="toasts" aria-live="polite"></div>
     <div id="gameBar">
       <svg id="gameIcon" viewBox="-1.2 -1.2 2.4 2.4"></svg>
@@ -347,8 +344,7 @@
       <p class="hint">Todos los paneles llevan el mismo par: un macho en el borde que mira al siguiente panel (en sentido horario) y una hembra en el del anterior, así que cualquier panel va en cualquier posición girándolo. Los machos van en la mitad inferior de la base y no se ven desde arriba.<br><b>Para armar:</b> pon el primer panel y baja los dos siguientes en sentido horario, cada uno sobre el macho del anterior. Para el cuarto, levanta unos milímetros el lado exterior del primero, mete el cuarto por debajo (su hembra sobre el macho del tercero y su macho bajo el primero) y baja el primero. Si encajan muy duro de lado, sube la holgura lateral a 0.3; si quedan flojas, bájala. Si el panel queda levantado o cojea al encajar (el techo de la hembra se imprime en puente y suele combarse), sube la holgura vertical a 0.4 o 0.6: solo acorta la pestaña y no afloja la unión.</p>
     </div>
     <div>
-      <label class="chk"><input type="checkbox" data-p="labels"> Etiqueta del panel (A1…B4) hundida en el bloque central</label>
-      <label class="chk" hidden><input type="checkbox" data-p="exportB"> Exportar también el juego B</label>
+      <label class="chk"><input type="checkbox" data-p="labels"> Número del panel (1–4) hundido en el bloque central</label>
     </div>
     <h2>Color</h2>
     <label class="row">Modo
@@ -437,7 +433,7 @@
     else params = { ...C.DEFAULT_PARAMS, ...JSON.parse(store.get(LS_PARAMS_OLD) || '{}') };
   } catch { params = { ...C.DEFAULT_PARAMS }; }
   // Migración: en la revisión 4 llega el modo «todo en el tablero» y pasa a ser el predeterminado.
-  params.exportB = false; // ya no hay tablero B en la interfaz
+  delete params.exportB; // ya no hay tablero B
   if ((params.paramsRev || 0) < 5 || params.colorMode === 'direct') { params.colorMode = 'inlay'; delete params.bandLayers; }
   // Migración: los muros y el bloque central pasan a 2 capas (0.4 mm) en la revisión 3.
   if ((params.paramsRev || 0) < 3) {
@@ -449,14 +445,12 @@
 
   const PLAYER_COLORS = ['#7c3aed', '#0d9488', '#ea580c', '#db2777', '#65a30d', '#0369a1'];
   const loadJSON = (k, d) => { try { const v = JSON.parse(store.get(k)); return v == null ? d : v; } catch { return d; } };
-  const ui = { players: loadJSON('rr-players', [{ name: 'Jugador 1' }, { name: 'Jugador 2' }]), pmode: store.get('rr-pmode') || (store.get('rr-multi') === '1' ? 'multi' : 'solo'), net: null, bidTime: +store.get('rr-bid-time') || 60, mode: 'play', game: null, check: null, showRobots: store.get('rr-show-robots') !== '0', view: 'A', tool: 'wall', color: 'rojo', shape: 'circulo', robot: 'rojo', mcolor: 'rojo', mdir: '/', hover: null, moves: 0, start: null };
+  const ui = { players: loadJSON('rr-players', [{ name: 'Jugador 1' }, { name: 'Jugador 2' }]), pmode: store.get('rr-pmode') || (store.get('rr-multi') === '1' ? 'multi' : 'solo'), net: null, bidTime: +store.get('rr-bid-time') || 60, mode: 'play', game: null, check: null, showRobots: store.get('rr-show-robots') !== '0', tool: 'wall', color: 'rojo', shape: 'circulo', robot: 'rojo', mcolor: 'rojo', mdir: '/', hover: null, moves: 0, start: null };
   const undoStack = [], redoStack = [];
   const snap = () => JSON.stringify(C.serializeProject(pr));
   function checkpoint() { undoStack.push(snap()); if (undoStack.length > 300) undoStack.shift(); redoStack.length = 0; }
-  function restore(s) { pr = C.deserializeProject(JSON.parse(s)); $('#size').value = pr.n; buildComboBar(); changed(); }
+  function restore(s) { pr = C.deserializeProject(JSON.parse(s)); $('#size').value = pr.n; changed(); }
 
-  const editable = () => ui.view !== 'combo';
-  const curBoard = () => (ui.view === 'combo' ? C.compose(pr) : pr[ui.view]);
 
   function changed() {
     if (ui.check && !ui.game) { if (ui.check.running) Solver.cancel(); ui.check = null; $('#checkMsg').textContent = ''; $('#checkTargets').disabled = false; }
@@ -472,7 +466,6 @@
   // ---------- Paletas ----------
   const NAMES = { rojo: 'Rojo', verde: 'Verde', azul: 'Azul', amarillo: 'Amarillo', multicolor: 'Multicolor', plata: 'Plata',
     circulo: 'Círculo', triangulo: 'Triángulo', cuadrado: 'Cuadrado', hexagono: 'Hexágono', estrella: 'Estrella', vortice: 'Vórtice' };
-  const POS_NAMES = ['Sup. izq.', 'Sup. der.', 'Inf. izq.', 'Inf. der.'];
   function shapeIcon(shape, fill) {
     const pts = C.shapeUnit(shape).map(([x, y]) => `${(x * 10).toFixed(2)},${(-y * 10).toFixed(2)}`).join(' ');
     return `<svg viewBox="-11 -11 22 22"><polygon points="${pts}" fill="${fill}"/></svg>`;
@@ -498,9 +491,8 @@
     $('#mirrorOpts').style.display = ui.tool === 'mirror' ? '' : 'none';
     document.querySelectorAll('[data-tool]').forEach((b) => {
       b.classList.toggle('on', b.dataset.tool === ui.tool);
-      b.disabled = (!editable() || ui.game) && b.dataset.tool !== 'robot';
+      b.disabled = !!ui.game && b.dataset.tool !== 'robot';
     });
-    document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === ui.view));
     $('#targetOpts').style.display = ui.tool === 'target' ? '' : 'none';
     $('#showRobots').checked = ui.showRobots;
     $('#showRobots').disabled = !!ui.game;
@@ -508,20 +500,15 @@
     $('#gameStart').textContent = ui.game ? 'Partida en curso' : 'Empezar partida';
     $('#gameStart').disabled = !!ui.game;
     $('#resetMoves').hidden = !!ui.game;
-    ['random', 'clearWalls', 'clearAll', 'resetCenter', 'copyToOther', 'swapSides'].forEach((id) => { $('#' + id).disabled = !!ui.game || (!editable() && id !== 'swapSides'); });
+    ['random', 'clearWalls', 'clearAll', 'resetCenter'].forEach((id) => { $('#' + id).disabled = !!ui.game; });
     $('#size').disabled = !!ui.game;
     const netClient = !!(ui.net && ui.net.role === 'client');
-    $('#playRandom').disabled = !!ui.game || !editable() || netClient;
+    $('#playRandom').disabled = !!ui.game || netClient;
     $('#randomRobots').disabled = netClient || !!(ui.game && ui.game.multi && ui.game.phase !== 'bid');
     $('#resetMoves').disabled = netClient;
-    $('#seed').disabled = $('#seedPlay').disabled = netClient || !editable() || !!(ui.game && ui.game.multi && !ui.game.over);
-    $('#seedLink').disabled = netClient || !ui.seed;
+    $('#seed').disabled = $('#seedPlay').disabled = netClient || !!(ui.game && ui.game.multi && !ui.game.over);
     document.querySelectorAll('[data-mode]').forEach((b) => { b.disabled = netClient && b.dataset.mode !== 'play'; });
-    document.querySelectorAll('[data-view]').forEach((b) => { b.disabled = netClient || !!(ui.game && ui.game.net); });
-    $('#playRandom').title = editable() ? '' : 'En la combinación no se puede: elige el tablero A o B';
     $('#checkTargets').disabled = !!ui.game || !!(ui.check && ui.check.running);
-    $('#copyToOther').textContent = ui.view === 'B' ? 'Copiar al juego A' : 'Copiar al juego B';
-    $('#comboBar').style.display = ui.view === 'combo' ? 'grid' : 'none';
     $('#moves').textContent = `Movimientos: ${ui.moves}`;
     if (ui.game && !ui.game.over) renderGame();
   }
@@ -532,7 +519,7 @@
   $('#robotBtns').addEventListener('click', (e) => { const b = e.target.closest('[data-robot]'); if (b) { ui.robot = b.dataset.robot; syncPalette(); render(); } });
   $('#showRobots').addEventListener('change', (e) => {
     ui.showRobots = e.target.checked; store.set('rr-show-robots', ui.showRobots ? '1' : '0');
-    if (!ui.showRobots && ui.tool === 'robot') ui.tool = editable() ? 'wall' : null;
+    if (!ui.showRobots && ui.tool === 'robot') ui.tool = 'wall';
     syncPalette(); render();
   });
   function setMode(m) {
@@ -541,7 +528,7 @@
     if (m === 'design' && ui.game) endGame(false);
     ui.mode = m; document.body.dataset.mode = m;
     if (m === 'play') ui.tool = 'robot';
-    else if (m === 'design') ui.tool = editable() ? (ui.tool && ui.tool !== 'robot' ? ui.tool : 'wall') : null;
+    else if (m === 'design') ui.tool = ui.tool && ui.tool !== 'robot' ? ui.tool : 'wall';
     ui.hover = null;
     document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
     layout3d();
@@ -550,60 +537,18 @@
   }
   $('#modes').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); });
   $('#tools').addEventListener('click', (e) => { const b = e.target.closest('[data-tool]'); if (b && !b.disabled) { ui.tool = b.dataset.tool; syncPalette(); render(); } });
-  $('#views')?.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-view]'); if (!b) return;
-    if (ui.net && (ui.net.role === 'client' || (ui.game && ui.game.net))) return;
-    if (b.dataset.view !== ui.view) { endGame(false); ui.check = null; $('#checkMsg').textContent = ''; }
-    ui.view = b.dataset.view;
-    if (ui.mode === 'play') ui.tool = 'robot';
-    else if (!editable()) ui.tool = null;
-    else if (!ui.tool || ui.tool === 'robot') ui.tool = 'wall';
-    ui.moves = 0; ui.start = null;
-    syncPalette(); render();
-    document.dispatchEvent(new Event('rr-change'));
-  });
-
-  // ---------- Barra de combinación ----------
-  function buildComboBar() {
-    const opts = [];
-    for (const s of ['A', 'B']) for (let k = 0; k < 4; k++) opts.push(`<option value="${k}${s}">Panel ${s}${k + 1}</option>`);
-    $('#comboBar').innerHTML = pr.combo.map((sel, P) =>
-      `<label>${POS_NAMES[P]}<select data-pos="${P}">${opts.join('')}</select></label>`).join('') +
-      `<div style="grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap">
-         <button id="comboRandom">🎲 Combinación al azar</button>
-         <button id="comboReset">Todo el juego A</button></div>`;
-    pr.combo.forEach((sel, P) => { $(`[data-pos="${P}"]`).value = `${sel.piece}${sel.side}`; });
-    $('#comboRandom').onclick = () => {
-      checkpoint();
-      const order = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
-      pr.combo = order.map((piece) => ({ piece, side: Math.random() < 0.5 ? 'B' : 'A' }));
-      buildComboBar(); changed();
-    };
-    $('#comboReset').onclick = () => { checkpoint(); pr.combo = [0, 1, 2, 3].map((piece) => ({ piece, side: 'A' })); buildComboBar(); changed(); };
-  }
-  $('#comboBar').addEventListener('change', (e) => {
-    const sel = e.target.closest('[data-pos]'); if (!sel) return;
-    checkpoint();
-    const P = +sel.dataset.pos, piece = +sel.value[0], side = sel.value[1] === 'B' ? 'B' : 'A';
-    // Un panel físico sólo puede estar en un sitio: si ya estaba en otra posición, se intercambian.
-    const other = pr.combo.findIndex((c, i) => i !== P && c.piece === piece && c.side === side);
-    if (other >= 0) pr.combo[other] = pr.combo[P];
-    pr.combo[P] = { piece, side };
-    buildComboBar(); changed();
-  });
-
   // ---------- Dibujo del tablero ----------
   const svg = $('#board');
   const PAD = 0.5;
   // Objetivo de la ronda, para mostrarlo sobre el bloque central (si sus 4 casillas siguen bloqueadas).
   function centerGoal() {
-    const b = curBoard(), h = b.n / 2;
+    const b = pr.board, h = b.n / 2;
     if (ui.mode !== 'play' || ![[h - 1, h - 1], [h - 1, h], [h, h - 1], [h, h]].every(([r, c]) => b.blocked.has(`${r}:${c}`))) return null;
     return goalTarget() || null;
   }
   function render() {
     syncArrows();
-    const board = curBoard(), N = board.n, h = N / 2;
+    const board = pr.board, N = board.n, h = N / 2;
     svg.setAttribute('viewBox', `${-PAD} ${-PAD} ${N + 2 * PAD} ${N + 2 * PAD}`);
     const parts = [];
     parts.push(`<defs><linearGradient id="multiGrad" x1="0" y1="0" x2="1" y2="1">
@@ -616,10 +561,12 @@
       const fill = blocked ? 'var(--block)' : ((r + c) % 2 ? 'var(--cell-b)' : 'var(--cell-a)');
       parts.push(`<rect x="${c + 0.02}" y="${r + 0.02}" width="0.96" height="0.96" rx="0.06" fill="${fill}"/>`);
     }
-    if (C.isSplit(params) || ui.view === 'combo') {
+    if (ui.photo && ui.photo.n === N && ui.mode === 'design' && $('#photoRef').checked)
+      parts.push(`<image href="${ui.photo.url}" x="0" y="0" width="${N}" height="${N}" preserveAspectRatio="none" opacity="${+$('#photoRefOp').value}" pointer-events="none"/>`);
+    if (C.isSplit(params)) {
       if (ui.mode !== 'play') parts.push(`<path d="M${h} 0V${N}M0 ${h}H${N}" stroke="#2d6fd8" stroke-width="0.03" stroke-dasharray="0.15 0.12" opacity=".6"/>`);
       // Etiquetas de pieza
-      const labels = ui.mode === 'play' ? [] : ui.view === 'combo' ? pr.combo.map((s) => `${s.side}${s.piece + 1}`) : [1, 2, 3, 4].map((n) => `${ui.view}${n}`);
+      const labels = ui.mode === 'play' ? [] : [1, 2, 3, 4];
       [[0, 0], [0, 1], [1, 0], [1, 1]].forEach(([qr, qc], i) => {
         // Etiqueta sobre la casilla central del panel (como se imprime)
         const r = qr ? h : h - 1, c = qc ? h : h - 1;
@@ -712,7 +659,7 @@
       }
     }
 
-    if (ui.hover && ui.tool === 'wall' && editable()) {
+    if (ui.hover && ui.tool === 'wall') {
       const e = ui.hover;
       const hd = e.t === 'h' ? `M${e.c} ${e.r}H${e.c + 1}` : `M${e.c} ${e.r}V${e.r + 1}`;
       parts.push(`<path d="${hd}" stroke="${board.walls.has(e.key) ? '#e0393e' : '#2d6fd8'}" stroke-width="${wt}" stroke-linecap="square" opacity=".55" pointer-events="none"/>`);
@@ -726,9 +673,9 @@
     const nM = Object.keys(board.mirrors || {}).length;
     $('#stats').textContent = `${N}×${N} · ${board.walls.size} muros interiores · ${nT} objetivos · ${nM} espejos · ${board.blocked.size} casillas bloqueadas`;
     $('#viewNote').textContent = ui.mode === 'play'
-      ? (ui.view === 'combo' ? 'Jugando en la combinación de paneles.' : `Jugando en el tablero ${ui.view}.`) + ' Teclas: 1–5 eligen robot, flechas lo mueven, Z deshace.'
+      ? 'Teclas: 1–5 eligen robot, flechas lo mueven, Z deshace.'
       : ui.mode === 'print' ? 'Así quedará impreso. Para cambiarlo, ve a Diseñar tablero.'
-      : 'Editando el tablero (paneles A1–A4 tal como se imprimen).';
+      : C.isSplit(params) ? 'Editando el tablero (paneles 1–4 tal como se imprimen).' : 'Editando el tablero.';
     $('#jointOpts').style.display = C.isSplit(params) ? '' : 'none';
     const mode = params.colorMode;
     $('#inlayOpts').hidden = mode !== 'inlay';
@@ -783,7 +730,7 @@
     const fx = x - c, fy = y - r;
     const [dist, t, er, ec] = [[fy, 'h', r, c], [1 - fy, 'h', r + 1, c], [fx, 'v', r, c], [1 - fx, 'v', r, c + 1]].sort((a, b) => a[0] - b[0])[0];
     const key = t === 'h' ? C.hKey(er, ec) : C.vKey(er, ec);
-    if (C.isOuter(pr.A, key)) return null;
+    if (C.isOuter(pr.board, key)) return null;
     return { t, r: er, c: ec, key, dist };
   }
   function cellAt(x, y) {
@@ -817,7 +764,7 @@
       if (!netMyTurn()) return;
       if (ui.net.role === 'client') { ui.net.conn.emit('act', { a: 'move', robot: name, dir }); return; }
     }
-    const path = C.slidePath(curBoard(), pr.robots, name, dir), to = path[path.length - 1];
+    const path = C.slidePath(pr.board, pr.robots, name, dir), to = path[path.length - 1];
     if (to[0] === pr.robots[name][0] && to[1] === pr.robots[name][1]) return;
     trails.push({ name, path, t: performance.now() });
     if (!exploring) ui.lastTrail = { id: (ui.lastTrail ? ui.lastTrail.id : 0) + 1, name, path };
@@ -863,10 +810,10 @@
   })();
   const MAX_DEPTH = 12;
   const DIR_ARROW = { up: '↑', right: '→', down: '↓', left: '←' };
-  const solveNow = (goal) => Solver.run(C.solverSpec(curBoard(), pr.robots, goal, { maxDepth: MAX_DEPTH, maxNodes: 1e7 }));
+  const solveNow = (goal) => Solver.run(C.solverSpec(pr.board, pr.robots, goal, { maxDepth: MAX_DEPTH, maxNodes: 1e7 }));
 
   async function checkTargets() {
-    const keys = Object.keys(curBoard().targets);
+    const keys = Object.keys(pr.board.targets);
     if (!keys.length) { $('#checkMsg').textContent = 'Este tablero no tiene objetivos.'; return; }
     const check = ui.check = { results: {}, running: true };
     $('#checkTargets').disabled = true;
@@ -895,57 +842,89 @@
   const COLOR_ADJ = { rojo: 'rojo', verde: 'verde', azul: 'azul', amarillo: 'amarillo', multicolor: 'multicolor' };
   function shuffle(a, rnd = Math.random) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   const goalKey = () => ui.game && !ui.game.over && ui.game.deck[ui.game.i];
-  const goalTarget = () => goalKey() && curBoard().targets[goalKey()];
+  const goalTarget = () => goalKey() && pr.board.targets[goalKey()];
   const canReach = (t, name) => t.color === 'multicolor' || t.color === name;
 
-  // ---------- Semilla: mismo tablero, robots y orden de objetivos; también por URL (?seed=…) ----------
-  const boardSig = () => JSON.stringify(C.serializeProject(pr)[ui.view === 'B' ? 'B' : 'A']);
+  // ---------- Semilla y código para compartir ----------
+  // La semilla da el mismo tablero, robots y orden de objetivos. El código (en el enlace, ?t=rr1.…) lleva además
+  // el tablero tal cual (aunque se haya editado) y el estado de la partida: robots al empezar el objetivo en
+  // curso, orden de los objetivos y cuál toca.
+  const boardSig = () => JSON.stringify(C.serializeProject(pr).board);
   const cleanSeed = (s) => String(s ?? '').trim().toUpperCase().slice(0, 40);
   const newSeed = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from({ length: 6 }, () => L[Math.floor(Math.random() * L.length)]).join(''); };
-  function seedUrl() {
-    const u = new URL(location.href), s = ui.seed;
-    for (const k of ['seed', 'n', 'espejos']) u.searchParams.delete(k);
-    if (s) {
-      u.searchParams.set('seed', s.text);
-      if (s.n !== 16) u.searchParams.set('n', s.n);
-      if (s.mirrors) u.searchParams.set('espejos', '1');
-    }
+  function urlWith(code) {
+    const u = new URL(location.href);
+    u.searchParams.delete('t');
+    if (code) u.searchParams.set('t', code);
     return u.href;
+  }
+  // El estado de ahora: en partida, los robots como estaban al empezar el objetivo en curso.
+  function currentCode() {
+    const g = ui.game, live = g && !g.over;
+    return C.encodeState({
+      board: pr.board,
+      robots: live && ui.start ? JSON.parse(ui.start) : pr.robots,
+      deck: g ? g.deck : null,
+      i: live ? g.i : 0,
+    });
   }
   function setSeed(s) {
     ui.seed = s;
-    $('#seed').value = s ? s.text : '';
-    $('#seedLink').disabled = !s;
-    try { history.replaceState(history.state, '', seedUrl()); } catch { /* vista incrustada: sin URL propia */ }
+    $('#seed').value = s ? (s.text || '') : '';
+    $('#seed').classList.remove('code');
+    try { history.replaceState(history.state, '', urlWith(s && s.fromUrl && s.code)); } catch { /* vista incrustada: sin URL propia */ }
   }
-  function applySeed(text, { n = pr.n, mirrors = $('#randMirrors').checked, fromUrl = false } = {}) {
-    text = cleanSeed(text); if (!text || !editable()) return false;
+  function applySeed(text, { n = pr.n, mirrors = $('#randMirrors').checked } = {}) {
+    text = cleanSeed(text); if (!text) return false;
     checkpoint();
     n = C.evenSize(n);
     if (n !== pr.n) { C.setSize(pr, n); $('#size').value = n; }
     const rnd = C.seededRandom(text);
-    pr[ui.view] = C.randomBoard(n, rnd, { mirrors });
-    pr.robots = C.randomRobots(pr[ui.view], rnd);
+    pr.board = C.randomBoard(n, rnd, { mirrors });
+    pr.robots = C.randomRobots(pr.board, rnd);
     ui.moves = 0; ui.start = null;
-    setSeed({ text, n, mirrors, fromUrl, sig: boardSig(), robots: JSON.stringify(pr.robots) });
+    setSeed({ text, n, mirrors, sig: boardSig(), robots: JSON.stringify(pr.robots) });
     changed();
     return true;
   }
+  function applyCode(code, { fromUrl = false } = {}) {
+    const st = C.decodeState(code); if (!st) return false;
+    checkpoint();
+    if (st.board.n !== pr.n) { C.setSize(pr, st.board.n); $('#size').value = st.board.n; }
+    pr.board = st.board;
+    pr.robots = st.robots;
+    ui.moves = 0; ui.start = null;
+    setSeed({ text: null, code: String(code).trim(), fromUrl, sig: boardSig(), robots: JSON.stringify(pr.robots), deck: st.deck, i: st.i });
+    changed();
+    return true;
+  }
+  // Lo escrito puede ser una semilla, un código o el enlace entero.
+  function codeIn(text) {
+    text = String(text ?? '').trim();
+    if (text.startsWith('rr1.')) return text;
+    try { const u = new URL(text); return u.searchParams.get('t') || null; } catch { return null; }
+  }
   function playSeed() {
-    if ($('#seedPlay').disabled || !cleanSeed($('#seed').value)) { $('#seed').focus(); return; }
-    const text = $('#seed').value;
+    const text = $('#seed').value, code = codeIn(text);
+    if ($('#seedPlay').disabled || !(code || cleanSeed(text))) { $('#seed').focus(); return; }
     if (ui.game) endGame(false);
-    if (applySeed(text) && ui.pmode !== 'online') startGame();
+    const ok = code ? applyCode(code) : applySeed(text);
+    if (!ok) { if (code) toast('Ese código no es válido', { warn: true }); return; }
+    if (ui.pmode !== 'online') startGame();
     $('#seed').blur();
   }
   $('#seedPlay').onclick = playSeed;
   $('#seed').addEventListener('keydown', (e) => { if (e.key === 'Enter') playSeed(); });
+  $('#seed').addEventListener('input', () => { const v = $('#seed').value.trim(); $('#seed').classList.toggle('code', v.startsWith('rr1.') || /^https?:/i.test(v)); });
   $('#seedLink').onclick = async () => {
-    try { await navigator.clipboard.writeText(seedUrl()); toast('Enlace copiado'); } catch { toast('No se pudo copiar: usa la dirección de la página', { warn: true }); }
+    const url = urlWith(currentCode());
+    try { await navigator.clipboard.writeText(url); toast('Enlace copiado: lleva el tablero y la partida tal como van'); } catch { toast('No se pudo copiar el enlace', { warn: true }); }
   };
 
   function startGame() {
-    const deck = ui.seed ? shuffle(Object.keys(curBoard().targets).sort(), C.seededRandom(ui.seed.text + '/objetivos')) : shuffle(Object.keys(curBoard().targets));
+    const targets = Object.keys(pr.board.targets), sd = ui.seed;
+    const deck = sd && sd.code ? [...new Set([...sd.deck.filter((k) => pr.board.targets[k]), ...targets.sort()])]
+      : sd ? shuffle(targets.sort(), C.seededRandom(sd.text + '/objetivos')) : shuffle(targets);
     if (!deck.length) { $('#gameHint').textContent = 'Este tablero no tiene objetivos: coloca algunos primero.'; return; }
     let players = null;
     if (ui.pmode === 'online') {
@@ -958,8 +937,11 @@
       players = ui.players.map((p, i) => ({ name: p.name || `Jugador ${i + 1}`, color: PLAYER_COLORS[i % PLAYER_COLORS.length] }));
     }
     const multi = !!players;
-    if (ui.seed) pr.robots = JSON.parse(ui.seed.robots);
-    ui.game = { deck, i: 0, log: [], solved: false, multi, net: ui.pmode === 'online' };
+    if (sd) pr.robots = JSON.parse(sd.robots);
+    // Un código abre en el objetivo en que iba la partida (solo la primera vez: al volver a empezar, desde el 1).
+    const i0 = sd && sd.code && sd.i < deck.length ? sd.i : 0;
+    if (sd && sd.code) sd.i = 0;
+    ui.game = { deck, i: i0, log: [], solved: false, multi, net: ui.pmode === 'online' };
     if (multi) { ui.game.players = players; ui.game.scores = players.map(() => 0); }
     if (ui.game.net) netSendBoard();
     ui.tool = 'robot';
@@ -969,7 +951,7 @@
   }
   // ¿El objetivo ya tiene encima un robot que vale para él? (sería una ronda de 0 movimientos)
   function goalCovered(k) {
-    const t = curBoard().targets[k]; if (!t) return false;
+    const t = pr.board.targets[k]; if (!t) return false;
     const [r, c] = k.split(':').map(Number);
     return Object.keys(pr.robots).some((n) => canReach(t, n) && pr.robots[n][0] === r && pr.robots[n][1] === c);
   }
@@ -981,12 +963,12 @@
       let tries = g.deck.length - g.i - 1;
       while (tries-- > 0 && goalCovered(g.deck[g.i])) g.deck.push(g.deck.splice(g.i, 1)[0]);
       if (goalCovered(g.deck[g.i])) {
-        const t0 = curBoard().targets[g.deck[g.i]];
+        const t0 = pr.board.targets[g.deck[g.i]];
         g.log.push({ t: t0, moves: null, why: 'su robot ya estaba encima' });
         g.notice = `El ${targetName(t0)} ya tenía su robot encima: se saltó.`;
         nextRound(false); return;
       }
-      g.notice = `El ${targetName(curBoard().targets[k0])} ya tenía su robot encima: queda para después.`;
+      g.notice = `El ${targetName(pr.board.targets[k0])} ya tenía su robot encima: queda para después.`;
     }
     const t = goalTarget();
     g.solved = false; g.explore = null;
@@ -1498,7 +1480,7 @@
       }));
       n.keep = setInterval(() => netDirty(true), 3000); // por si se pierde algún mensaje
     } else {
-      n.savedPr = pr; n.savedView = ui.view;
+      n.savedPr = pr;
       n.unsub.push(conn.on('board', (m) => { if (m.peer === netHost()) netApplyBoard(m.data); }));
       n.unsub.push(conn.on('state', (m) => { if (m.peer === netHost()) netApplyState(m.data); }));
       n.unsub.push(conn.onPeers(() => {
@@ -1542,7 +1524,7 @@
     clearInterval(n.keep); clearInterval(n.tick); clearTimeout(n.sendTimer); clearTimeout(n.hostGoneT);
     setTimeout(() => n.conn.leave(), 50);
     ui.net = null;
-    if (n.role === 'client') { ui.game = null; pr = n.savedPr; ui.view = n.savedView; $('#size').value = pr.n; renderBids(); renderGame(); }
+    if (n.role === 'client') { ui.game = null; pr = n.savedPr; $('#size').value = pr.n; renderBids(); renderGame(); }
     renderNet(); syncPalette(); changed();
   }
   // --- anfitrión: envío del estado (agrupado, unas pocas veces por segundo como mucho) ---
@@ -1554,13 +1536,13 @@
   }
   function netSendBoard() {
     const n = ui.net; if (!n || n.role !== 'host') return;
-    const s = C.serializeProject({ ...pr, A: curBoard(), B: curBoard() });
-    n.conn.emit('board', { n: s.n, A: s.A });
+    const s = C.serializeProject(pr);
+    n.conn.emit('board', { n: s.n, board: s.board });
   }
   function netSendState(force) {
     const n = ui.net, g = ui.game; if (!n || n.role !== 'host') return;
     if (!g || !g.net) { n.lastSig = null; n.conn.emit('state', { lobby: true }); return; }
-    const board = curBoard(), keyOf = (t) => Object.keys(board.targets).find((k) => board.targets[k] === t) || null;
+    const board = pr.board, keyOf = (t) => Object.keys(board.targets).find((k) => board.targets[k] === t) || null;
     const st = {
       robots: g.explore ? JSON.parse(g.explore.after) : pr.robots, start: ui.start ? JSON.parse(ui.start) : pr.robots, moves: g.explore ? g.explore.moves : ui.moves, deck: g.deck, i: g.i, over: !!g.over, phase: g.phase,
       players: g.players, scores: g.scores, bids: Object.fromEntries(Object.entries(g.bids || {}).map(([k, b]) => [k, b.n])),
@@ -1583,8 +1565,7 @@
   const MAX_MS = 864e5;
   function netApplyBoard(d) {
     try {
-      const p = C.deserializeProject({ version: 2, n: d.n, A: d.A, B: d.A, robots: pr.robots });
-      pr = p; ui.view = 'A'; $('#size').value = pr.n;
+      pr = C.deserializeProject({ version: 3, n: d.n, board: d.board, robots: pr.robots }); $('#size').value = pr.n;
       ui.check = null; render(); document.dispatchEvent(new Event('rr-change'));
     } catch { /* tablero inválido: se ignora */ }
   }
@@ -1592,7 +1573,7 @@
     const n = ui.net; if (!n || !s || typeof s !== 'object') return;
     if (s.closed) { netLeave(); $('#netInfo').textContent = 'El anfitrión cerró la sala.'; return; }
     if (s.lobby) { if (ui.game) { ui.game = null; renderBids(); renderGame(); syncPalette(); render(); } renderNet(); return; }
-    const N = pr.n, board = curBoard(), prev = ui.game;
+    const N = pr.n, board = pr.board, prev = ui.game;
     if (!Array.isArray(s.players) || !Array.isArray(s.deck)) return;
     const robots = {};
     for (const k of Object.keys(C.ROBOTS)) { const p = s.robots && s.robots[k]; if (!Array.isArray(p) || int(p[0], 0, N - 1) == null || int(p[1], 0, N - 1) == null) return; robots[k] = [p[0], p[1]]; }
@@ -1842,7 +1823,7 @@
     if (moved.length !== 1) return;
     const name = moved[0];
     for (const dir of ['up', 'down', 'left', 'right']) {
-      const path = C.slidePath(curBoard(), pr.robots, name, dir);
+      const path = C.slidePath(pr.board, pr.robots, name, dir);
       if (path[path.length - 1].join() !== was[name].join()) continue;
       path.reverse();
       trails.push({ name, path, t: performance.now() });
@@ -1896,8 +1877,7 @@
       if (who && !ui.game && !lobbyLock()) drag = { mode: 'robot', name: who, to: null };
       return;
     }
-    if (!editable()) return;
-    const board = pr[ui.view];
+    const board = pr.board;
     if (ui.tool === 'wall') {
       const e = edgeAt(x, y); if (!e) return;
       checkpoint();
@@ -1947,7 +1927,7 @@
         if (key !== (drag.to && drag.to.join(':'))) { drag.to = cell; render(); }
         return;
       }
-      const board = pr[ui.view];
+      const board = pr.board;
       if (drag.mode === 'wall') {
         const e = edgeAt(x, y);
         if (e && e.key !== drag.last && e.dist < 0.3) { drag.last = e.key; drag.add ? board.walls.add(e.key) : board.walls.delete(e.key); ui.hover = e; changed(); }
@@ -1970,7 +1950,7 @@
     if (drag && drag.mode === 'robot' && drag.to) {
       const [r, c] = drag.to, k = `${r}:${c}`;
       const occupied = robotAt(r, c);
-      if (!occupied && !curBoard().blocked.has(k)) {
+      if (!occupied && !pr.board.blocked.has(k)) {
         checkpoint();
         pr.robots[drag.name] = [r, c];
         ui.moves = 0; ui.start = null;
@@ -1988,7 +1968,7 @@
     if (!ui.start) return;
     checkpoint(); pr.robots = JSON.parse(ui.start); ui.start = null; ui.moves = 0; syncPalette(); changed();
   };
-  $('#randomRobots').onclick = () => { if ((ui.game && ui.game.multi && (ui.game.phase !== 'bid' || ui.game.timerEnd)) || (ui.net && ui.net.role === 'client')) return; checkpoint(); pr.robots = C.randomRobots(curBoard()); ui.moves = 0; if (!ui.game || ui.game.over) setSeed(null); if (ui.game && !ui.game.over) { startRound(); changed(); return; } ui.start = null; syncPalette(); changed(); };
+  $('#randomRobots').onclick = () => { if ((ui.game && ui.game.multi && (ui.game.phase !== 'bid' || ui.game.timerEnd)) || (ui.net && ui.net.role === 'client')) return; checkpoint(); pr.robots = C.randomRobots(pr.board); ui.moves = 0; if (!ui.game || ui.game.over) setSeed(null); if (ui.game && !ui.game.over) { startRound(); changed(); return; } ui.start = null; syncPalette(); changed(); };
 
   // ---------- Controles del tablero ----------
   $('#size').value = pr.n;
@@ -1998,24 +1978,16 @@
     if (n === pr.n) return;
     checkpoint(); C.setSize(pr, n); changed();
   });
-  const sideOp = (fn) => () => { if (!editable()) return; checkpoint(); fn(pr[ui.view]); changed(); };
-  $('#playRandom').onclick = () => { if (!editable() || ui.game) return; applySeed(newSeed()); };
-  $('#random').onclick = () => { if (!editable()) return; checkpoint(); pr[ui.view] = C.randomBoard(pr.n, Math.random, { mirrors: $('#randMirrors').checked }); changed(); };
-  $('#clearWalls').onclick = sideOp((b) => b.walls.clear());
-  $('#clearAll').onclick = sideOp((b) => { b.walls.clear(); b.targets = {}; b.mirrors = {}; b.blocked.clear(); });
-  $('#resetCenter').onclick = sideOp((b) => C.resetCenter(b));
-  $('#copyToOther').onclick = () => {
-    if (!editable()) return;
-    checkpoint();
-    const other = ui.view === 'A' ? 'B' : 'A';
-    pr[other] = C.deserializeProject({ version: 2, n: pr.n, A: C.serializeProject(pr)[ui.view], B: {} }).A;
-    changed();
-  };
-  $('#swapSides').onclick = () => { checkpoint(); [pr.A, pr.B] = [pr.B, pr.A]; changed(); };
+  const boardOp = (fn) => () => { checkpoint(); fn(pr.board); changed(); };
+  $('#playRandom').onclick = () => { if (ui.game) return; applySeed(newSeed()); };
+  $('#random').onclick = () => { checkpoint(); pr.board = C.randomBoard(pr.n, Math.random, { mirrors: $('#randMirrors').checked }); changed(); };
+  $('#clearWalls').onclick = boardOp((b) => b.walls.clear());
+  $('#clearAll').onclick = boardOp((b) => { b.walls.clear(); b.targets = {}; b.mirrors = {}; b.blocked.clear(); });
+  $('#resetCenter').onclick = boardOp((b) => C.resetCenter(b));
   $('#undo').onclick = () => { if (undoStack.length) { redoStack.push(snap()); restore(undoStack.pop()); } };
   $('#redo').onclick = () => { if (redoStack.length) { undoStack.push(snap()); restore(redoStack.pop()); } };
   document.addEventListener('keydown', (e) => {
-    if (e.target.matches('input, select')) return;
+    if (e.target.matches('input, select') || document.querySelector('dialog[open]')) return;
     const k = e.key.toLowerCase();
     if (ui.game && (e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) { e.preventDefault(); return; }
     if ((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey) { e.preventDefault(); $('#undo').click(); }
@@ -2057,7 +2029,7 @@
     const f = e.target.files[0]; if (!f) return;
     try {
       const next = C.deserializeProject(JSON.parse(await f.text()));
-      checkpoint(); pr = next; $('#size').value = pr.n; buildComboBar(); changed();
+      checkpoint(); pr = next; $('#size').value = pr.n; changed();
     } catch (err) { $('#stats').textContent = 'No se pudo leer el archivo: ' + err.message; }
     e.target.value = '';
   };
@@ -2104,24 +2076,63 @@
   set3d(store.get('rr-3d') !== '0');
   if (store.get('rr-main3d') === '1') setMain3d(true);
   $('#toggle3d').onclick = () => set3d(document.body.classList.contains('no3d'));
-  window.RRApp = { getProject: () => pr, getParams: () => params, getView: () => ui.view, getBoard: curBoard, getMode: () => ui.mode, getTrails: () => trails,
-    getCenterGoal: centerGoal, getGoal: () => goalKey() || null, getSelected: () => (ui.mode === 'play' && pr.robots[ui.robot]) || null, tapCell };
+  window.RRApp = { getProject: () => pr, getParams: () => params, getMode: () => ui.mode, getTrails: () => trails,
+    getCenterGoal: centerGoal, getGoal: () => goalKey() || null, getSelected: () => (ui.mode === 'play' && pr.robots[ui.robot]) || null, tapCell,
+    canLoad: () => !(ui.net && ui.net.role === 'client'), loadBoard, toast };
+
+  // ---------- Tablero desde una foto (photo.js) ----------
+  // o = { n, board: { walls, targets, blocked, mirrors } (como en el .json), robots: { color: [r, c] }, photo: dataURL }
+  function loadBoard(o, { play = false } = {}) {
+    if (ui.net && ui.net.role === 'client') return false;
+    if (ui.game) endGame(false);
+    checkpoint();
+    const n = C.evenSize(o.n);
+    if (n !== pr.n) { C.setSize(pr, n); $('#size').value = n; }
+    pr.board = C.deserializeProject({ version: 3, n, board: o.board }).board;
+    // Los robots que se vieron en la foto van donde estaban; los que faltan, al azar en casillas libres.
+    const robots = {}, used = new Set();
+    for (const [name, p] of Object.entries(o.robots || {})) {
+      const k = `${p[0]}:${p[1]}`;
+      if (C.ROBOTS[name] && p[0] >= 0 && p[1] >= 0 && p[0] < n && p[1] < n && !used.has(k) && !pr.board.blocked.has(k)) { robots[name] = [p[0], p[1]]; used.add(k); }
+    }
+    const rnd = C.randomRobots(pr.board);
+    for (const name of Object.keys(C.ROBOTS)) if (!robots[name]) {
+      let p = rnd[name];
+      if (!p || used.has(`${p[0]}:${p[1]}`)) {
+        for (let t = 0; t < 500; t++) {
+          const q = [Math.floor(Math.random() * n), Math.floor(Math.random() * n)], k = q.join(':');
+          if (!used.has(k) && !pr.board.blocked.has(k) && !pr.board.targets[k]) { p = q; break; }
+        }
+      }
+      robots[name] = p; used.add(p.join(':'));
+    }
+    pr.robots = robots;
+    ui.moves = 0; ui.start = null;
+    ui.photo = o.photo ? { url: o.photo, n } : null;
+    $('#photoRefBox').hidden = !ui.photo;
+    setSeed(null);
+    if (play) { setMode('play'); changed(); if (ui.pmode !== 'online') startGame(); }
+    else { setMode('design'); changed(); }
+    toast(play ? 'Tablero cargado desde la foto' : 'Tablero cargado: corrige lo que falte con la foto debajo');
+    return true;
+  }
+  $('#photoRef').addEventListener('change', render);
+  $('#photoRefOp').addEventListener('input', render);
 
   document.body.dataset.mode = ui.mode; ui.tool = 'robot';
   renderPlayers();
   buildPalette();
-  buildComboBar();
   syncPalette();
   render();
   const q = new URLSearchParams(location.search);
-  if (cleanSeed(q.get('seed'))) applySeed(q.get('seed'), { n: q.get('n') || 16, mirrors: q.get('espejos') === '1', fromUrl: true });
-  $('#seedLink').disabled = !ui.seed;
+  if (q.get('t')) { if (!applyCode(q.get('t'), { fromUrl: true })) setTimeout(() => toast('El enlace no trae un tablero válido', { warn: true })); }
   // La página abre directamente en una partida.
-  if (ui.pmode !== 'online' && Object.keys(curBoard().targets).length) startGame();
+  if (ui.pmode !== 'online' && Object.keys(pr.board.targets).length) startGame();
   $('#netName').value = store.get('rr-net-name') || '';
 })();
 </script>
 
+<script src="photo.js"></script>
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
                "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/" } }
@@ -2251,13 +2262,10 @@ function updateTrails() {
 }
 
 function rebuild() {
-  const pr = App.getProject(), view = App.getView();
-  let p = App.getParams(), board;
-  if (view === 'combo') { board = App.getBoard(); p = { ...p, split: 'full', joints: false }; }
-  else board = pr[view];
+  const pr = App.getProject(), board = pr.board, p = App.getParams();
   group.children.forEach((m) => { m.geometry.dispose(); m.material.dispose(); });
   group.clear();
-  const pieces = C.buildModel(board, p, view === 'combo' ? 'A' : view);
+  const pieces = C.buildModel(board, p);
   const explode = C.isSplit(p) && App.getMode() !== 'play' ? p.cell * 0.4 : 0;
   const buckets = {};
   const add = (key, it, dx, dy, dz) => { (buckets[key] ||= []); C.itemTris(it, buckets[key], dx, dy, dz); };
