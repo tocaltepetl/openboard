@@ -1,5 +1,5 @@
 /* Núcleo del diseñador de tableros Ricochet Robots.
- * Modelo (proyecto con juego A y juego B de paneles), combinaciones, espejos diagonales, robots,
+ * Modelo (tablero de 4 paneles y robots), espejos diagonales, código para compartir,
  * geometría 3D, exportación STL y macro de FreeCAD.
  * Sin dependencias: funciona en el navegador (window.RRCore) y en Node (module.exports).
  */
@@ -44,7 +44,6 @@
     layerH: 0.2,     // altura de capa en el slicer (mm), para calcular los cambios de color
     firstLayerH: 0.2, // altura de la primera capa (mm)
     paramsRev: 5,    // versión de los valores por defecto (para migrar lo guardado en el navegador)
-    exportB: false,  // exportar también el juego de paneles B
     jointDepth: 7,   // largo de la pestaña (mm)
     jointWidth: 12,  // ancho de la pestaña en la raíz (mm)
     jointClear: 0.2, // holgura lateral (mm)
@@ -139,16 +138,72 @@
     return b;
   }
 
-  function rotateCW(b) {
-    const N = b.n, o = { n: N, walls: new Set(), targets: {}, blocked: new Set(), mirrors: {} };
-    for (const k of b.walls) {
-      const [t, r, c] = parseEdge(k);
-      o.walls.add(t === 'h' ? vKey(c, N - r) : hKey(c, N - 1 - r));
+  // ---------- Código para compartir: tablero, robots y partida en un texto corto ----------
+  // «rr1.» + bits en base64url. Los objetivos van en el orden de la baraja; i es el objetivo en curso.
+  const CODE_PREFIX = 'rr1.';
+  function encodeState({ board: b, robots, deck, i = 0 }) {
+    const bits = [], put = (v, w) => { for (let k = w - 1; k >= 0; k--) bits.push((v >> k) & 1); };
+    const N = b.n, cb = Math.ceil(Math.log2(N + 1));
+    const cell = (k) => { const [r, c] = parseCell(k); put(r, cb); put(c, cb); };
+    put(N / 2, 5);
+    const center = newBoard(N).blocked;
+    const sameCenter = b.blocked.size === center.size && [...b.blocked].every((k) => center.has(k));
+    put(sameCenter ? 1 : 0, 1);
+    if (!sameCenter) { put(b.blocked.size, 11); b.blocked.forEach(cell); }
+    const walls = [...b.walls].filter((k) => !isOuter(b, k));
+    put(walls.length, 11);
+    for (const k of walls) { const [t, r, c] = parseEdge(k); put(t === 'v' ? 1 : 0, 1); put(r, cb); put(c, cb); }
+    const keys = Object.keys(b.targets), order = [...new Set([...(deck || []).filter((k) => b.targets[k]), ...keys.sort()])];
+    put(order.length, 11);
+    for (const k of order) { const t = b.targets[k]; cell(k); put(Object.keys(COLORS).indexOf(t.color), 3); put(SHAPES.indexOf(t.shape), 3); }
+    put(Math.max(0, Math.min(2047, i | 0)), 11);
+    const mirrors = Object.entries(b.mirrors || {});
+    put(mirrors.length, 11);
+    for (const [k, m] of mirrors) { cell(k); put(MIRROR_COLORS.indexOf(m.color), 2); put(m.dir === '/' ? 0 : 1, 1); }
+    for (const name of Object.keys(ROBOTS)) {
+      const p = robots && robots[name];
+      put(p ? 1 : 0, 1); if (p) { put(p[0], cb); put(p[1], cb); }
     }
-    for (const [k, t] of Object.entries(b.targets)) { const [r, c] = parseCell(k); o.targets[`${c}:${N - 1 - r}`] = t; }
-    for (const k of b.blocked) { const [r, c] = parseCell(k); o.blocked.add(`${c}:${N - 1 - r}`); }
-    for (const [k, m] of Object.entries(b.mirrors || {})) { const [r, c] = parseCell(k); o.mirrors[`${c}:${N - 1 - r}`] = { color: m.color, dir: m.dir === '/' ? '\\' : '/' }; }
-    return o;
+    let bin = '';
+    for (let k = 0; k < bits.length; k += 8) { let v = 0; for (let j = 0; j < 8; j++) v = (v << 1) | (bits[k + j] || 0); bin += String.fromCharCode(v); }
+    const b64 = typeof btoa === 'function' ? btoa(bin) : Buffer.from(bin, 'binary').toString('base64');
+    return CODE_PREFIX + b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  // Devuelve { board, robots, deck, i } o null si el texto no es un código válido.
+  function decodeState(text) {
+    text = String(text || '').trim();
+    if (!text.startsWith(CODE_PREFIX)) return null;
+    try {
+      const b64 = text.slice(CODE_PREFIX.length).replace(/-/g, '+').replace(/_/g, '/');
+      const bin = typeof atob === 'function' ? atob(b64) : Buffer.from(b64, 'base64').toString('binary');
+      let pos = 0;
+      const total = bin.length * 8;
+      const get = (w) => {
+        if (pos + w > total) throw new Error('código incompleto');
+        let v = 0;
+        for (let k = 0; k < w; k++, pos++) v = (v << 1) | ((bin.charCodeAt(pos >> 3) >> (7 - (pos & 7))) & 1);
+        return v;
+      };
+      const N = evenSize(get(5) * 2), cb = Math.ceil(Math.log2(N + 1));
+      const cell = () => `${get(cb)}:${get(cb)}`;
+      const o = { walls: [], targets: {}, mirrors: {} };
+      if (!get(1)) { o.blocked = []; for (let k = get(11); k > 0; k--) o.blocked.push(cell()); }
+      for (let k = get(11); k > 0; k--) { const t = get(1) ? 'v' : 'h'; o.walls.push(`${t}:${get(cb)}:${get(cb)}`); }
+      const deck = [];
+      for (let k = get(11); k > 0; k--) {
+        const key = cell(), color = Object.keys(COLORS)[get(3)], shape = SHAPES[get(3)];
+        if (!o.targets[key]) deck.push(key);
+        o.targets[key] = { color, shape };
+      }
+      const i = get(11);
+      for (let k = get(11); k > 0; k--) { const key = cell(); o.mirrors[key] = { color: MIRROR_COLORS[get(2)], dir: get(1) ? '\\' : '/' }; }
+      const board = deserializeBoard(N, o);
+      let robots = {};
+      for (const name of Object.keys(ROBOTS)) if (get(1)) { const r = get(cb), c = get(cb); if (r < N && c < N) robots[name] = [r, c]; }
+      if (Object.keys(robots).length !== Object.keys(ROBOTS).length) robots = randomRobots(board);
+      const d = deck.filter((k) => board.targets[k]);
+      return { board, robots, deck: d, i: Math.min(i, Math.max(0, d.length - 1)) };
+    } catch { return null; }
   }
 
   const inQuad = (N, qi, r, c) => {
@@ -216,45 +271,36 @@
     return b;
   }
 
-  // ---------- Proyecto: juego A, juego B, combinación y robots ----------
-  // Cada juego son 4 paneles. La combinación elige qué panel (1-4, juego A o B) va en cada posición.
-  const defaultCombo = () => [0, 1, 2, 3].map((q) => ({ piece: q, side: 'A' }));
-
+  // ---------- Proyecto: tablero y robots ----------
   function newProject(n = 16) {
     n = evenSize(n);
-    const pr = { n, A: randomBoard(n), B: randomBoard(n), combo: defaultCombo(), robots: {} };
-    pr.robots = randomRobots(pr.A);
-    return pr;
+    const board = randomBoard(n);
+    return { n, board, robots: randomRobots(board) };
   }
 
   function serializeProject(pr) {
-    return { version: 2, n: pr.n, A: serializeBoard(pr.A), B: serializeBoard(pr.B), combo: pr.combo, robots: pr.robots };
+    return { version: 3, n: pr.n, board: serializeBoard(pr.board), robots: pr.robots };
   }
 
+  // Abre también lo guardado antes: la versión 2 tenía dos juegos (A y B) y se queda con el A;
+  // la 1 era el tablero suelto.
   function deserializeProject(o) {
     if (!o || typeof o !== 'object') throw new Error('archivo vacío');
     const n = evenSize(o.n);
-    let pr;
-    if (o.version === 2) {
-      pr = { n, A: deserializeBoard(n, o.A), B: deserializeBoard(n, o.B), combo: defaultCombo(), robots: {} };
-      if (Array.isArray(o.combo) && o.combo.length === 4)
-        pr.combo = o.combo.map((s, i) => ({ piece: [0, 1, 2, 3].includes(s.piece) ? s.piece : i, side: s.side === 'B' ? 'B' : 'A' }));
-      for (const name of Object.keys(ROBOTS)) {
-        const p = o.robots && o.robots[name];
-        if (Array.isArray(p) && p[0] >= 0 && p[1] >= 0 && p[0] < n && p[1] < n) pr.robots[name] = [p[0] | 0, p[1] | 0];
-      }
-    } else { // versión 1: un solo tablero
-      pr = { n, A: deserializeBoard(n, o), B: newBoard(n), combo: defaultCombo(), robots: {} };
+    const pr = { n, board: deserializeBoard(n, o.version === 3 ? o.board : o.version === 2 ? o.A : o), robots: {} };
+    if (o.version >= 2) for (const name of Object.keys(ROBOTS)) {
+      const p = o.robots && o.robots[name];
+      if (Array.isArray(p) && p[0] >= 0 && p[1] >= 0 && p[0] < n && p[1] < n) pr.robots[name] = [p[0] | 0, p[1] | 0];
     }
-    if (Object.keys(pr.robots).length !== Object.keys(ROBOTS).length) pr.robots = randomRobots(pr.A);
+    if (Object.keys(pr.robots).length !== Object.keys(ROBOTS).length) pr.robots = randomRobots(pr.board);
     return pr;
   }
 
   function setSize(pr, n) {
     n = evenSize(n);
-    for (const s of ['A', 'B']) { pr[s].n = n; clampToSize(pr[s]); resetCenter(pr[s]); }
+    pr.board.n = n; clampToSize(pr.board); resetCenter(pr.board);
     pr.n = n;
-    pr.robots = randomRobots(pr.A);
+    pr.robots = randomRobots(pr.board);
   }
 
   function randomRobots(b, rnd = Math.random) {
@@ -421,25 +467,6 @@
   function solve(b, robots, goalKey, opts) { return solverResult(SOLVER.solve(solverSpec(b, robots, goalKey, opts))); }
   const solverSource = `(${solverKernel.toString()})()`;
 
-  // Arma un tablero con 4 paneles elegidos (panel + juego), girando cada uno hasta su posición.
-  function compose(pr, combo = pr.combo) {
-    const N = pr.n, out = { n: N, walls: new Set(), targets: {}, blocked: new Set(), mirrors: {} };
-    combo.forEach((sel, P) => {
-      let b = pr[sel.side];
-      const rot = (PINWHEEL[P] - PINWHEEL[sel.piece] + 4) % 4;
-      for (let i = 0; i < rot; i++) b = rotateCW(b);
-      const inP = (r, c) => inQuad(N, P, r, c);
-      for (const k of b.blocked) if (inP(...parseCell(k))) out.blocked.add(k);
-      for (const [k, t] of Object.entries(b.targets)) if (inP(...parseCell(k))) out.targets[k] = t;
-      for (const [k, m] of Object.entries(b.mirrors || {})) if (inP(...parseCell(k))) out.mirrors[k] = m;
-      for (const k of b.walls) {
-        const [t, r, c] = parseEdge(k);
-        if (t === 'h' ? (inP(r - 1, c) || inP(r, c)) : (inP(r, c - 1) || inP(r, c))) out.walls.add(k);
-      }
-    });
-    return out;
-  }
-
   // ---------- Formas ----------
   function ring(count, radii, start) {
     const pts = [];
@@ -595,16 +622,14 @@
     return items;
   }
 
-  // Colores que usa el proyecto en los juegos que se exportan (el multicolor usa los cuatro).
+  // Colores que usa el tablero (el multicolor usa los cuatro).
   function usedColors(pr, p) {
     const ALL = ['rojo', 'verde', 'azul', 'amarillo'];
     if (!pr) return new Set(ALL);
     const out = new Set();
-    for (const set of exportSets(p)) {
-      const b = pr[set];
-      for (const [k, t] of Object.entries(b.targets)) if (!b.blocked.has(k)) (t.color === 'multicolor' ? ALL : [t.color]).forEach((c) => out.add(c));
-      for (const [k, mi] of Object.entries(b.mirrors || {})) if (!b.blocked.has(k)) out.add(mi.color);
-    }
+    const b = pr.board;
+    for (const [k, t] of Object.entries(b.targets)) if (!b.blocked.has(k)) (t.color === 'multicolor' ? ALL : [t.color]).forEach((c) => out.add(c));
+    for (const [k, mi] of Object.entries(b.mirrors || {})) if (!b.blocked.has(k)) out.add(mi.color);
     return out;
   }
 
@@ -708,11 +733,9 @@
     return [[ax - nx, ay - ny], [bx - nx, by - ny], [bx + nx, by + ny], [ax + nx, ay + ny]];
   }
 
-  // ---------- Etiqueta del panel (A1…B4) en relieve sobre su casilla central ----------
+  // ---------- Número del panel (1…4) hundido en su casilla central ----------
   // Tipografía de trazos en una rejilla de 4×6.
   const GLYPHS = {
-    A: [[0, 0, 2, 6], [2, 6, 4, 0], [1, 2.6, 3, 2.6]],
-    B: [[0, 0, 0, 6], [0, 6, 3, 6], [3, 6, 4, 5], [4, 5, 4, 4], [4, 4, 3, 3], [0, 3, 3, 3], [3, 3, 4, 2], [4, 2, 4, 1], [4, 1, 3, 0], [3, 0, 0, 0]],
     1: [[2, 0, 2, 6], [2, 6, 0.8, 4.8], [1, 0, 3, 0]],
     2: [[0, 5, 1, 6], [1, 6, 3, 6], [3, 6, 4, 5], [4, 5, 4, 4], [4, 4, 0, 0], [0, 0, 4, 0]],
     3: [[0, 6, 4, 6], [4, 6, 4, 0], [4, 0, 0, 0], [1.2, 3, 4, 3]],
@@ -734,11 +757,11 @@
   function quadCenterCell(N, qi) { const h = N / 2, q = QUADS[qi]; return [q.qr ? h : h - 1, q.qc ? h : h - 1]; }
   // Trazos de la etiqueta del panel: se restan del bloque central desde la superficie hacia arriba,
   // así las letras quedan hundidas y en el fondo se ve el filamento de la base.
-  function panelLabelItems(b, p, qi, set) {
+  function panelLabelItems(b, p, qi) {
     const N = b.n, [r, c] = quadCenterCell(N, qi);
     if (!b.blocked.has(`${r}:${c}`) || p.blockH <= 0) return [];
     const cs = p.cell, top = surfaceZ(p);
-    return labelItems(`${set}${qi + 1}`, c * cs + cs / 2, (N - 1 - r) * cs + cs / 2, cs * 0.42, top, top + p.blockH);
+    return labelItems(`${qi + 1}`, c * cs + cs / 2, (N - 1 - r) * cs + cs / 2, cs * 0.42, top, top + p.blockH);
   }
 
   // Bloque central con letras hundidas: debajo de la superficie, una caja; encima, la casilla en una
@@ -802,7 +825,6 @@
   const FLARE = Math.tan((15 * Math.PI) / 180);
   const jointLayer = (p) => p.baseT / 2;
   const isSplit = (p) => p.split === 'quad';
-  const PINWHEEL = [0, 1, 3, 2]; // orden horario de las posiciones: sup-izq, sup-der, inf-der, inf-izq
 
   function dims(p, flare, clear) {
     const r = p.jointWidth / 2, d = p.jointDepth, t = r + d * flare, k = clear / Math.cos(Math.atan(flare));
@@ -897,7 +919,7 @@
   }
 
   // Piezas: [{id, q, off:[dx,dy], items}]
-  function buildModel(b, p, set = 'A') {
+  function buildModel(b, p) {
     const items = buildItems(b, p);
     if (!isSplit(p)) return [{ id: '', q: -1, off: [0, 0], items }];
     const N = b.n, cs = p.cell, h = Math.floor(N / 2), m = p.wallT / 2, L = N * cs, tL = jointLayer(p);
@@ -917,7 +939,7 @@
           out.push({ k: 'prism', poly, center: [cx, cy], z0: 0, z1: Math.max(0.2, tL - (p.jointClearZ ?? p.jointClear)), part: 'base' });
         }
       }
-      const strokes = p.labels !== false ? panelLabelItems(b, p, qi, set) : [];
+      const strokes = p.labels !== false ? panelLabelItems(b, p, qi) : [];
       const [lr, lc] = quadCenterCell(N, qi);
       const topZ = surfaceZ(p);
       for (const it of items) {
@@ -1041,8 +1063,6 @@
 
   const toFile = (name, items) => { const tris = trisOf(items); return { name, tris: tris.length / 9, buffer: stlBinary(tris, name) }; };
 
-  const exportSets = (p) => (p.exportB ? ['A', 'B'] : ['A']);
-
   // Archivos STL del tablero: [{name, tris, buffer}]
   // Acomoda piezas sueltas (insertos) en filas sobre la cama, apoyadas en z = 0.
   function layoutPieces(items, maxW = 200, gap = 3) {
@@ -1077,9 +1097,8 @@
         }
       } else files.push({ name: `${pre}.stl`, items: rest });
     };
-    for (const set of exportSets(p))
-      for (const piece of buildModel(pr[set], p, set))
-        push(`ricochet_${set}` + (piece.id ? `_${piece.id}` : ''), piece.items);
+    for (const piece of buildModel(pr.board, p))
+      push('ricochet' + (piece.id ? `_${piece.id}` : ''), piece.items);
     // Insertos: un archivo por color con todas las piezas de todos los paneles (un solo cambio de filamento por color)
     for (const color of Object.keys(COLORS)) {
       const its = inserts[color];
@@ -1095,20 +1114,18 @@
   // (uno por filamento, en una carpeta por panel) por si se prefieren cargar a mano.
   function inlayFiles(pr, p) {
     const files = [], projects = [];
-    for (const set of exportSets(p))
-      for (const piece of buildModel(pr[set], p, set)) {
-        const pre = `ricochet_${set}` + (piece.id ? `_${piece.id}` : '');
-        const label = piece.id ? `${set}${piece.q + 1}` : set;
-        const parts = [];
-        FILAMENTS.forEach((key, i) => {
-          const its = piece.items.filter((it) => filamentOf(it) === key);
-          if (!its.length) return;
-          const tris = trisOf(its), name = `${i + 1}_${key}`;
-          parts.push({ name, filament: i + 1, tris });
-          files.push({ name: `stl_sueltos/${pre}/${pre}_${name}.stl`, tris, buffer: stlBinary(tris, `${pre}_${name}`) });
-        });
-        projects.push({ name: `${pre}_${label}.3mf`, buffer: threeMf([{ name: `Panel ${label}`, parts }]) });
-      }
+    for (const piece of buildModel(pr.board, p)) {
+      const pre = 'ricochet' + (piece.id ? `_${piece.id}` : '');
+      const parts = [];
+      FILAMENTS.forEach((key, i) => {
+        const its = piece.items.filter((it) => filamentOf(it) === key);
+        if (!its.length) return;
+        const tris = trisOf(its), name = `${i + 1}_${key}`;
+        parts.push({ name, filament: i + 1, tris });
+        files.push({ name: `stl_sueltos/${pre}/${pre}_${name}.stl`, tris, buffer: stlBinary(tris, `${pre}_${name}`) });
+      });
+      projects.push({ name: `${pre}.3mf`, buffer: threeMf([{ name: piece.id ? `Panel ${piece.q + 1}` : 'Tablero', parts }]) });
+    }
     return [...projects, ...files];
   }
 
@@ -1245,8 +1262,8 @@
     const pts = (poly) => `[${poly.map(tup).join(', ')}]`;
     const R = (p.targetSize * cs) / 2, tL = jointLayer(p);
 
-    const sideData = exportSets(p).map((sd) => {
-      const b = pr[sd];
+    const boardData = (() => {
+      const b = pr.board;
       const walls = wallRects(b, p).map((w) => `        ${tup(w)},`).join('\n');
       const blocks = [...b.blocked].map((k) => { const [r, c] = parseCell(k); return `        ${tup([c * cs, (N - 1 - r) * cs, (c + 1) * cs, (N - r) * cs])},`; }).join('\n');
       // Piezas de color (objetivos y espejos) y huecos que se restan del panel, según el modo.
@@ -1268,10 +1285,10 @@
         return `        ("${mi.color}", ${quadOf(r, c)}, ${pts(mirrorPoly(N, p, r, c, mi.dir))}, ${f(z0)}, ${f(top + p.wallH - z0)}),`;
       });
       // Letras hundidas: se restan del panel desde la superficie hacia arriba
-      if (split && p.labels !== false) QUADS.forEach((_, qi) => panelLabelItems(b, p, qi, sd).forEach((it) => pocketList.push(`        (${pts(it.poly)}, ${f(it.z0)}),`)));
+      if (split && p.labels !== false) QUADS.forEach((_, qi) => panelLabelItems(b, p, qi).forEach((it) => pocketList.push(`        (${pts(it.poly)}, ${f(it.z0)}),`)));
       const labels = [];
-      return `    ("${sd}", [\n${walls}\n    ], [\n${blocks}\n    ], [\n${targets.join('\n')}\n    ], [\n${labels.join('\n')}\n    ], [\n${mirrors.join('\n')}\n    ], [\n${pocketList.join('\n')}\n    ]),`;
-    }).join('\n');
+      return `    [\n${walls}\n    ], [\n${blocks}\n    ], [\n${targets.join('\n')}\n    ], [\n${labels.join('\n')}\n    ], [\n${mirrors.join('\n')}\n    ], [\n${pocketList.join('\n')}\n    ],`;
+    })();
 
     const pieces = split ? QUADS.map((q, qi) => {
       const reg = quadRegion(N, cs, q).map((v) => Math.max(-1e4, Math.min(1e4, v)));
@@ -1302,15 +1319,14 @@ WALL_H = ${f(p.wallH)}       # altura de muro (mm)
 BLOCK_H = ${f(p.blockH)}     # altura del bloque central (mm)
 TARGET_H = ${f(p.targetH)}   # relieve/profundidad de objetivos (mm)
 INSERTS = ${usesInserts(p) ? 'True' : 'False'}   # True: objetivos y espejos son insertos a presión (piezas aparte)
-# Si se exportan los dos juegos de paneles, el juego B se coloca a la derecha del A.
 
-# Juegos: (nombre, muros (x0, y0, x1, y1), casillas bloqueadas,
-#          objetivos (color, cuadrante, polígono, z0, alto), etiquetas (cuadrante, polígono, z0, alto),
-#          espejos: paredes diagonales de color (color, cuadrante, polígono, z0, alto),
-#          huecos que se restan del panel (polígono, z0))
-SIDES = [
-${sideData}
-]
+# Tablero: (muros (x0, y0, x1, y1), casillas bloqueadas,
+#           objetivos (color, cuadrante, polígono, z0, alto), etiquetas (cuadrante, polígono, z0, alto),
+#           espejos: paredes diagonales de color (color, cuadrante, polígono, z0, alto),
+#           huecos que se restan del panel (polígono, z0))
+BOARD = (
+${boardData}
+)
 # Marcas del marco (punto en filas/columnas pares, raya en impares, contadas desde el centro)
 MARKS = [
 ${frameMarks(N, p).map((mk) => `    ${pts(mk.poly)},`).join('\n')}
@@ -1357,7 +1373,7 @@ def add(name, shape, rgb, dx=0.0, dy=0.0):
         obj.ViewObject.ShapeColor = rgb
 
 
-def build_side(walls, blocks):
+def build_board(walls, blocks):
     board = box(-E, -E, 0, L + E, L + E, TOP)
     if GROOVE_D > 0 and GROOVE_W > 0:
         cuts = []
@@ -1371,38 +1387,36 @@ def build_side(walls, blocks):
     return board.fuse(raised) if raised else board
 
 
-OFFSET = L + 40
-for si, (sname, walls, blocks, targets, labels, mirrors, pockets) in enumerate(SIDES):
-    board = build_side(walls, blocks)
-    if pockets:
-        board = board.cut([prism(pp, pz, 100) for pp, pz in pockets])
-    board = board.removeSplitter()
-    tshapes = [(c, q, prism(pp, z0, h)) for c, q, pp, z0, h in targets]
-    mpieces = [(c, q, prism(pp, z0, h)) for c, q, pp, z0, h in mirrors]
-    kind = "Insertos_" if INSERTS else ""
+walls, blocks, targets, labels, mirrors, pockets = BOARD
+board = build_board(walls, blocks)
+if pockets:
+    board = board.cut([prism(pp, pz, 100) for pp, pz in pockets])
+board = board.removeSplitter()
+tshapes = [(c, q, prism(pp, z0, h)) for c, q, pp, z0, h in targets]
+mpieces = [(c, q, prism(pp, z0, h)) for c, q, pp, z0, h in mirrors]
+kind = "Insertos_" if INSERTS else ""
 
-    side_suffix = "_" + sname
-    for qi, qname, reg, cuts, adds in PIECES:
-        if reg is None:
-            piece = board.copy()
-        else:
-            piece = board.common(box(reg[0], reg[1], -10, reg[2], reg[3], 1000))
-        if cuts:
-            piece = piece.cut([prism(c[0], c[1], c[2]) for c in cuts])
-        adds = list(adds) + [(lp, lz, lh) for (lq, lp, lz, lh) in labels if lq == qi]
-        if adds:
-            piece = piece.fuse([prism(a[0], a[1], a[2]) for a in adds])
-        if cuts or adds:
-            piece = piece.removeSplitter()
-        suffix = (("_" + qname) if qname else "") + side_suffix
-        add("Tablero" + suffix, piece, (0.86, 0.83, 0.77), si * OFFSET)
-        for color in COLORS:
-            shapes = [s for c, q, s in tshapes if c == color and (qi < 0 or q == qi)]
-            if shapes:
-                add(kind + "Objetivos_" + color + suffix, Part.makeCompound(shapes), COLORS[color], si * OFFSET)
-            mshapes = [s for c, q, s in mpieces if c == color and (qi < 0 or q == qi)]
-            if mshapes:
-                add(kind + "Espejos_" + color + suffix, Part.makeCompound(mshapes), COLORS[color], si * OFFSET)
+for qi, qname, reg, cuts, adds in PIECES:
+    if reg is None:
+        piece = board.copy()
+    else:
+        piece = board.common(box(reg[0], reg[1], -10, reg[2], reg[3], 1000))
+    if cuts:
+        piece = piece.cut([prism(c[0], c[1], c[2]) for c in cuts])
+    adds = list(adds) + [(lp, lz, lh) for (lq, lp, lz, lh) in labels if lq == qi]
+    if adds:
+        piece = piece.fuse([prism(a[0], a[1], a[2]) for a in adds])
+    if cuts or adds:
+        piece = piece.removeSplitter()
+    suffix = ("_" + qname) if qname else ""
+    add("Tablero" + suffix, piece, (0.86, 0.83, 0.77))
+    for color in COLORS:
+        shapes = [s for c, q, s in tshapes if c == color and (qi < 0 or q == qi)]
+        if shapes:
+            add(kind + "Objetivos_" + color + suffix, Part.makeCompound(shapes), COLORS[color])
+        mshapes = [s for c, q, s in mpieces if c == color and (qi < 0 or q == qi)]
+        if mshapes:
+            add(kind + "Espejos_" + color + suffix, Part.makeCompound(mshapes), COLORS[color])
 
 robot = prism(*ROBOT[0]).fuse([prism(*r) for r in ROBOT[1:]]).removeSplitter()
 add("Robot", robot, (0.6, 0.63, 0.68), -40, L / 2)
@@ -1418,8 +1432,8 @@ App.Console.PrintMessage("Tablero Ricochet Robots generado.\\n")
 
   const api = {
     COLORS, SHAPES, ROBOTS, MIRROR_COLORS, DEFAULT_PARAMS, QUADS,
-    seededRandom, evenSize, newBoard, resetCenter, randomBoard, clampToSize, rotateCW,
-    newProject, serializeProject, deserializeProject, setSize, randomRobots, slide, slidePath, compose, solve, solverSpec, solverResult, solverSource, solveSpec: (spec) => SOLVER.solve(spec),
+    seededRandom, evenSize, encodeState, decodeState, newBoard, resetCenter, randomBoard, clampToSize,
+    newProject, serializeProject, deserializeProject, setSize, randomRobots, slide, slidePath, solve, solverSpec, solverResult, solverSource, solveSpec: (spec) => SOLVER.solve(spec),
     hKey, vKey, isOuter, hasWall, allWallEdges, shapeUnit, markIsDot, edgeM,
     buildItems, buildModel, robotItems, itemTris, trisOf, triangulate,
     stlBinary, stlFiles, robotStl, freecadMacro, isSplit, zip, colorChangePlan, surfaceZ, isInlay, usesInserts, filamentOf, FILAMENTS, FILAMENT_NAMES, threeMf,
