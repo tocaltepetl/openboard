@@ -74,6 +74,7 @@
   .tool { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
   .tool small { color: var(--muted); font-size: 11px; }
   .swatch { width: 100%; height: 26px; border-radius: 7px; }
+  .robot-key { display: block; margin-top: 3px; font: 600 12px/1 var(--font-display); color: var(--muted); }
   .robot-dot { width: 22px; height: 22px; border-radius: 50%; margin: auto; border: 2px solid rgba(0,0,0,.25); }
   .shape-btn svg, #mirrorDirs svg { width: 22px; height: 22px; display: block; margin: auto; color: var(--ink); }
   .hint { color: var(--muted); font-size: 12px; margin: 6px 0; }
@@ -483,7 +484,7 @@
       `<button data-color="${c}" title="${NAMES[c]}"><div class="swatch" style="background:${c === 'multicolor' ? 'conic-gradient(#e0393e 0 25%,#f2c230 0 50%,#2fa84f 0 75%,#2d6fd8 0)' : C.COLORS[c].hex}"></div></button>`).join('');
     $('#shapes').innerHTML = C.SHAPES.map((s) => `<button class="shape-btn" data-shape="${s}" title="${NAMES[s]}">${shapeIcon(s, 'currentColor')}</button>`).join('');
     $('#mirrorColors').innerHTML = C.MIRROR_COLORS.map((c) => `<button data-mcolor="${c}" title="${NAMES[c]}"><div class="swatch" style="background:${C.COLORS[c].hex}"></div></button>`).join('');
-    $('#robotBtns').innerHTML = Object.keys(C.ROBOTS).map((r) => `<button data-robot="${r}" title="Robot ${NAMES[r].toLowerCase()}"><div class="robot-dot" style="background:${C.ROBOTS[r].hex}"></div></button>`).join('');
+    $('#robotBtns').innerHTML = Object.keys(C.ROBOTS).map((r, i) => `<button data-robot="${r}" title="Robot ${NAMES[r].toLowerCase()} (tecla ${i + 1})"><div class="robot-dot" style="background:${C.ROBOTS[r].hex}"></div><span class="robot-key">${i + 1}</span></button>`).join('');
     syncPalette();
   }
   function syncArrows() { const lock = robotsLocked(); document.querySelectorAll('[data-dir]').forEach((x) => { x.disabled = lock; }); }
