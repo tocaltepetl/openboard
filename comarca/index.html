@@ -746,18 +746,28 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   }
   function fxSnap(st, me) {
     return {
-      id: st.seed + '|' + st.players.length, log: st.log.length, me, current: st.current, turn: st.turn, robber: st.robber,
+      id: st.seed + '|' + st.players.length, log: st.log.length, tail: st.log.slice(-3).map((e) => JSON.stringify(e)), me, current: st.current, turn: st.turn, robber: st.robber,
       roads: st.roads ? st.roads.slice() : [], b: st.buildings ? st.buildings.map((x) => (x ? x.kind : null)) : [],
       hands: st.players.map((p) => (p.hand ? total(p.hand) : p.handCount)),
       guild: st.players.map((p) => (p.cards ? C.CARD_TYPES.reduce((a, c) => a + p.cards[c] + p.newCards[c], 0) : (p.cardCount || 0))),
       my: me !== null && me !== undefined && st.players[me].hand && !showVeil() ? Object.assign({}, st.players[me].hand) : null,
     };
   }
+  function fxNewFrom(tail, log) {
+    if (!tail.length) return log.length ? 0 : -1;
+    const strs = (i) => tail.every((t, j) => { const e = log[i - (tail.length - 1) + j]; return e && JSON.stringify(e) === t; });
+    for (let i = log.length - 1; i >= tail.length - 1; i--) if (strs(i)) return i + 1;
+    return -1;
+  }
   function fxDiff(st, me) {
     if (!ui.fx) ui.fx = {};
     const prev = ui.fxPrev, cur = fxSnap(st, me);
     ui.fxPrev = cur;
-    if (!prev || prev.id !== cur.id || cur.log <= prev.log || HUMO || reducedMotion()) return;
+    if (!prev || prev.id !== cur.id || HUMO || reducedMotion()) return;
+    // Dónde empiezan las entradas nuevas. El registro guarda solo las últimas 200, así que el largo
+    // deja de crecer: se busca dónde quedó el final anterior. Si no está (deshacer, otra partida), nada.
+    const start = fxNewFrom(prev.tail, st.log);
+    if (start < 0 || start >= st.log.length) return;
     cur.roads.forEach((o, e) => { if (o !== null && prev.roads[e] === null) fxMark('r' + e); });
     cur.b.forEach((k, v) => { if (k && prev.b[v] !== k) fxMark('b' + v); });
     if (cur.robber !== prev.robber) {
@@ -768,7 +778,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     if (cur.my && prev.my && prev.me === cur.me) C.RESOURCES.forEach((r) => { if (cur.my[r] !== prev.my[r]) fxMark('my' + r, { d: cur.my[r] - prev.my[r] }); });
     if (cur.current !== prev.current || cur.turn !== prev.turn) fxMark('turn' + cur.current);
     // Producción: un ícono sube desde cada casilla que produjo con la tirada nueva.
-    for (let k = prev.log; k < st.log.length; k++) {
+    for (let k = start; k < st.log.length; k++) {
       const e = st.log[k];
       if (e.kind !== 'roll') continue;
       const sum = e.data.dice[0] + e.data.dice[1];
@@ -781,7 +791,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     // los cambios de cada mano va o viene del banco (o entre jugadores, como con el Acaparador).
     const fl = [], left = cur.hands.map((n, i) => n - prev.hands[i]);
     const go = (from, to, n, kind) => { if (n > 0) fl.push({ from, to, n, kind }); };
-    for (let k = prev.log; k < st.log.length; k++) {
+    for (let k = start; k < st.log.length; k++) {
       const e = st.log[k], d = e.data || {};
       if (e.kind === 'steal') { go(d.from, e.seat, 1, 'res'); left[d.from] += 1; left[e.seat] -= 1; }
       // Compras: las cartas pagadas salen boca arriba (el costo es público) hacia lo construido o al banco.
