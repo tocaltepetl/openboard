@@ -14,7 +14,7 @@ detalles están en [contracts/](./contracts/) y [data-model.md](./data-model.md)
 
 ```bash
 node --check core.js
-node --test tests/                 # reglas, formatos, datos malos, IA
+node --test                 # reglas, formatos, datos malos, IA
 bash tests/smoke.sh                # humo en Chromium sin interfaz
 ```
 
