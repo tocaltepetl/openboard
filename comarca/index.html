@@ -180,6 +180,19 @@ input[type=checkbox] { width: 22px; height: 22px; }
 #dlg { background: var(--panel); color: var(--ink); width: min(560px, 100%); max-height: 88vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px; box-shadow: var(--shadow); }
 @media (min-width: 600px) { #dlg { border-radius: 16px; } }
 #dlg h2 { margin-top: 0; font-size: 1.25rem; }
+.fx-pop { transform-box: fill-box; transform-origin: center; animation: fxPop .65s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes fxPop { from { transform: scale(0); opacity: 0; } 60% { opacity: 1; } }
+.fx-robber { animation: fxRobber .75s cubic-bezier(.5,0,.3,1) both; }
+@keyframes fxRobber { from { transform: translate(var(--dx), var(--dy)); } }
+.fx-float { animation: fxFloat 1.5s ease-out both; }
+@keyframes fxFloat { 0% { opacity: 0; transform: translateY(.25px); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-.9px); } }
+.pl, .res { position: relative; }
+.delta { position: absolute; right: 2px; top: 0; z-index: 2; font-weight: 800; font-size: .8rem; line-height: 1.3; padding: 0 5px; border-radius: 8px; pointer-events: none; animation: fxDelta 1.6s ease-out both; }
+.delta.plus { background: var(--ok); color: var(--bg); }
+.delta.minus { background: var(--danger); color: var(--bg); }
+@keyframes fxDelta { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+[data-fx="fx-turn"] { animation: fxTurn .6s ease-out 2; }
+@keyframes fxTurn { 0% { box-shadow: 0 0 0 0 var(--focus); } 100% { box-shadow: 0 0 0 10px transparent; } }
 .cardsbox { background: color-mix(in srgb, var(--ink) 6%, var(--panel)); border-radius: 10px; padding: 8px; margin: 6px 0 10px; }
 .cb-label { font-size: .8rem; font-weight: 700; margin: 2px 0 4px; }
 .cb-label small { font-weight: 400; color: var(--muted); }
@@ -599,6 +612,56 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       '</table>' + (isOffline(i) ? '<p class="warn">Desconectado.</p>' : '') +
       '<div class="row" style="margin-top:12px"><button id="plClose" class="primary">Cerrar</button></div>', () => { $('#plClose').onclick = () => closeDialog(); });
   }
+  // ------------------------------------------------------------ Animaciones (comparando con el estado anterior)
+  // ui.fx[clave] = { t: inicio, ... }. Cada render vuelve a dibujar todo; el retraso negativo
+  // hace que la animación siga donde iba en lugar de empezar de nuevo.
+  function fxMark(key, data) { ui.fx[key] = Object.assign({ t: Date.now() }, data || {}); }
+  function fxAttr(key, dur, cls, classOnly) {
+    const e = ui.fx[key];
+    if (!e) return '';
+    const age = Date.now() - e.t;
+    if (age >= dur) { delete ui.fx[key]; return ''; }
+    return classOnly ? ' data-fx="' + cls + '" style="animation-delay:-' + age + 'ms"' : ' class="' + cls + '" style="animation-delay:-' + age + 'ms"';
+  }
+  function deltaBadge(key) {
+    const e = ui.fx[key];
+    if (!e) return '';
+    const a = fxAttr(key, 1600, 'delta ' + (e.d > 0 ? 'plus' : 'minus'));
+    return a ? '<span' + a + ' aria-hidden="true">' + (e.d > 0 ? '+' : '−') + Math.abs(e.d) + '</span>' : '';
+  }
+  function fxSnap(st, me) {
+    return {
+      id: st.seed + '|' + st.players.length, log: st.log.length, me, current: st.current, turn: st.turn, robber: st.robber,
+      roads: st.roads ? st.roads.slice() : [], b: st.buildings ? st.buildings.map((x) => (x ? x.kind : null)) : [],
+      hands: st.players.map((p) => (p.hand ? total(p.hand) : p.handCount)),
+      my: me !== null && me !== undefined && st.players[me].hand && !showVeil() ? Object.assign({}, st.players[me].hand) : null,
+    };
+  }
+  function fxDiff(st, me) {
+    if (!ui.fx) ui.fx = {};
+    const prev = ui.fxPrev, cur = fxSnap(st, me);
+    ui.fxPrev = cur;
+    if (!prev || prev.id !== cur.id || cur.log <= prev.log || HUMO || reducedMotion()) return;
+    cur.roads.forEach((o, e) => { if (o !== null && prev.roads[e] === null) fxMark('r' + e); });
+    cur.b.forEach((k, v) => { if (k && prev.b[v] !== k) fxMark('b' + v); });
+    if (cur.robber !== prev.robber) {
+      const a = G.tiles[prev.robber], b = G.tiles[cur.robber];
+      fxMark('robber', { dx: a.x - b.x, dy: a.y - b.y });
+    }
+    cur.hands.forEach((n, i) => { if (n !== prev.hands[i]) fxMark('hand' + i, { d: n - prev.hands[i] }); });
+    if (cur.my && prev.my && prev.me === cur.me) C.RESOURCES.forEach((r) => { if (cur.my[r] !== prev.my[r]) fxMark('my' + r, { d: cur.my[r] - prev.my[r] }); });
+    if (cur.current !== prev.current || cur.turn !== prev.turn) fxMark('turn' + cur.current);
+    // Producción: un ícono sube desde cada casilla que produjo con la tirada nueva.
+    for (let k = prev.log; k < st.log.length; k++) {
+      const e = st.log[k];
+      if (e.kind !== 'roll') continue;
+      const sum = e.data.dice[0] + e.data.dice[1];
+      if (sum === 7) continue;
+      st.board.tiles.forEach((t, i) => {
+        if (t.number === sum && i !== st.robber && G.tiles[i].vertices.some((v) => st.buildings[v])) fxMark('prod' + i, { res: t.type });
+      });
+    }
+  }
   // Cara de dado con puntos.
   const DIE_PIPS = { 1: [[2, 2]], 2: [[1, 1], [3, 3]], 3: [[1, 1], [2, 2], [3, 3]], 4: [[1, 1], [3, 1], [1, 3], [3, 3]], 5: [[1, 1], [3, 1], [2, 2], [1, 3], [3, 3]], 6: [[1, 1], [3, 1], [1, 2], [3, 2], [1, 3], [3, 3]] };
   function dieSvg(n) {
@@ -688,19 +751,32 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       }
       if (opts.editFocus === 't' + i) h += '<polygon class="edit-focus" points="' + hexPoints(t, .85) + '"/>';
     });
+    G.tiles.forEach((t, i) => {
+      const fl = ui.fx['prod' + i] && fxAttr('prod' + i, 1500, 'fx-float');
+      if (fl) h += '<g' + fl + ' aria-hidden="true"><circle cx="' + f(t.x) + '" cy="' + f(t.y - .2) + '" r=".3" fill="#fffbe8" stroke="#f2b705" stroke-width=".05"/>' + icon(ui.fx['prod' + i].res, t.x, t.y - .2, .4) + '</g>';
+    });
     if (st.roads) {
       st.roads.forEach((owner, e) => {
         if (owner === null) return;
+        const pop = fxAttr('r' + e, 650, 'fx-pop');
+        if (pop) h += '<g' + pop + '>';
         const [a, c] = G.edges[e].vertices.map((v) => G.vertices[v]);
         const col = PLAYER_COLORS[st.players[owner].color];
         const x1 = a.x + (c.x - a.x) * .15, y1 = a.y + (c.y - a.y) * .15, x2 = a.x + (c.x - a.x) * .85, y2 = a.y + (c.y - a.y) * .85;
         h += '<line x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) + '" stroke="#111" stroke-width=".2" stroke-linecap="round"/>';
         h += '<line x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) + '" stroke="' + col + '" stroke-width=".13" stroke-linecap="round"/>';
+        if (pop) h += '</g>';
       });
-      st.buildings.forEach((bd, v) => { if (bd) h += piece(G.vertices[v].x, G.vertices[v].y, bd.owner, bd.kind, st.players[bd.owner].color); });
+      st.buildings.forEach((bd, v) => {
+        if (!bd) return;
+        const pc = piece(G.vertices[v].x, G.vertices[v].y, bd.owner, bd.kind, st.players[bd.owner].color);
+        const pop = fxAttr('b' + v, 650, 'fx-pop');
+        h += pop ? '<g' + pop + '>' + pc + '</g>' : pc;
+      });
       // Bandoleros
       const rt = G.tiles[st.robber];
-      h += '<g aria-label="bandoleros"><ellipse cx="' + f(rt.x + .42) + '" cy="' + f(rt.y + .5) + '" rx=".2" ry=".06" fill="rgba(0,0,0,.35)"/><path d="M' + f(rt.x + .27) + ',' + f(rt.y + .5) + ' Q' + f(rt.x + .42) + ',' + f(rt.y - .05) + ' ' + f(rt.x + .57) + ',' + f(rt.y + .5) + ' Z" fill="#2b2b2b"/><circle cx="' + f(rt.x + .42) + '" cy="' + f(rt.y + .02) + '" r=".12" fill="#2b2b2b"/><rect x="' + f(rt.x + .3) + '" y="' + f(rt.y - .02) + '" width=".24" height=".05" fill="#c0392b"/></g>';
+      const rob = ui.fx.robber && fxAttr('robber', 750, 'fx-robber');
+      h += '<g aria-label="bandoleros"' + (rob ? rob.replace('style="', 'style="--dx:' + f(ui.fx.robber.dx) + 'px;--dy:' + f(ui.fx.robber.dy) + 'px;') : '') + '><ellipse cx="' + f(rt.x + .42) + '" cy="' + f(rt.y + .5) + '" rx=".2" ry=".06" fill="rgba(0,0,0,.35)"/><path d="M' + f(rt.x + .27) + ',' + f(rt.y + .5) + ' Q' + f(rt.x + .42) + ',' + f(rt.y - .05) + ' ' + f(rt.x + .57) + ',' + f(rt.y + .5) + ' Z" fill="#2b2b2b"/><circle cx="' + f(rt.x + .42) + '" cy="' + f(rt.y + .02) + '" r=".12" fill="#2b2b2b"/><rect x="' + f(rt.x + .3) + '" y="' + f(rt.y - .02) + '" width=".24" height=".05" fill="#c0392b"/></g>';
     }
     // Sitios válidos resaltados
     if (opts.targets && opts.targets.list.length) {
@@ -762,7 +838,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
 
   // ------------------------------------------------------------ Estado de la interfaz
   const ui = {
-    screen: 'home', game: null, actions: [], undo: [], redo: [], undoOwner: null,
+    fx: {}, fxPrev: null, screen: 'home', game: null, actions: [], undo: [], redo: [], undoOwner: null,
     slot: KEYS.game, atDevice: null, pick: null, dlg: null, aiBusy: false, aiTurnKey: '', aiTurnStart: 0,
     guest: null, host: null, guestView: null, setupBoard: null, setupBoardName: '', foreignSeed: null, copyView: null,
     viewOnly: false,
@@ -947,6 +1023,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const st = S();
     if (!st || ui.screen !== 'play') return;
     const me = meSeat();
+    fxDiff(st, me);
     document.documentElement.style.setProperty('--toastBottom', ($('#hand').offsetHeight + 8) + 'px');
     // Barra de estado (FR-020)
     const cur = st.current;
@@ -971,8 +1048,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         ? '<span>' + x.points + ' punto' + (x.points === 1 ? '' : 's') + ' · ' + x.hand + ' carta' + (x.hand === 1 ? '' : 's') + ' de recursos · ' + x.cards + ' de gremio</span>' +
           ((x.knights || x.longest || x.army) ? '<span>' + [x.knights ? x.knights + ' alguacil' + (x.knights === 1 ? '' : 'es') + ' jugado' + (x.knights === 1 ? '' : 's') : '', x.longest ? '🛤️ Camino más largo' : '', x.army ? '🛡️ Mayor guardia' : ''].filter(Boolean).join(' · ') + '</span>' : '')
         : '<span><b style="display:inline">' + x.points + '</b>★ ' + x.hand + '🂠 ' + x.cards + '📜' + (x.knights ? ' ⚔' + x.knights : '') + titles + '</span>';
-      return '<button type="button" class="pl' + (i === cur && st.phase !== 'ended' ? ' turn' : '') + '" data-pl="' + i + '" aria-label="' + esc(p.name + ': ' + x.points + ' puntos, ' + x.hand + ' cartas de recursos, ' + x.cards + ' de gremio. Ver detalle') + '">' + badge(st, i) +
-        '<span class="stats"><b>' + esc(p.name) + (i === me ? ' (tú)' : '') + '</b>' + line + off + '</span></button>';
+      return '<button type="button" class="pl' + (i === cur && st.phase !== 'ended' ? ' turn' : '') + '"' + fxAttr('turn' + i, 1200, 'fx-turn', true) + ' data-pl="' + i + '" aria-label="' + esc(p.name + ': ' + x.points + ' puntos, ' + x.hand + ' cartas de recursos, ' + x.cards + ' de gremio. Ver detalle') + '">' + badge(st, i) +
+        '<span class="stats"><b>' + esc(p.name) + (i === me ? ' (tú)' : '') + '</b>' + line + off + '</span>' + deltaBadge('hand' + i) + '</button>';
     };
     $('#players').innerHTML = st.players.map((p, i) => chip(i, false)).join('');
     $('#playersSide').innerHTML = st.players.map((p, i) => chip(i, true)).join('');
@@ -1085,7 +1162,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     } else veil.classList.add('hidden');
     const p = me !== null && me !== undefined ? st.players[me] : null;
     const hand = p && p.hand && !showVeil() ? p.hand : null;
-    $('#handRes').innerHTML = C.RESOURCES.map((r) => '<div class="res" style="background:' + TILE_COLORS[r] + '33">' + resIconSvg(r) + '<b>' + (hand ? hand[r] : '–') + '</b><span>' + TEXTOS.res[r] + '</span></div>').join('');
+    $('#handRes').innerHTML = C.RESOURCES.map((r) => '<div class="res" style="background:' + TILE_COLORS[r] + '33">' + resIconSvg(r) + '<b>' + (hand ? hand[r] : '–') + '</b><span>' + TEXTOS.res[r] + '</span>' + (hand ? deltaBadge('my' + r) : '') + '</div>').join('');
     const bs = buttonState(st, me);
     const btnHtml = (id) => {
       const b = BTN.find((x) => x.id === id), s = bs[id];
@@ -1329,7 +1406,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const give = Object.assign({}, initial && initial.give), get = Object.assign({}, initial && initial.get);
     let to = 'all';
     const rivals = st.players.map((p, i) => i).filter((i) => i !== me);
-    openDialog('offer', '<h2 id="dlgTitle">Ofrecer un intercambio</h2><h3>Das</h3>' + stepperRows('a', give, (r) => hand[r]) + '<h3>Pides</h3>' + stepperRows('b', get, () => 19) +
+    openDialog('offer', '<h2 id="dlgTitle">Ofrecer un intercambio</h2><h3>Das</h3>' + stepperRows('a', give, (r) => hand[r], (r) => 'tienes ' + hand[r]) + '<h3>Pides</h3>' + stepperRows('b', get, () => 19, (r) => 'tienes ' + hand[r]) +
       '<p>A quién: <span class="row">' + ['all'].concat(rivals).map((t) => '<button data-to="' + t + '" aria-pressed="' + (t === 'all') + '">' + (t === 'all' ? 'Todos' : esc(pname(st, t))) + '</button>').join('') + '</span></p>' +
       '<p id="oErr" class="warn" aria-live="polite"></p><div class="row"><button class="primary" id="oSend">Ofrecer</button><button id="oClose">Cerrar</button></div>', (d) => {
       const check = () => {
@@ -1364,7 +1441,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function counterDialog() {
     const st = S(), me = meSeat(), o = st.offer, hand = st.players[me].hand;
     const youGet = Object.assign({}, o.give), youGive = Object.assign({}, o.get);
-    openDialog('counter', '<h2 id="dlgTitle">Contraoferta a ' + esc(pname(st, o.from)) + '</h2><h3>Tú das</h3>' + stepperRows('a', youGive, (r) => hand[r]) + '<h3>Tú pides</h3>' + stepperRows('b', youGet, () => 19) +
+    openDialog('counter', '<h2 id="dlgTitle">Contraoferta a ' + esc(pname(st, o.from)) + '</h2><h3>Tú das</h3>' + stepperRows('a', youGive, (r) => hand[r], (r) => 'tienes ' + hand[r]) + '<h3>Tú pides</h3>' + stepperRows('b', youGet, () => 19, (r) => 'tienes ' + hand[r]) +
       '<p id="cErr" class="warn"></p><div class="row"><button class="primary" id="cSend">Enviar</button><button id="cBack">Volver</button></div>', (d) => {
       const check = () => {
         const a = nonZero(youGive), b = nonZero(youGet);
