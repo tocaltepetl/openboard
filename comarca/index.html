@@ -1027,7 +1027,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         if (k.indexOf('gone-') !== 0) return;
         const g = ui.fx[k], at = fxAttr(k, 500, 'fx-gone');
         if (!at || !st.players[g.owner]) return;
-        const i = +k.slice(7), col = PLAYER_COLORS[st.players[g.owner].color];
+        const i = +k.slice(6), col = PLAYER_COLORS[st.players[g.owner].color];
         if (k[5] === 'r') {
           const [a, c] = G.edges[i].vertices.map((v) => G.vertices[v]);
           const x1 = a.x + (c.x - a.x) * .15, y1 = a.y + (c.y - a.y) * .15, x2 = a.x + (c.x - a.x) * .85, y2 = a.y + (c.y - a.y) * .85;
