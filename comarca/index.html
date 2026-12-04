@@ -138,7 +138,10 @@ input[type=checkbox] { width: 22px; height: 22px; }
 .stepper .n { min-width: 2ch; text-align: center; font-weight: 700; }
 .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .choices button { text-align: left; }
-.choices button[aria-pressed="true"] { outline: 3px solid var(--accent); }
+/* Opción elegida (Rivales, Nivel, Jugadores, A quién, tipo de casilla…): borde, tinte, negrita y ✓. */
+button[aria-pressed="true"] { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--panel)); color: var(--ink); font-weight: 700; }
+button[aria-pressed="true"]::before { content: "✓ "; color: var(--accent); }
+button[aria-pressed="false"] { color: var(--muted); }
 table.score { border-collapse: collapse; width: 100%; font-size: .8rem; }
 table.score th, table.score td { border-bottom: 1px solid var(--line); padding: 4px 3px; text-align: center; }
 table.score td:first-child { overflow-wrap: anywhere; }
