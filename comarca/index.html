@@ -111,7 +111,32 @@ table.facts tr + tr { border-top: 1px dashed var(--line); }
 .res { flex: 1; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 4px; align-items: center; justify-content: center; padding: 2px; border-radius: 8px; font-size: .7rem; }
 .res svg { width: 24px; height: 24px; grid-row: span 2; }
 .res b { font-size: 1.05rem; line-height: 1; }
-#handBtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#handBtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 6px; }
+#handBtns .grp { display: grid; gap: 4px; grid-template-columns: repeat(var(--n), 1fr); grid-column: span var(--n); align-content: start; }
+#handBtns .grp h4 { grid-column: 1 / -1; margin: 0; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+#boardTools { position: absolute; left: 8px; top: 8px; display: flex; gap: 6px; z-index: 4; }
+#boardTools button, #rollBtn { box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+#boardTools button { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px 8px; line-height: 1; font-size: 1.3rem; }
+#boardTools button kbd { font-size: .6rem; margin: 2px 0 0; }
+#boardTools button.off { opacity: .45; }
+#rollBtn { position: absolute; right: 10px; bottom: 10px; z-index: 4; display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 10px; border-radius: 999px; font-size: 1.05rem; font-weight: 700; background: var(--accent); color: var(--accent-ink); border: 2px solid var(--accent-ink); }
+#rollBtn .rb-dice { display: flex; gap: 3px; }
+#rollBtn .die { width: 28px; height: 28px; }
+#rollBtn kbd { color: inherit; border-color: currentColor; }
+#rollBtn:not(.hidden) { animation: rbPulse 1.6s ease-in-out infinite; }
+@keyframes rbPulse { 50% { transform: scale(1.06); } }
+#rollBanner.rolling .die { animation: tumble .12s linear infinite; }
+@keyframes tumble { 0% { transform: rotate(0); } 50% { transform: rotate(18deg) translateY(-3px); } 100% { transform: rotate(0); } }
+#boardWrap.seven-fx::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, rgba(120,0,0,.25), rgba(40,0,0,.65)); z-index: 3; pointer-events: none; animation: fadeIn .3s ease-out; }
+@keyframes fadeIn { from { opacity: 0; } }
+#rollBanner.seven { top: 50%; transform: translate(-50%, -50%); flex-direction: column; gap: 6px; padding: 16px 22px; border: 3px solid #b3170b; background: #2a0d0b; color: #fff; text-align: center; white-space: normal; width: min(88%, 340px); }
+#rollBanner.seven .big { font-size: 2.3rem; font-weight: 900; letter-spacing: .08em; color: #ff5b4a; line-height: 1; }
+#rollBanner.seven .sub { font-size: .95rem; }
+#rollBanner.seven .rbrow { display: flex; gap: 8px; align-items: center; }
+#rollBanner.seven.show { animation: sevenIn .5s cubic-bezier(.2,1.6,.4,1); }
+#rollBanner.seven.shake { animation: shake .45s ease-in-out; }
+@keyframes sevenIn { from { transform: translate(-50%, -50%) scale(.3); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+@keyframes shake { 0%,100% { transform: translate(-50%, -50%); } 20% { transform: translate(-53%, -50%) rotate(-2deg); } 40% { transform: translate(-47%, -50%) rotate(2deg); } 60% { transform: translate(-52%, -50%) rotate(-1deg); } 80% { transform: translate(-48%, -50%) rotate(1deg); } }
 #handBtns button { padding: 2px 4px; font-size: .82rem; line-height: 1.1; overflow: hidden; }
 #handBtns button small { display: block; font-size: .68rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #handBtns button.off { opacity: .5; cursor: not-allowed; }
@@ -137,7 +162,7 @@ input[type=checkbox] { width: 22px; height: 22px; }
   #players.mobile { display: none; }
   #logBtn { display: none; }
   #hand { display: grid; grid-template-columns: 1fr 1.6fr; gap: 12px; align-items: center; }
-  #handBtns { grid-template-columns: repeat(6, 1fr); }
+  #handBtns { grid-template-columns: repeat(8, 1fr); }
 }
 @media (max-width: 899px) { #side #playersSide { display: none; } }
 
@@ -279,6 +304,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       <div id="players" class="mobile" aria-label="Jugadores"></div>
       <div id="boardWrap">
         <div id="rollBanner" class="hidden" aria-hidden="true"></div>
+        <div id="boardTools" class="hidden"><button id="tUndo" aria-label="Deshacer" aria-keyshortcuts="Z"><span aria-hidden="true">↶</span><kbd>Z</kbd></button><button id="tRedo" aria-label="Rehacer" aria-keyshortcuts="Shift+Z"><span aria-hidden="true">↷</span><kbd>⇧Z</kbd></button></div>
+        <button id="rollBtn" class="hidden" aria-keyshortcuts="D"><span class="rb-dice" aria-hidden="true"></span><span><kbd>D</kbd>Tirar</span></button>
         <svg id="board" role="application" aria-label="Tablero" tabindex="0"></svg>
         <div id="thinking" class="hidden"><span id="thinkingTxt"></span><button id="thinkCancel">Cancelar</button></div>
       </div>
@@ -579,14 +606,42 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   }
   function showRollBanner(st, seat, dice) {
     if (HUMO) return;
-    const el = $('#rollBanner'), sum = dice[0] + dice[1];
-    el.className = sum === 7 ? 'seven' : '';
-    el.innerHTML = dice.map(dieSvg).join('') + '<span>' + esc(pname(st, seat)) + ' sacó <b>' + sum + '</b>' + (sum === 7 ? ' · ¡bandoleros!' : '') + '</span>';
-    void el.offsetWidth;
-    if (!reducedMotion()) el.classList.add('show');
-    clearTimeout(ui.rollTimer);
-    ui.rollTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+    const el = $('#rollBanner'), wrap = $('#boardWrap'), sum = dice[0] + dice[1], seven = sum === 7;
+    const calm = reducedMotion();
+    clearTimeout(ui.rollTimer); clearInterval(ui.rollSpin);
+    wrap.classList.remove('seven-fx');
+    const finish = () => {
+      if (seven) {
+        wrap.classList.add('seven-fx');
+        el.className = 'seven';
+        el.innerHTML = '<span class="rbrow">' + ROBBER_ICON + '<span class="big">¡SIETE!</span>' + ROBBER_ICON + '</span><span class="rbrow">' + dice.map(dieSvg).join('') + '</span>' +
+          '<span class="sub"><b>' + esc(pname(st, seat)) + '</b> sacó 7. ¡Llegan los bandoleros!</span><span class="sub">Quien tenga más de 7 cartas pierde la mitad. Nadie cobra este turno.</span>';
+        void el.offsetWidth;
+        if (!calm) { el.classList.add('show'); setTimeout(() => { el.classList.remove('show'); void el.offsetWidth; el.classList.add('shake'); }, 520); }
+        ui.rollTimer = setTimeout(() => { el.classList.add('hidden'); wrap.classList.remove('seven-fx'); }, 3200);
+      } else {
+        el.className = '';
+        el.innerHTML = dice.map(dieSvg).join('') + '<span>' + esc(pname(st, seat)) + ' sacó <b>' + sum + '</b></span>';
+        void el.offsetWidth;
+        if (!calm) el.classList.add('show');
+        ui.rollTimer = setTimeout(() => el.classList.add('hidden'), 2000);
+      }
+    };
+    if (calm) { finish(); return; }
+    // Breve giro de los dados (solo decorativo: el resultado ya lo decidió el núcleo).
+    el.className = 'rolling';
+    let n = 0;
+    // Secuencia fija (sin azar fuera de la semilla): solo hace que las caras cambien.
+    let spin = dice[0] + dice[1] * 2;
+    const face = () => { spin = (spin * 5 + 3) % 6; return spin + 1; };
+    el.innerHTML = dieSvg(face()) + dieSvg(face()) + '<span>' + esc(pname(st, seat)) + ' tira…</span>';
+    ui.rollSpin = setInterval(() => {
+      if (++n >= 6) { clearInterval(ui.rollSpin); finish(); return; }
+      const ds = el.querySelectorAll('.die');
+      ds.forEach((d) => { d.outerHTML = dieSvg(face()); });
+    }, 75);
   }
+  const ROBBER_ICON = '<svg viewBox="0 0 1 1.2" width="34" height="40" aria-hidden="true"><ellipse cx=".5" cy="1.12" rx=".35" ry=".07" fill="rgba(0,0,0,.5)"/><path d="M.18,1.1 Q.5,.1 .82,1.1 Z" fill="#111" stroke="#ff5b4a" stroke-width=".03"/><circle cx=".5" cy=".28" r=".2" fill="#111" stroke="#ff5b4a" stroke-width=".03"/><rect x=".3" y=".24" width=".4" height=".08" fill="#c0392b"/></svg>';
   function boardSvg(st, opts) {
     opts = opts || {};
     const b = st.board;
@@ -960,13 +1015,19 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     { id: 'road', key: 'C', label: 'Camino', cost: 'road' },
     { id: 'settlement', key: 'P', label: 'Poblado', cost: 'settlement' },
     { id: 'city', key: 'U', label: 'Ciudad', cost: 'city' },
-    { id: 'buy', key: 'R', label: 'Comprar', cost: 'card' },
-    { id: 'cards', key: 'G', label: 'Cartas' },
+    { id: 'buy', key: 'R', label: 'Carta', cost: 'card' },
+    { id: 'cards', key: 'G', label: 'Jugar carta' },
     { id: 'bank', key: 'B', label: 'Banco' },
     { id: 'offer', key: 'T', label: 'Ofrecer' },
     { id: 'end', key: 'F', label: 'Terminar' },
     { id: 'undo', key: 'Z', label: 'Deshacer' },
     { id: 'redo', key: '⇧Z', label: 'Rehacer' },
+  ];
+  // Agrupación del panel de mano (tirar, deshacer y rehacer van dentro del tablero).
+  const BTN_GROUPS = [
+    { label: 'Construir', ids: ['road', 'settlement', 'city', 'buy'] },
+    { label: 'Comerciar', ids: ['bank', 'offer'] },
+    { label: 'Turno', ids: ['cards', 'end'] },
   ];
   function buttonState(st, me) {
     const out = {};
@@ -1015,13 +1076,22 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const hand = p && p.hand && !showVeil() ? p.hand : null;
     $('#handRes').innerHTML = C.RESOURCES.map((r) => '<div class="res" style="background:' + TILE_COLORS[r] + '33">' + resIconSvg(r) + '<b>' + (hand ? hand[r] : '–') + '</b><span>' + TEXTOS.res[r] + '</span></div>').join('');
     const bs = buttonState(st, me);
-    $('#handBtns').innerHTML = BTN.map((b) => {
-      const s = bs[b.id];
-      const primary = (b.id === 'roll' && s.on) || (b.id === 'end' && s.on && !bs.roll.on);
+    const btnHtml = (id) => {
+      const b = BTN.find((x) => x.id === id), s = bs[id];
+      const primary = id === 'end' && s.on && !bs.roll.on;
       const cls = ((primary ? 'primary' : '') + (s.on ? '' : ' off')).trim();
-      return '<button data-act="' + b.id + '"' + (s.on ? '' : ' aria-disabled="true"') + (cls ? ' class="' + cls + '"' : '') + ' aria-keyshortcuts="' + (b.key === '⇧Z' ? 'Shift+Z' : b.key) + '"' + (s.note ? ' aria-label="' + esc(b.label + ': ' + s.note) + '"' : '') + '><kbd>' + b.key + '</kbd>' + b.label + (s.note ? '<small>' + esc(s.note) + '</small>' : '') + '</button>';
-    }).join('');
+      return '<button data-act="' + b.id + '"' + (s.on ? '' : ' aria-disabled="true"') + (cls ? ' class="' + cls + '"' : '') + ' aria-keyshortcuts="' + b.key + '"' + (s.note ? ' aria-label="' + esc(b.label + ': ' + s.note) + '"' : '') + '><kbd>' + b.key + '</kbd>' + b.label + (s.note ? '<small>' + esc(s.note) + '</small>' : '') + '</button>';
+    };
+    $('#handBtns').innerHTML = BTN_GROUPS.map((g) => '<div class="grp" role="group" aria-label="' + g.label + '" style="--n:' + g.ids.length + '"><h4 aria-hidden="true">' + g.label + '</h4>' + g.ids.map(btnHtml).join('') + '</div>').join('');
     $$('#handBtns button').forEach((btn) => { btn.onclick = () => panelAction(btn.dataset.act); });
+    // Dentro del tablero: tirar, deshacer y rehacer.
+    const rb = $('#rollBtn');
+    rb.classList.toggle('hidden', !bs.roll.on);
+    if (bs.roll.on && !rb.dataset.ready) { rb.querySelector('.rb-dice').innerHTML = dieSvg(5) + dieSvg(2); rb.dataset.ready = '1'; }
+    const tools = $('#boardTools'), local = st.config.mode !== 'online' && !ui.viewOnly;
+    tools.classList.toggle('hidden', !local || st.phase === 'ended');
+    $('#tUndo').classList.toggle('off', !bs.undo.on); $('#tUndo').setAttribute('aria-disabled', String(!bs.undo.on));
+    $('#tRedo').classList.toggle('off', !bs.redo.on); $('#tRedo').setAttribute('aria-disabled', String(!bs.redo.on));
     // Indicación
     let hint = '';
     if (ui.viewOnly) hint = 'Solo lectura: última vista de la partida en línea.';
@@ -2328,6 +2398,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   // ------------------------------------------------------------ Arranque
   applyTheme();
   window.addEventListener('resize', () => { if (ui.screen === 'play') render(); });
+  $('#rollBtn').onclick = () => panelAction('roll');
+  $('#tUndo').onclick = () => panelAction('undo');
+  $('#tRedo').onclick = () => panelAction('redo');
   // Un enlace nuevo pegado en la misma pestaña solo cambia el #: se vuelve a cargar para tratarlo como al abrir.
   window.addEventListener('hashchange', () => { if (!HUMO) location.reload(); });
   if (HUMO === '1') { humoLocal(); return; }
