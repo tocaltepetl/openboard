@@ -300,6 +300,19 @@ body.dbg-force #boardWrap { outline: 3px dashed #c0392b; outline-offset: -3px; }
 .logMode { min-height: 44px; padding: 4px 10px; font-size: .85rem; }
 #logDrawer header { gap: 8px; }
 #logDrawer header b { flex: 1; }
+.seat-titles, .side-titles { display: flex; gap: 3px; flex-wrap: wrap; }
+.ttag { --tt-bg: var(--panel); display: inline-flex; align-items: center; gap: 2px; padding: 0 5px 0 3px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: .7rem; line-height: 1.5; white-space: nowrap; }
+.ttag svg { width: 13px; height: 13px; }
+.ttag b { font-weight: 800; }
+.ttag.held { --tt-bg: #f2c14e; background: #f2c14e; border-color: #8a6100; color: #2b1d00; box-shadow: 0 0 0 2px rgba(242,193,78,.35); }
+.ttag em { font-style: normal; font-weight: 800; margin-left: 2px; }
+.ttag span { font-weight: 700; margin-left: 2px; }
+.pos-tr .seat-titles { justify-content: flex-end; }
+#titleBanner { position: absolute; left: 50%; top: 50%; z-index: 6; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 20px; width: min(86%, 320px); border-radius: 14px; background: #f2c14e; color: #2b1d00; border: 3px solid #8a6100; box-shadow: 0 8px 24px rgba(0,0,0,.4); text-align: center; pointer-events: none; animation: tbIn 2.8s ease both; }
+#titleBanner svg { width: 44px; height: 44px; }
+#titleBanner .big { font-size: 1.35rem; font-weight: 900; }
+#titleBanner.lost { background: var(--panel); color: var(--ink); border-color: var(--line); }
+@keyframes tbIn { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 20% { transform: translate(-50%, -50%) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(.95); } }
 .keyhelp { font-size: .78rem; margin: 4px 0; }
 .stepper { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 6px; margin: 4px 0; }
 .stepper .n { min-width: 2ch; text-align: center; font-weight: 700; }
@@ -681,6 +694,21 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     out += '<text x="' + X + '" y="' + f(y + (kind === 'city' ? .1 : .08)) + '" text-anchor="middle" font-size="' + (kind === 'city' ? .28 : .22) + '" font-weight="800" fill="#111">' + LETTERS[colorIdx] + '</text>';
     return '<g aria-label="' + esc(TEXTOS.build[kind]) + ' de ' + LETTERS[colorIdx] + '">' + out + '</g>';
   }
+  // Títulos (Camino más largo, Mayor guardia): ícono y etiqueta. Dorada si es de quien la tiene.
+  const TITLE_ICON = {
+    longest: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4,21 C8,15 9,10 14,3 M10,21 C13,15 15,10 20,3" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M8.5,15 H12.5 M10.8,10 H14.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    army: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12,2 L20,5 V11 C20,16 16.5,20 12,22 C7.5,20 4,16 4,11 V5 Z" fill="currentColor"/><path d="M12,6 V18 M7.5,10.5 H16.5" stroke="var(--tt-bg, #fff)" stroke-width="2" stroke-linecap="round"/></svg>',
+  };
+  function titleFacts(st, i) {
+    const p = st.players[i];
+    return { roadLen: C.longestFor(st, i), knights: p.played.knight, longest: st.longest.holder === i, army: st.army.holder === i };
+  }
+  function titleTag(kind, n, held, long) {
+    const name = TEXTOS.title[kind];
+    const what = kind === 'longest' ? n + ' tramo' + (n === 1 ? '' : 's') : n + ' alguacil' + (n === 1 ? '' : 'es');
+    return '<span class="ttag' + (held ? ' held' : '') + '" title="' + esc(name + (held ? ' (+2 puntos)' : '') + ': ' + what) + '">' + TITLE_ICON[kind] + '<b>' + n + '</b>' +
+      (long && held ? '<span>' + name + '</span>' : '') + (held ? '<em>+2★</em>' : '') + '</span>';
+  }
   // Asientos alrededor del tablero: quien mira abajo a la izquierda, los rivales arriba en orden de turno.
   function renderSeats(st, me) {
     const n = st.players.length, base = me !== null && me !== undefined ? me : 0;
@@ -688,10 +716,11 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const fan = (k, cls) => { let h = ''; for (let j = 0; j < Math.min(k, 10); j++) h += '<span class="mc ' + cls + '"></span>'; return '<span class="fan">' + h + '</span>'; };
     $('#seats').className = 'n' + n;
     $('#seats').innerHTML = st.players.map((p, i) => {
-      const x = playerFacts(st, i, me), pos = spots[(i - base + n) % n];
-      return '<button type="button" class="seat pos-' + pos + (i === st.current && st.phase !== 'ended' ? ' turn' : '') + '"' + fxAttr('turn' + i, 1200, 'fx-turn', true) + ' data-pl="' + i + '" aria-label="' + esc(p.name + ': ' + x.points + ' puntos, ' + x.hand + ' cartas de recursos, ' + x.cards + ' de gremio. Ver detalle') + '">' +
+      const x = playerFacts(st, i, me), pos = spots[(i - base + n) % n], tf = titleFacts(st, i);
+      return '<button type="button" class="seat pos-' + pos + (i === st.current && st.phase !== 'ended' ? ' turn' : '') + '"' + fxAttr('turn' + i, 1200, 'fx-turn', true) + ' data-pl="' + i + '" aria-label="' + esc(p.name + ': ' + x.points + ' puntos, ' + x.hand + ' cartas de recursos, ' + x.cards + ' de gremio' + (tf.longest ? ', tiene el Camino más largo' : '') + (tf.army ? ', tiene la Mayor guardia' : '') + '. Ver detalle') + '">' +
         '<span class="seat-head">' + badge(st, i) + '<b>' + esc(p.name) + '</b><span class="pts">' + x.points + '★</span></span>' +
         '<span class="seat-cards" aria-hidden="true">' + fan(x.hand, 'back') + '<b>' + x.hand + '</b>' + (x.cards ? fan(x.cards, 'guild') + '<b>' + x.cards + '</b>' : '') + '</span>' +
+        (st.phase !== 'setup' ? '<span class="seat-titles" aria-hidden="true">' + titleTag('longest', tf.roadLen, tf.longest) + titleTag('army', tf.knights, tf.army) + '</span>' : '') +
         deltaBadge('hand' + i) + '</button>';
     }).join('');
     $$('#seats .seat').forEach((b) => { b.onclick = () => playerDialog(+b.dataset.pl); });
@@ -830,6 +859,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         if (!rev && e.kind === 'build') fxMark((d.kind === 'road' ? 'r' : 'b') + d.at, { t: Date.now() + FACE_LAND + (res.length - 1) * FACE_STEP + faces * FACE_STEP });
         faces++;
       }
+      if (e.kind === 'title' && !rev) ui.titleQueue = (ui.titleQueue || []).concat([{ kind: d.kind, holder: d.holder }]);
       if (e.kind === 'trade') { const a = total(d.give), b = total(d.get); go(e.seat, d.with, a, 'res'); go(d.with, e.seat, b, 'res'); left[e.seat] += a - b; left[d.with] += b - a; }
     }
     newer.guild.forEach((n, i) => { const dd = n - older.guild[i]; if (dd > 0) go('bank', i, dd, 'guild'); if (dd < 0) go(i, 'board', -dd, 'guild'); });
@@ -914,6 +944,24 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       ], { duration: 1300, delay: j * FACE_STEP + k * FACE_STEP, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
       anim.onfinish = () => c.remove();
       setTimeout(() => c.remove(), 3500);
+    });
+  }
+  // Aviso grande cuando un título cambia de dueño (después de que lleguen las cartas de la compra).
+  function showTitleBanner(st) {
+    const q = ui.titleQueue; ui.titleQueue = [];
+    q.forEach((t, k) => {
+      setTimeout(() => {
+        const wrap = $('#boardWrap'); if (!wrap || !S()) return;
+        const cur = S(), old = $('#titleBanner'); if (old) old.remove();
+        const el = document.createElement('div');
+        el.id = 'titleBanner';
+        el.setAttribute('aria-hidden', 'true');
+        const n = t.kind === 'longest' ? (t.holder !== null ? C.longestFor(cur, t.holder) + ' tramos' : '') : (t.holder !== null ? cur.players[t.holder].played.knight + ' alguaciles' : '');
+        if (t.holder === null) { el.className = 'lost'; el.innerHTML = TITLE_ICON[t.kind] + '<div class="big">' + TEXTOS.title[t.kind] + '</div><div>queda sin dueño</div>'; }
+        else el.innerHTML = TITLE_ICON[t.kind] + '<div class="big">¡' + TEXTOS.title[t.kind] + '!</div><div class="row" style="gap:6px;justify-content:center">' + badge(cur, t.holder) + '<b>' + esc(pname(cur, t.holder)) + '</b></div><div>' + n + ' · +2 puntos</div>';
+        wrap.appendChild(el);
+        setTimeout(() => el.remove(), 2900);
+      }, (reducedMotion() ? 0 : 1300) + k * 3000);
     });
   }
   // Cara de dado con puntos.
@@ -1349,7 +1397,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       const titles = (x.longest ? '🛤️' : '') + (x.army ? '🛡️' : '');
       const line = long
         ? '<span>' + x.points + ' punto' + (x.points === 1 ? '' : 's') + ' · ' + x.hand + ' carta' + (x.hand === 1 ? '' : 's') + ' de recursos · ' + x.cards + ' de gremio</span>' +
-          ((x.knights || x.longest || x.army) ? '<span>' + [x.knights ? x.knights + ' alguacil' + (x.knights === 1 ? '' : 'es') + ' jugado' + (x.knights === 1 ? '' : 's') : '', x.longest ? '🛤️ Camino más largo' : '', x.army ? '🛡️ Mayor guardia' : ''].filter(Boolean).join(' · ') + '</span>' : '')
+          (st.phase !== 'setup' ? (() => { const tf = titleFacts(st, i); return '<span class="side-titles">' + titleTag('longest', tf.roadLen, tf.longest, true) + titleTag('army', tf.knights, tf.army, true) + '</span>'; })() : '')
         : '<span><b style="display:inline">' + x.points + '</b>★ ' + x.hand + '🂠 ' + x.cards + '📜' + (x.knights ? ' ⚔' + x.knights : '') + titles + '</span>';
       return '<button type="button" class="pl' + (i === cur && st.phase !== 'ended' ? ' turn' : '') + '"' + fxAttr('turn' + i, 1200, 'fx-turn', true) + ' data-pl="' + i + '" aria-label="' + esc(p.name + ': ' + x.points + ' puntos, ' + x.hand + ' cartas de recursos, ' + x.cards + ' de gremio. Ver detalle') + '">' + badge(st, i) +
         '<span class="stats"><b>' + esc(p.name) + (i === me ? ' (tú)' : '') + '</b>' + line + off + '</span>' + deltaBadge('hand' + i) + '</button>';
@@ -1365,6 +1413,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     renderHand(st, me);
     renderLog(st);
     if (ui.fxFlights && ui.fxFlights.length) requestAnimationFrame(runFlights);
+    if (ui.titleQueue && ui.titleQueue.length) showTitleBanner(st);
   }
   // Modos del registro (preferencia del dispositivo, se cambia en cualquier momento).
   const LOG_MODES = {
