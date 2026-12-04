@@ -193,6 +193,8 @@ input[type=checkbox] { width: 22px; height: 22px; }
 #dlg { background: var(--panel); color: var(--ink); width: min(560px, 100%); max-height: 88vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px; box-shadow: var(--shadow); }
 @media (min-width: 600px) { #dlg { border-radius: 16px; } }
 #dlg h2 { margin-top: 0; font-size: 1.25rem; }
+.fx-gone { transform-box: fill-box; transform-origin: center; animation: fxGone .5s ease-in both; pointer-events: none; }
+@keyframes fxGone { 0% { transform: scale(1); opacity: 1; } 30% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(0); opacity: 0; } }
 .fx-pop { transform-box: fill-box; transform-origin: center; animation: fxPop .65s cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes fxPop { from { transform: scale(0); opacity: 0; } 60% { opacity: 1; } }
 .fx-robber { animation: fxRobber .75s cubic-bezier(.5,0,.3,1) both; }
@@ -736,7 +738,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     if (!e) return '';
     const age = Date.now() - e.t;
     if (age >= dur) { delete ui.fx[key]; return ''; }
-    return classOnly ? ' data-fx="' + cls + '" style="animation-delay:-' + age + 'ms"' : ' class="' + cls + '" style="animation-delay:-' + age + 'ms"';
+    // age < 0: empieza más tarde (p. ej. la construcción espera a que lleguen las cartas).
+    const delay = (-age) + 'ms';
+    return classOnly ? ' data-fx="' + cls + '" style="animation-delay:' + delay + '"' : ' class="' + cls + '" style="animation-delay:' + delay + '"';
   }
   function deltaBadge(key) {
     const e = ui.fx[key];
@@ -759,26 +763,41 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     for (let i = log.length - 1; i >= tail.length - 1; i--) if (strs(i)) return i + 1;
     return -1;
   }
+  // Cuánto tardan las cartas pagadas en llegar a lo construido (ver flyFace).
+  const FACE_LAND = 1200, FACE_STEP = 90;
   function fxDiff(st, me) {
     if (!ui.fx) ui.fx = {};
     const prev = ui.fxPrev, cur = fxSnap(st, me);
     ui.fxPrev = cur;
+    // Al deshacer, undo() deja aquí el estado de antes: se anima lo deshecho al revés.
+    const undoFrom = ui.fxUndoFrom; ui.fxUndoFrom = null;
     if (!prev || prev.id !== cur.id || HUMO || reducedMotion()) return;
     // Dónde empiezan las entradas nuevas. El registro guarda solo las últimas 200, así que el largo
-    // deja de crecer: se busca dónde quedó el final anterior. Si no está (deshacer, otra partida), nada.
-    const start = fxNewFrom(prev.tail, st.log);
-    if (start < 0 || start >= st.log.length) return;
-    cur.roads.forEach((o, e) => { if (o !== null && prev.roads[e] === null) fxMark('r' + e); });
-    cur.b.forEach((k, v) => { if (k && prev.b[v] !== k) fxMark('b' + v); });
+    // deja de crecer: se busca dónde quedó el final anterior. Si no está (otra partida), nada.
+    const rev = !!undoFrom;
+    const evLog = rev ? undoFrom.log : st.log;
+    const start = fxNewFrom(rev ? cur.tail : prev.tail, evLog);
+    if (start < 0 || start >= evLog.length) return;
+    // older → newer es la jugada hacia adelante (al deshacer, newer es lo que se quita).
+    const older = rev ? cur : prev, newer = rev ? prev : cur;
+    if (!rev) {
+      cur.roads.forEach((o, e) => { if (o !== null && prev.roads[e] === null) fxMark('r' + e); });
+      cur.b.forEach((k, v) => { if (k && prev.b[v] !== k) fxMark('b' + v); });
+    } else {
+      // Lo que se deshace se encoge y desaparece; luego las cartas vuelven a la mano.
+      prev.roads.forEach((o, e) => { if (o !== null && cur.roads[e] === null) fxMark('gone-r' + e, { owner: o }); });
+      prev.b.forEach((k, v) => { if (k && cur.b[v] !== k) fxMark('gone-b' + v, { kind: k, owner: undoFrom.buildings[v].owner, back: cur.b[v] }); });
+    }
     if (cur.robber !== prev.robber) {
       const a = G.tiles[prev.robber], b = G.tiles[cur.robber];
       fxMark('robber', { dx: a.x - b.x, dy: a.y - b.y });
     }
-    cur.hands.forEach((n, i) => { if (n !== prev.hands[i]) fxMark('hand' + i, { d: n - prev.hands[i] }); });
-    if (cur.my && prev.my && prev.me === cur.me) C.RESOURCES.forEach((r) => { if (cur.my[r] !== prev.my[r]) fxMark('my' + r, { d: cur.my[r] - prev.my[r] }); });
-    if (cur.current !== prev.current || cur.turn !== prev.turn) fxMark('turn' + cur.current);
+    const later = rev ? 450 : 0;
+    cur.hands.forEach((n, i) => { if (n !== prev.hands[i]) fxMark('hand' + i, { d: n - prev.hands[i], t: Date.now() + later }); });
+    if (cur.my && prev.my && prev.me === cur.me) C.RESOURCES.forEach((r) => { if (cur.my[r] !== prev.my[r]) fxMark('my' + r, { d: cur.my[r] - prev.my[r], t: Date.now() + later }); });
+    if (!rev && (cur.current !== prev.current || cur.turn !== prev.turn)) fxMark('turn' + cur.current);
     // Producción: un ícono sube desde cada casilla que produjo con la tirada nueva.
-    for (let k = start; k < st.log.length; k++) {
+    if (!rev) for (let k = start; k < st.log.length; k++) {
       const e = st.log[k];
       if (e.kind !== 'roll') continue;
       const sum = e.data.dice[0] + e.data.dice[1];
@@ -789,26 +808,32 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     }
     // Vuelo de cartas: primero lo que dicen los eventos (robo, intercambio, compra), y el resto de
     // los cambios de cada mano va o viene del banco (o entre jugadores, como con el Acaparador).
-    const fl = [], left = cur.hands.map((n, i) => n - prev.hands[i]);
+    const fl = [], left = newer.hands.map((n, i) => n - older.hands[i]);
     const go = (from, to, n, kind) => { if (n > 0) fl.push({ from, to, n, kind }); };
-    for (let k = start; k < st.log.length; k++) {
-      const e = st.log[k], d = e.data || {};
+    let faces = 0;
+    for (let k = start; k < evLog.length; k++) {
+      const e = evLog[k], d = e.data || {};
       if (e.kind === 'steal') { go(d.from, e.seat, 1, 'res'); left[d.from] += 1; left[e.seat] -= 1; }
       // Compras: las cartas pagadas salen boca arriba (el costo es público) hacia lo construido o al banco.
       if ((e.kind === 'build' || e.kind === 'buy') && d.paid) {
         const res = [];
         C.RESOURCES.forEach((r) => { for (let q = 0; q < (d.paid[r] || 0); q++) res.push(r); });
         const to = e.kind === 'buy' ? 'bank' : { pt: d.kind === 'road' ? G.edges[d.at] : G.vertices[d.at] };
-        fl.push({ from: e.seat, to, n: res.length, kind: 'face', res, mine: e.seat === cur.me && !!cur.my });
+        fl.push({ from: e.seat, to, n: res.length, kind: 'face', res, mine: e.seat === cur.me && !!cur.my, rev });
         left[e.seat] += res.length;
+        // Primero llegan las cartas y después aparece lo construido.
+        if (!rev && e.kind === 'build') fxMark((d.kind === 'road' ? 'r' : 'b') + d.at, { t: Date.now() + FACE_LAND + (res.length - 1) * FACE_STEP + faces * FACE_STEP });
+        faces++;
       }
       if (e.kind === 'trade') { const a = total(d.give), b = total(d.get); go(e.seat, d.with, a, 'res'); go(d.with, e.seat, b, 'res'); left[e.seat] += a - b; left[d.with] += b - a; }
     }
-    cur.guild.forEach((n, i) => { const dd = n - prev.guild[i]; if (dd > 0) go('bank', i, dd, 'guild'); if (dd < 0) go(i, 'board', -dd, 'guild'); });
+    newer.guild.forEach((n, i) => { const dd = n - older.guild[i]; if (dd > 0) go('bank', i, dd, 'guild'); if (dd < 0) go(i, 'board', -dd, 'guild'); });
     const losers = [], gainers = [];
     left.forEach((n, i) => { if (n < 0) losers.push(i); if (n > 0) gainers.push(i); });
     if (losers.length && gainers.length === 1) { losers.forEach((i) => { go(i, gainers[0], -left[i], 'res'); left[gainers[0]] += left[i]; left[i] = 0; }); }
     left.forEach((n, i) => { if (n > 0) go('bank', i, n, 'res'); if (n < 0) go(i, 'bank', -n, 'res'); });
+    // Al deshacer, cada vuelo va al revés (y empieza cuando ya se encogió lo deshecho).
+    if (rev) fl.forEach((f) => { if (f.kind !== 'face') { const x = f.from; f.from = f.to === 'board' ? 'bank' : f.to; f.to = x; } f.wait = 350; });
     if (fl.length) ui.fxFlights = (ui.fxFlights || []).concat(fl);
   }
   // Anima las cartas en vuelo (después de dibujar, cuando ya existen los asientos).
@@ -828,6 +853,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     };
     list.forEach((f, j) => {
       if (f.kind === 'face') return flyFace(f, at(f.to), j);
+      if (f.wait) j += f.wait / 90;
       const a = at(f.from), b = at(f.to);
       for (let k = 0; k < Math.min(f.n, 6); k++) {
         const c = document.createElement('span');
@@ -861,13 +887,26 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       c.innerHTML = resIconSvg(r);
       document.body.appendChild(c);
       const dx = b.x - a.x, dy = b.y - a.y;
+      if (f.rev) {
+        // Al deshacer: salen de lo construido, regresan a tu mano y se quedan un momento.
+        const back = c.animate([
+          { transform: 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px)) scale(.4)', opacity: 0 },
+          { transform: 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px)) scale(.6)', opacity: .9, offset: .1 },
+          { transform: 'translate(-50%, -50%) scale(1.25)', opacity: 1, offset: .55 },
+          { transform: 'translate(-50%, -50%) scale(1.25)', opacity: 1, offset: .85 },
+          { transform: 'translate(-50%, -50%) scale(.8)', opacity: 0 },
+        ], { duration: 1300, delay: (f.wait || 0) + j * FACE_STEP + k * FACE_STEP, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+        back.onfinish = () => c.remove();
+        setTimeout(() => c.remove(), 4000);
+        return;
+      }
       const anim = c.animate([
         { transform: 'translate(-50%, -50%) scale(.6)', opacity: 0 },
         { transform: 'translate(-50%, -50%) scale(1.25)', opacity: 1, offset: .15 },
         { transform: 'translate(-50%, -50%) scale(1.25)', opacity: 1, offset: .5 },
         { transform: 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px)) scale(.55)', opacity: .9, offset: .92 },
         { transform: 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px)) scale(.4)', opacity: 0 },
-      ], { duration: 1300, delay: j * 90 + k * 90, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+      ], { duration: 1300, delay: j * FACE_STEP + k * FACE_STEP, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
       anim.onfinish = () => c.remove();
       setTimeout(() => c.remove(), 3500);
     });
@@ -982,6 +1021,21 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         const pc = piece(G.vertices[v].x, G.vertices[v].y, bd.owner, bd.kind, st.players[bd.owner].color);
         const pop = fxAttr('b' + v, 650, 'fx-pop');
         h += pop ? '<g' + pop + '>' + pc + '</g>' : pc;
+      });
+      // Lo deshecho: se encoge y desaparece.
+      Object.keys(ui.fx).forEach((k) => {
+        if (k.indexOf('gone-') !== 0) return;
+        const g = ui.fx[k], at = fxAttr(k, 500, 'fx-gone');
+        if (!at || !st.players[g.owner]) return;
+        const i = +k.slice(7), col = PLAYER_COLORS[st.players[g.owner].color];
+        if (k[5] === 'r') {
+          const [a, c] = G.edges[i].vertices.map((v) => G.vertices[v]);
+          const x1 = a.x + (c.x - a.x) * .15, y1 = a.y + (c.y - a.y) * .15, x2 = a.x + (c.x - a.x) * .85, y2 = a.y + (c.y - a.y) * .85;
+          h += '<g' + at + ' aria-hidden="true"><line x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) + '" stroke="#111" stroke-width=".2" stroke-linecap="round"/><line x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) + '" stroke="' + col + '" stroke-width=".13" stroke-linecap="round"/></g>';
+        } else if (g.kind === 'city' && g.back) {
+          // Ciudad deshecha que vuelve a poblado: el poblado ya está dibujado debajo.
+          h += '<g' + at + ' aria-hidden="true">' + piece(G.vertices[i].x, G.vertices[i].y, g.owner, 'city', st.players[g.owner].color) + '</g>';
+        } else h += '<g' + at + ' aria-hidden="true">' + piece(G.vertices[i].x, G.vertices[i].y, g.owner, g.kind, st.players[g.owner].color) + '</g>';
       });
       // Bandoleros
       const rt = G.tiles[st.robber];
@@ -1199,6 +1253,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     if (!ui.undo.length || isGuest() || mode() === 'online') return;
     const e = ui.undo.pop();
     ui.redo.push({ game: ui.game, action: ui.actions[e.n] });
+    ui.fxUndoFrom = ui.game;
     ui.game = e.game; ui.actions.length = e.n; ui.pick = null;
     closeDialog(true);
     autosave(); render(); afterChange();
