@@ -111,8 +111,11 @@ table.facts tr + tr { border-top: 1px dashed var(--line); }
 .res { flex: 1; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 4px; align-items: center; justify-content: center; padding: 2px; border-radius: 8px; font-size: .7rem; }
 .res svg { width: 24px; height: 24px; grid-row: span 2; }
 .res b { font-size: 1.05rem; line-height: 1; }
-#handBtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 6px; }
+#handBtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 6px; }
 #handBtns .grp { display: grid; gap: 4px; grid-template-columns: repeat(var(--n), 1fr); grid-column: span var(--n); align-content: start; }
+/* Separador entre Construir, Comerciar y Turno. */
+#handBtns .grp:nth-child(3) { border-left: 2px solid var(--line); padding-left: 4px; margin-left: -3px; }
+@media (min-width: 900px) { #handBtns .grp:nth-child(2) { border-left: 2px solid var(--line); padding-left: 4px; margin-left: -3px; } }
 #handBtns .grp h4 { grid-column: 1 / -1; margin: 0; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 #boardTools { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; z-index: 4; }
 #boardTools button, #rollBtn { box-shadow: 0 2px 8px rgba(0,0,0,.25); }
@@ -233,13 +236,18 @@ input[type=checkbox] { width: 22px; height: 22px; }
 /* La tecla va como insignia en la esquina del dibujo, para dejar el ancho al nombre. */
 #handBtns .ico kbd { position: absolute; left: -2px; top: -1px; margin: 0; min-width: 1.3em; padding: 0 .2em; font-size: .58rem; line-height: 1.35; background: var(--panel); }
 #handBtns button.primary .ico kbd { background: transparent; }
+#handBtns button { height: 50px; grid-template-rows: 18px 17px; }
+#handBtns .bt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#handBtns button small, #handBtns .cost { height: 17px; margin: 0; align-items: center; line-height: 17px; max-width: 100%; }
 #handBtns .bt { max-width: 100%; font-size: .76rem; letter-spacing: -.015em; }
-#handBtns button.primary .bt { font-size: .72rem; font-weight: 700; letter-spacing: -.03em; }
+#handBtns button.primary .bt, #handBtns [data-act=end] .bt { font-size: .7rem; letter-spacing: -.04em; text-overflow: clip; }
+#handBtns button.primary .bt { font-weight: 700; }
 #handBtns .cost { justify-content: flex-start; margin: 2px 0 0; }
 .act-ico { width: 22px; height: 22px; flex: none; filter: drop-shadow(0 1px 0 rgba(0,0,0,.15)); }
 #handBtns button.off .act-ico { opacity: .45; filter: grayscale(.6); }
 @media (max-width: 599px) {
   #handBtns button { column-gap: 2px; padding: 2px 2px 2px 1px; }
+  #handBtns button small { font-size: .6rem; letter-spacing: -.035em; text-overflow: clip; }
   #handBtns button > .ico { padding: 5px 0 0 3px; }
   .act-ico { width: 20px; height: 20px; }
   #handBtns .cost { gap: 1px; }
@@ -249,7 +257,6 @@ input[type=checkbox] { width: 22px; height: 22px; }
 .cost .mc { width: 11px; height: 15px; border-width: 1px; border-radius: 2px; box-shadow: none; }
 .cost .mc.miss { background: transparent; border: 1.5px dashed var(--c); }
 #handBtns button.off .cost { opacity: 1; }
-@media (max-width: 899px) { #handBtns button small { display: none; } }
 #seats { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
 .seat { position: absolute; pointer-events: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px 6px; min-height: 44px; max-width: 46%; border-radius: 10px; border: 2px solid transparent; background: color-mix(in srgb, var(--panel) 88%, transparent); box-shadow: 0 2px 6px rgba(0,0,0,.2); font-size: .72rem; text-align: left; }
 .seat.turn { border-color: var(--focus); }
@@ -1297,7 +1304,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     { id: 'settlement', key: 'P', label: 'Poblado', cost: 'settlement' },
     { id: 'city', key: 'U', label: 'Ciudad', cost: 'city' },
     { id: 'buy', key: 'R', label: 'Carta', cost: 'card' },
-    { id: 'cards', key: 'G', label: 'Jugar carta' },
+    { id: 'cards', key: 'G', label: 'Jugar', long: 'Jugar carta' },
     { id: 'bank', key: 'B', label: 'Banco' },
     { id: 'offer', key: 'T', label: 'Ofrecer' },
     { id: 'end', key: 'F', label: 'Terminar' },
@@ -1363,8 +1370,14 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       const cls = ((primary ? 'primary' : '') + (s.on ? '' : ' off')).trim();
       const icon = actIcon(id, me !== null && me !== undefined ? PLAYER_COLORS[st.players[me].color] : '#999');
       const cost = b.cost && hand && st.phase !== 'roadBuilding' ? costCards(b.cost, hand) : '';
-      const label = b.cost ? b.label + ': cuesta ' + resList(C.COSTS[b.cost]) + (s.note ? '; ' + s.note : '') : b.label + (s.note ? ': ' + s.note : '');
-      return '<button data-act="' + b.id + '"' + (s.on ? '' : ' aria-disabled="true"') + (cls ? ' class="' + cls + '"' : '') + ' aria-keyshortcuts="' + b.key + '" aria-label="' + esc(label) + '"><span class="ico">' + icon + '<kbd>' + b.key + '</kbd></span><span class="bt">' + b.label + '</span>' + cost + (s.note ? '<small>' + esc(s.note) + '</small>' : '') + '</button>';
+      const name = b.long || b.label;
+      const label = b.cost ? name + ': cuesta ' + resList(C.COSTS[b.cost]) + (s.note ? '; ' + s.note : '') : name + (s.note ? ': ' + s.note : '');
+      // Segunda fila de altura fija: el costo (las cartas ya dicen qué falta) o la nota.
+      // La nota completa queda en el título, en el nombre accesible y en el aviso al tocar.
+      // Si la nota dice algo que las cartas no muestran (sin piezas, sin sitio, gratis), va en lugar del costo.
+      const showNote = s.note && (!cost || !/^falta /.test(s.note));
+      const sub = showNote ? '<small>' + esc(s.note) + '</small>' : cost || '<small>&nbsp;</small>';
+      return '<button data-act="' + b.id + '"' + (s.on ? '' : ' aria-disabled="true"') + (cls ? ' class="' + cls + '"' : '') + ' aria-keyshortcuts="' + b.key + '" aria-label="' + esc(label) + '"' + (s.note ? ' title="' + esc(s.note) + '"' : '') + '><span class="ico">' + icon + '<kbd>' + b.key + '</kbd></span><span class="bt">' + b.label + '</span>' + sub + '</button>';
     };
     $('#handBtns').innerHTML = BTN_GROUPS.map((g) => '<div class="grp" role="group" aria-label="' + g.label + '" style="--n:' + g.ids.length + '"><h4 aria-hidden="true">' + g.label + '</h4>' + g.ids.map(btnHtml).join('') + '</div>').join('');
     $$('#handBtns button').forEach((btn) => { btn.onclick = () => panelAction(btn.dataset.act); });
@@ -1396,7 +1409,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const bs = buttonState(st, me);
     if (bs[id] && !bs[id].on) {
       const b = BTN.find((x) => x.id === id);
-      if (bs[id].note || bs[id].tip) toast(b.label + ': ' + (bs[id].note || bs[id].tip) + '.');
+      if (bs[id].note || bs[id].tip) toast((b.long || b.label) + ': ' + (bs[id].note || bs[id].tip) + '.');
       return;
     }
     switch (id) {
