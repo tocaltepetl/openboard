@@ -1,0 +1,64 @@
+# Contract: protocolo en línea (proto 1)
+
+Topología en estrella: el **anfitrión** tiene el `Game` verdadero y los **invitados** solo mandan
+intenciones. El transporte (PeerJS, sala de claude.ai o `BroadcastChannel`) es intercambiable
+detrás de la interfaz `net` de Rebote: `emit(topic, data)`, `on(topic, fn)`, `peers()`,
+`onPeers(fn)` y `leave()`.
+
+Id de sala en PeerJS: `comarca-v1-<CÓDIGO>`, donde el código tiene 4 símbolos de
+`SEED_ALPHABET`.
+
+## Mensajes
+
+Todos son objetos JSON con `{ t, proto: 1, ... }`. Tamaño máximo aceptado: 64 KB. Lo que tenga un
+`proto` distinto se contesta con `{t:"error", code:"proto"}` y se ignora.
+
+### Invitado → anfitrión
+
+| `t` | Campos | Efecto |
+|---|---|---|
+| `hello` | `name` (1–20), `token` (16 a 32 caracteres `[A-Za-z0-9]`), `version` (versión del juego) | Si el `token` coincide con un puesto, se reconecta. Si no, ocupa un puesto libre en el lobby. Si la partida ya empezó y no hay puesto, entra como espectador. |
+| `intent` | `seq` (int, crece), `action` (Action del núcleo, **sin** `seat`) | El anfitrión pone `seat` = el puesto de quien envía (nunca lo toma del mensaje), valida con `validate` y aplica. Si es inválida, contesta `reject`. |
+| `ping` | — | Mantiene `lastSeen`. |
+| `bye` | — | Marca desconectado. |
+
+### Anfitrión → invitado
+
+| `t` | Campos | Notas |
+|---|---|---|
+| `welcome` | `seat` (o `null` para espectador), `room`, `players` (lista pública) | |
+| `lobby` | `players`, `config` | Antes de empezar. |
+| `state` | `rev` (int, crece), `view` (`view(state, seat)`), `last` (eventos nuevos redactados) | Solo cuando cambia, agrupado a ≤ 5/s, y además cada 5 s como latido. El invitado descarta `rev` ≤ el último recibido. **No** incluye la semilla ni `rng` hasta `ended`. |
+| `reject` | `seq`, `code` (ErrorCode) | El invitado muestra un toast. Su vista no cambia. |
+| `presence` | `seats: [{connected, name}]` | |
+| `closed` | `reason` | El anfitrión cerró la sala. El invitado muestra un aviso y guarda la última vista en local. |
+| `error` | `code` | `proto`, `full`, `bad-message`. |
+
+## Validación en el anfitrión (cada mensaje)
+
+1. Que sea un objeto con `t` conocido, `proto === 1`, tamaño ≤ 64 KB y campos de los tipos y
+   rangos de la tabla.
+2. Que el remitente esté asociado a un puesto (por id de conexión, tras `hello`).
+3. `intent.action.type` debe estar en la lista de acciones del núcleo, sin `timeoutSkip` (solo la
+   emite el anfitrión).
+4. `validate(state, {...action, seat})` debe dar `null`.
+5. Si cualquier paso falla, se ignora (y se contesta `reject`/`error`) y el estado no cambia.
+
+## Tiempos y reconexión
+
+- El invitado manda `ping` cada 3 s y cuenta como desconectado tras 10 s sin mensajes.
+- Si el puesto **en turno** sigue desconectado 60 s, el anfitrión aplica
+  `timeoutSkip{target}`, que termina el turno. Si ese puesto debe **descartar**, descarta
+  automáticamente de forma determinista (de los recursos de los que más tiene, sin consumir
+  `rng`). Si tiene una **oferta** pendiente, cuenta como rechazo.
+- Al reconectar con el mismo `token`, recibe `welcome` y un `state` completo de inmediato
+  (SC-007: < 10 s).
+- Si se va el anfitrión, cada invitado conserva la última vista. No hay migración de anfitrión
+  (fuera de alcance), pero el anfitrión puede volver a abrir la sala con la misma partida
+  guardada y los invitados se reconectan con su token.
+
+## Seguridad
+
+- Nunca se ejecuta ni se interpreta como HTML nada de lo recibido. Los nombres se muestran con
+  `textContent`.
+- Cada vista que recibe un invitado es la de **su** puesto. Las manos ajenas solo van como conteo.
