@@ -37,7 +37,7 @@ llevan [P] entre sí; sí lo llevan las pruebas, que van en archivos separados.
 **Purpose**: Esqueleto del proyecto y herramientas de prueba
 
 - [X] T001 Crear `core.js` como fábrica autocontenida `function ComarcaCoreFactory(){ … return api; }` con doble export (`window.ComarcaCore` y `module.exports`) y `api.source = ComarcaCoreFactory.toString()` para el Worker (research R9), sin DOM, red, `localStorage`, `Date` ni `Math.random`, en core.js
-- [ ] T002 [P] Crear `index.html` vacío con `<!DOCTYPE html>`, `lang="es"`, viewport móvil, bloques `<style>` y `<script>` internos, carga de `core.js` y contenedores de pantallas Inicio / Jugar / Diseñar / Reglas, en index.html
+- [X] T002 [P] Crear `index.html` vacío con `<!DOCTYPE html>`, `lang="es"`, viewport móvil, bloques `<style>` y `<script>` internos, carga de `core.js` y contenedores de pantallas Inicio / Jugar / Diseñar / Reglas, en index.html
 - [X] T003 [P] Crear `package.json` mínimo sin dependencias con scripts `check` (`node --check core.js && for f in tests/*.js; do node --check "$f"; done && node tests/check-inline.js`), `test` (`node --test`) y `smoke` (`bash tests/smoke.sh`), en package.json
 - [X] T004 [P] Crear `tests/helpers.js` con: carga de `core.js`, configuración estándar de 3 y 4 jugadores, semilla fija, tablero fijo conocido y ayudante `play(state, ...actions)` que falla la prueba si alguna acción da `ok:false`, en tests/helpers.js
 - [X] T005 [P] Crear la carpeta `tests/fixtures/` con un `README.md` que explica que ahí van archivos de muestra de versiones anteriores para las migraciones (contracts/formats.md §5), en tests/fixtures/README.md
@@ -71,11 +71,11 @@ armazón visual de la interfaz. Todas las historias dependen de esto.
 
 ### Armazón de la interfaz
 
-- [ ] T017 [P] Escribir el CSS base: variables de tema claro y oscuro (`prefers-color-scheme` y preferencia manual), tipografía, botones ≥ 44 px, foco visible, `prefers-reduced-motion`, diseño de celular vertical a 360 px con panel de mano fijo abajo y cajón de registro, y diseño de escritorio, en index.html
-- [ ] T018 Crear la tabla `TEXTOS` en español con nombres del tema (recursos, cartas «Alguacil», «Escritura», «Cuadrilla de caminos», «Buena cosecha», «Acaparador», títulos, bandoleros) y la traducción de cada `ErrorCode` a un texto de toast (research R13), en index.html
-- [ ] T019 Implementar el sistema de toasts tipo chat abajo a la izquierda, con `role="status"`, que nunca usa `alert` y muestra nombres con `textContent`, en index.html
-- [ ] T020 Implementar el dibujo SVG del tablero desde `GEOMETRY` y `Game.board`: `viewBox` en unidades de casilla, casillas con color + patrón + icono por recurso, fichas de número con puntos de probabilidad y 6/8 resaltados, puertos con su tasa, bandoleros, caminos y poblados/ciudades con color + letra A–D + forma por jugador (data-model.md `Player.color`), en index.html
-- [ ] T021 Implementar la navegación entre pantallas (Inicio / Jugar / Diseñar / Reglas) y el selector de tema en Inicio, en index.html
+- [X] T017 [P] Escribir el CSS base: variables de tema claro y oscuro (`prefers-color-scheme` y preferencia manual), tipografía, botones ≥ 44 px, foco visible, `prefers-reduced-motion`, diseño de celular vertical a 360 px con panel de mano fijo abajo y cajón de registro, y diseño de escritorio, en index.html
+- [X] T018 Crear la tabla `TEXTOS` en español con nombres del tema (recursos, cartas «Alguacil», «Escritura», «Cuadrilla de caminos», «Buena cosecha», «Acaparador», títulos, bandoleros) y la traducción de cada `ErrorCode` a un texto de toast (research R13), en index.html
+- [X] T019 Implementar el sistema de toasts tipo chat abajo a la izquierda, con `role="status"`, que nunca usa `alert` y muestra nombres con `textContent`, en index.html
+- [X] T020 Implementar el dibujo SVG del tablero desde `GEOMETRY` y `Game.board`: `viewBox` en unidades de casilla, casillas con color + patrón + icono por recurso, fichas de número con puntos de probabilidad y 6/8 resaltados, puertos con su tasa, bandoleros, caminos y poblados/ciudades con color + letra A–D + forma por jugador (data-model.md `Player.color`), en index.html
+- [X] T021 Implementar la navegación entre pantallas (Inicio / Jugar / Diseñar / Reglas) y el selector de tema en Inicio, en index.html
 
 **Checkpoint**: El núcleo crea partidas y tableros válidos, las pruebas de geometría y tablero
 pasan y la interfaz dibuja un tablero al azar.
@@ -116,18 +116,18 @@ computadora; el juego aplica todas las reglas y declara al ganador correcto (qui
 
 ### Implementation for User Story 1 (interfaz)
 
-- [ ] T038 [US1] Pantalla «Nueva partida en una pantalla»: 3 o 4 jugadores, nombres de 1 a 20 caracteres y colores distintos (data-model.md `Player.name`, `Player.color`), semilla nueva con `crypto.getRandomValues` → `newSeed`, y arranque con `newGame`, en index.html
-- [ ] T039 [US1] Bucle de juego de la UI: un solo `dispatch(action)` que llama a `apply`, guarda el estado, redibuja y muestra el `ErrorCode` traducido en un toast si falla; la UI nunca decide reglas (principio I), en index.html
-- [ ] T040 [US1] Barra de estado siempre visible (FR-020): de quién es el turno, la fase, los puntos públicos, las cartas por jugador, los últimos dados y el registro de eventos legible desde `Game.log`, en index.html
-- [ ] T041 [US1] Resaltar en el SVG los `targets()` de la acción elegida con objetivos táctiles invisibles ≥ 44 px a 360 px, para la colocación inicial, construir y mover bandoleros, en index.html
-- [ ] T042 [US1] Panel de mano y acciones: recursos con iconos, botones Tirar / Camino / Poblado / Ciudad / Carta / Terminar turno habilitados según `legalActions`, y en los deshabilitados el texto de lo que falta según `missing()` (US1-4), en index.html
-- [ ] T043 [US1] Diálogos del 7: descarte por jugador (pasando el dispositivo, sin confirmar hasta sumar lo exacto), elegir víctima del robo y aviso del recurso robado solo al ladrón, en index.html
-- [ ] T044 [US1] Diálogos de cartas de gremio: lista de jugables y nuevas (no jugables) con nombres de `TEXTOS`, elegir 2 recursos para «Buena cosecha», 1 recurso para «Acaparador» y flujo de 2 caminos gratis, en index.html
-- [ ] T045 [US1] Pantalla «Pasa a X» que oculta la mano al pasar el turno hasta que el siguiente jugador confirma (FR-019), en index.html
-- [ ] T046 [US1] Deshacer y rehacer local: pila de instantáneas de 300 como máximo que se vacía tras cualquier acción con `ACTION_REVEALS` verdadero o de otro asiento, con botones y teclas Z / Mayús+Z, desactivado en línea (FR-022, research R6), en index.html
-- [ ] T047 [US1] Teclado (SC-005): flechas para recorrer los sitios válidos resaltados, Enter para confirmar, D tirar, F terminar turno, 1–5 elegir recurso en diálogos, Esc cerrar diálogo, con foco visible y el número de tecla visible junto a cada opción de los diálogos y del panel de mano (guía, «Interfaz»), en index.html
-- [ ] T048 [US1] Pantalla de fin: ganador y desglose de puntos de todos (US1-5) con botón de nueva partida, en index.html
-- [ ] T049 [US1] Pantalla «Reglas» corta en español con un ejemplo de turno (FR-024), accesible desde Inicio y desde la partida, en index.html
+- [X] T038 [US1] Pantalla «Nueva partida en una pantalla»: 3 o 4 jugadores, nombres de 1 a 20 caracteres y colores distintos (data-model.md `Player.name`, `Player.color`), semilla nueva con `crypto.getRandomValues` → `newSeed`, y arranque con `newGame`, en index.html
+- [X] T039 [US1] Bucle de juego de la UI: un solo `dispatch(action)` que llama a `apply`, guarda el estado, redibuja y muestra el `ErrorCode` traducido en un toast si falla; la UI nunca decide reglas (principio I), en index.html
+- [X] T040 [US1] Barra de estado siempre visible (FR-020): de quién es el turno, la fase, los puntos públicos, las cartas por jugador, los últimos dados y el registro de eventos legible desde `Game.log`, en index.html
+- [X] T041 [US1] Resaltar en el SVG los `targets()` de la acción elegida con objetivos táctiles invisibles ≥ 44 px a 360 px, para la colocación inicial, construir y mover bandoleros, en index.html
+- [X] T042 [US1] Panel de mano y acciones: recursos con iconos, botones Tirar / Camino / Poblado / Ciudad / Carta / Terminar turno habilitados según `legalActions`, y en los deshabilitados el texto de lo que falta según `missing()` (US1-4), en index.html
+- [X] T043 [US1] Diálogos del 7: descarte por jugador (pasando el dispositivo, sin confirmar hasta sumar lo exacto), elegir víctima del robo y aviso del recurso robado solo al ladrón, en index.html
+- [X] T044 [US1] Diálogos de cartas de gremio: lista de jugables y nuevas (no jugables) con nombres de `TEXTOS`, elegir 2 recursos para «Buena cosecha», 1 recurso para «Acaparador» y flujo de 2 caminos gratis, en index.html
+- [X] T045 [US1] Pantalla «Pasa a X» que oculta la mano al pasar el turno hasta que el siguiente jugador confirma (FR-019), en index.html
+- [X] T046 [US1] Deshacer y rehacer local: pila de instantáneas de 300 como máximo que se vacía tras cualquier acción con `ACTION_REVEALS` verdadero o de otro asiento, con botones y teclas Z / Mayús+Z, desactivado en línea (FR-022, research R6), en index.html
+- [X] T047 [US1] Teclado (SC-005): flechas para recorrer los sitios válidos resaltados, Enter para confirmar, D tirar, F terminar turno, 1–5 elegir recurso en diálogos, Esc cerrar diálogo, con foco visible y el número de tecla visible junto a cada opción de los diálogos y del panel de mano (guía, «Interfaz»), en index.html
+- [X] T048 [US1] Pantalla de fin: ganador y desglose de puntos de todos (US1-5) con botón de nueva partida, en index.html
+- [X] T049 [US1] Pantalla «Reglas» corta en español con un ejemplo de turno (FR-024), accesible desde Inicio y desde la partida, en index.html
 
 **Checkpoint**: Se juega una partida local completa (sin comercio) y `node --test` pasa para
 setup, turn, build, cards, scoring, undo y view.
@@ -152,8 +152,8 @@ recursos cambian; otro jugador con puerto 2:1 cambia con el banco (quickstart §
 - [X] T052 [US2] Implementar `bankTrade {give, get}` con la tasa de `bankRate`, en fase `main`, en core.js
 - [X] T053 [US2] Implementar `offerTrade`, `respondTrade`, `confirmTrade` y `cancelTrade` sobre `Game.offer` (data-model.md `Offer.id`, `Offer.from`, `Offer.to`, `Offer.give`, `Offer.get`, `Offer.responses`, «Validación» de Offer), con una sola oferta abierta y cancelación al construir, comprar o terminar el turno (research R5), en core.js
 - [X] T054 [US2] Agregar a `legalActions` las plantillas de comercio `{type:"offerTrade", choose:…}`, `bankTrade` concretos y `respondTrade` para los rivales con oferta pendiente, en core.js
-- [ ] T055 [US2] Panel de comercio con el banco: elegir qué dar y qué recibir mostrando la tasa de cada recurso, en index.html
-- [ ] T056 [US2] Panel de oferta a jugadores: armar `give`/`get`, elegir destinatario o «todos», pantalla «Pasa el dispositivo a X» para que cada rival acepte, rechace o contraoferte, y lista de respuestas para que el jugador en turno confirme con quién o cancele, en index.html
+- [X] T055 [US2] Panel de comercio con el banco: elegir qué dar y qué recibir mostrando la tasa de cada recurso, en index.html
+- [X] T056 [US2] Panel de oferta a jugadores: armar `give`/`get`, elegir destinatario o «todos», pantalla «Pasa el dispositivo a X» para que cada rival acepte, rechace o contraoferte, y lista de respuestas para que el jugador en turno confirme con quién o cancele, en index.html
 
 **Checkpoint**: US1 y US2 juntas dan el juego de mesa completo en una pantalla.
 
@@ -178,9 +178,9 @@ hacen jugadas ilegales y la partida termina (quickstart §2.4).
 - [X] T060 [US3] Implementar `aiDecide(view, seat, "easy", rngSeed)`: prioridades simples ciudad > poblado > carta > camino, colocación al azar ponderada por producción; siempre elige de `legalActions` o llena una plantilla que pasa `validate` (research R9), en core.js
 - [X] T061 [US3] Implementar `aiDecide(view, seat, "normal", rngSeed)`: colocación por valor, plan de objetivo con cambios al banco y puerto, bandoleros al rival con más puntos sin tocar sus casillas, descarte de lo que menos sirve, cartas de gremio cuando convienen, en core.js
 - [X] T062 [US3] Implementar `aiRespondTrade(view, seat, level, offer)` (fácil: acepta si no lo deja sin su siguiente construcción; normal: si mejora su distancia al objetivo y el ofertante tiene < 8 puntos) (depende de US2), en core.js
-- [ ] T063 [US3] Pantalla «Contra la computadora»: 1 humano + 2 o 3 rivales con `Player.kind = "ai"` y `Player.aiLevel` (data-model.md `Player.kind`, `Player.aiLevel`), nivel elegible, en index.html
-- [ ] T064 [US3] Worker de IA creado con `Blob` desde `ComarcaCore.source`, con caída al hilo principal si `Worker` falla; indicador «X está pensando…» con botón de cancelar que hace la jugada segura por defecto (research R9), en index.html
-- [ ] T065 [US3] Bucle de turno automático: aplica las acciones de la IA de una en una con pausas visibles de ~400 ms (instantáneas con `prefers-reduced-motion`) y turno total ≤ 2 s (SC-004); cada acción queda en el registro; las ofertas del humano se responden con `aiRespondTrade`; los descartes de la IA tras un 7 se resuelven sin pasar el dispositivo, en index.html
+- [X] T063 [US3] Pantalla «Contra la computadora»: 1 humano + 2 o 3 rivales con `Player.kind = "ai"` y `Player.aiLevel` (data-model.md `Player.kind`, `Player.aiLevel`), nivel elegible, en index.html
+- [X] T064 [US3] Worker de IA creado con `Blob` desde `ComarcaCore.source`, con caída al hilo principal si `Worker` falla; indicador «X está pensando…» con botón de cancelar que hace la jugada segura por defecto (research R9), en index.html
+- [X] T065 [US3] Bucle de turno automático: aplica las acciones de la IA de una en una con pausas visibles de ~400 ms (instantáneas con `prefers-reduced-motion`) y turno total ≤ 2 s (SC-004); cada acción queda en el registro; las ofertas del humano se responden con `aiRespondTrade`; los descartes de la IA tras un 7 se resuelven sin pasar el dispositivo, en index.html
 
 **Checkpoint**: Se puede jugar solo contra la computadora y la simulación masiva pasa.
 
@@ -205,11 +205,11 @@ navegador a mitad de partida y al volver sigue donde estaba (quickstart §2.5).
 - [X] T069 [US4] Implementar `migrate(obj, format)` con una cadena de migraciones por formato y el error `"version-futura"` (contracts/formats.md §5), en core.js
 - [X] T070 [US4] Implementar `encodeSave({seed, config, board, actions, snapshot})` y `decodeSave(text)`: `try` sobre `JSON.parse`, `format === "comarca-partida"`, tope de 2 MB, `migrate`, validación de forma (data-model.md `Game.seed`, `Game.config`, `Player.name`, `Player.color`, `Board.tiles` vía `validateBoard`), ≤ 20 000 acciones, y nueva partida que vuelve a jugar cada acción con `apply`, deteniéndose en la primera inválida (contracts/formats.md §2, research R7), en core.js
 - [X] T070a [US4] Implementar `encodePrefs(prefs)` y `decodePrefs(text)` puros (contracts/formats.md §4, data-model.md «Ranuras de guardado»): `try` sobre `JSON.parse`, `migrate`, cada campo inválido se reemplaza por su valor por defecto y nunca lanza, en core.js
-- [ ] T071 [US4] Capa de almacenamiento de la UI con `try` en cada acceso a `localStorage` y las claves `comarca-partida-v1`, `comarca-ajena-v1` y `comarca-prefs-v1`; preferencias analizadas con `decodePrefs` del núcleo (contracts/formats.md §4), en index.html
-- [ ] T072 [US4] Autoguardado tras cada acción (registro de acciones + `snapshot`) y reanudación al cargar la página (US4-2), en index.html
-- [ ] T073 [US4] Al cargar, leer el `hash` con `decodeUrl`: si es inválido, toast «El enlace no es válido; se abrió tu partida»; si la semilla ≠ la propia, diálogo «Empezar partida nueva con el tablero K7PQ3M» que usa la ranura `comarca-ajena-v1` sin tocar `comarca-partida-v1` (US4-3, FR-028); actualizar el `hash` al empezar partida, en index.html
-- [ ] T074 [US4] Botón «Copiar enlace» con `navigator.clipboard.writeText` y respaldo de campo seleccionable (FR-027), en index.html
-- [ ] T075 [US4] Guardar partida como archivo `comarca-<SEMILLA>-turno-<N>.json` y abrir `.json` con `decodeSave`, mostrando toast en error y ofreciendo abrir hasta el último punto válido con la advertencia `acciones-invalidas`, sin tocar la partida actual si se cancela, en index.html
+- [X] T071 [US4] Capa de almacenamiento de la UI con `try` en cada acceso a `localStorage` y las claves `comarca-partida-v1`, `comarca-ajena-v1` y `comarca-prefs-v1`; preferencias analizadas con `decodePrefs` del núcleo (contracts/formats.md §4), en index.html
+- [X] T072 [US4] Autoguardado tras cada acción (registro de acciones + `snapshot`) y reanudación al cargar la página (US4-2), en index.html
+- [X] T073 [US4] Al cargar, leer el `hash` con `decodeUrl`: si es inválido, toast «El enlace no es válido; se abrió tu partida»; si la semilla ≠ la propia, diálogo «Empezar partida nueva con el tablero K7PQ3M» que usa la ranura `comarca-ajena-v1` sin tocar `comarca-partida-v1` (US4-3, FR-028); actualizar el `hash` al empezar partida, en index.html
+- [X] T074 [US4] Botón «Copiar enlace» con `navigator.clipboard.writeText` y respaldo de campo seleccionable (FR-027), en index.html
+- [X] T075 [US4] Guardar partida como archivo `comarca-<SEMILLA>-turno-<N>.json` y abrir `.json` con `decodeSave`, mostrando toast en error y ofreciendo abrir hasta el último punto válido con la advertencia `acciones-invalidas`, sin tocar la partida actual si se cancela, en index.html
 
 **Checkpoint**: La partida sobrevive a recargas, se comparte por enlace y se mueve como archivo.
 
@@ -233,12 +233,12 @@ completa; uno se desconecta y vuelve sin romperla (quickstart §2.7).
 - [X] T078 [US5] Implementar la acción `timeoutSkip {target}` según contracts/net-protocol.md «Tiempos y reconexión», en core.js
 - [X] T079 [US5] Implementar `parseNetMessage(obj)` puro que valida la forma, los tipos y los rangos de cada mensaje de las tablas de contracts/net-protocol.md (sin tocar la red), en core.js
 - [X] T079a [US5] Implementar `encodeCopy(view, room)` y `decodeCopy(text)`, que valida la forma de la copia del invitado (`migrate`, `validateBoard` no estricto, rangos de la `View`) y nunca lanza (contracts/formats.md §6), en core.js
-- [ ] T080 [US5] Capa `net` intercambiable (`emit`, `on`, `peers`, `onPeers`, `leave`) con tres transportes en orden: PeerJS 1.5.x cargado bajo demanda por CDN con id `comarca-v1-<CÓDIGO>`, sala de claude.ai si existe, y `BroadcastChannel` con `?net=local` o en `file://` (research R10), en index.html
-- [ ] T081 [US5] Pantalla «En línea»: crear sala con código de 4 símbolos de `SEED_ALPHABET` o entrar escribiendo el código; lobby con lista de jugadores; estado de sala en `Room` (data-model.md `Room.code`, `Room.role`, `Room.seats`, `Room.proto`), en index.html
-- [ ] T082 [US5] Lado anfitrión: asociar conexión → puesto tras `hello` (token de puesto, reconexión o espectador), recibir `intent`, poner `seat` desde la conexión, validar con `parseNetMessage` + `validate`, aplicar o contestar `reject`; mandar `state` con `view(state, seat)` por puesto, agrupado a ≤ 5/s y latido cada 5 s, sin semilla ni `rng` hasta `ended`, y `presence` (US5-1, US5-2, US5-4), en index.html
-- [ ] T083 [US5] Lado invitado: `hello` con token guardado en `comarca-token-v1` (en `sessionStorage` con `?net=local`, para que cada pestaña sea un jugador; data-model.md «Ranuras de guardado»), `ping` cada 3 s, enviar `intent` con `seq`, descartar `state` con `rev` viejo, dibujar desde la `View` recibida, mostrar `reject` como toast, y sin deshacer, en index.html
-- [ ] T084 [US5] Presencia y tiempos en el anfitrión: desconectado tras 10 s sin mensajes; si el puesto en turno sigue desconectado 60 s, aplicar `timeoutSkip`; al volver con el mismo token, `welcome` + `state` completo de inmediato (US5-3, SC-007), en index.html
-- [ ] T085 [US5] Cierre de sala: el anfitrión manda `closed`; el invitado muestra aviso claro y guarda la última vista en `comarca-copia-v1` con `encodeCopy`, que solo se puede ver desde «Ver la última partida en línea» (tablero final y registro, sin retomarla); el anfitrión puede reabrir la sala desde su partida guardada y los invitados se reconectan con su token, en index.html
+- [X] T080 [US5] Capa `net` intercambiable (`emit`, `on`, `peers`, `onPeers`, `leave`) con tres transportes en orden: PeerJS 1.5.x cargado bajo demanda por CDN con id `comarca-v1-<CÓDIGO>`, sala de claude.ai si existe, y `BroadcastChannel` con `?net=local` o en `file://` (research R10), en index.html
+- [X] T081 [US5] Pantalla «En línea»: crear sala con código de 4 símbolos de `SEED_ALPHABET` o entrar escribiendo el código; lobby con lista de jugadores; estado de sala en `Room` (data-model.md `Room.code`, `Room.role`, `Room.seats`, `Room.proto`), en index.html
+- [X] T082 [US5] Lado anfitrión: asociar conexión → puesto tras `hello` (token de puesto, reconexión o espectador), recibir `intent`, poner `seat` desde la conexión, validar con `parseNetMessage` + `validate`, aplicar o contestar `reject`; mandar `state` con `view(state, seat)` por puesto, agrupado a ≤ 5/s y latido cada 5 s, sin semilla ni `rng` hasta `ended`, y `presence` (US5-1, US5-2, US5-4), en index.html
+- [X] T083 [US5] Lado invitado: `hello` con token guardado en `comarca-token-v1` (en `sessionStorage` con `?net=local`, para que cada pestaña sea un jugador; data-model.md «Ranuras de guardado»), `ping` cada 3 s, enviar `intent` con `seq`, descartar `state` con `rev` viejo, dibujar desde la `View` recibida, mostrar `reject` como toast, y sin deshacer, en index.html
+- [X] T084 [US5] Presencia y tiempos en el anfitrión: desconectado tras 10 s sin mensajes; si el puesto en turno sigue desconectado 60 s, aplicar `timeoutSkip`; al volver con el mismo token, `welcome` + `state` completo de inmediato (US5-3, SC-007), en index.html
+- [X] T085 [US5] Cierre de sala: el anfitrión manda `closed`; el invitado muestra aviso claro y guarda la última vista en `comarca-copia-v1` con `encodeCopy`, que solo se puede ver desde «Ver la última partida en línea» (tablero final y registro, sin retomarla); el anfitrión puede reabrir la sala desde su partida guardada y los invitados se reconectan con su token, en index.html
 
 **Checkpoint**: Partida en línea completa con validación en el anfitrión y reconexión.
 
@@ -260,9 +260,9 @@ el mismo tablero en otro navegador (quickstart §2.8).
 
 - [X] T087 [US6] Implementar `boardWarnings(board)` y aceptar `board` con `Board.origin = "custom"` en `newGame` (data-model.md `Board.origin`, `Board.tiles`, `Board.ports`), en core.js
 - [X] T088 [US6] Implementar `encodeBoardFile(board, name)` y `decodeBoardFile(text)` con `format === "comarca-tablero"`, nombre de 1 a 20 caracteres, `validateBoard(…, {strict:false})` y las advertencias, más `encodeBoardLibrary(lib)` y `decodeBoardLibrary(text)` para `comarca-tableros-v1`, que descartan las entradas inválidas sin perder las válidas (contracts/formats.md §3), en core.js
-- [ ] T089 [US6] Pantalla «Diseñar»: partir de un tablero al azar o vacío; tocar o usar teclado sobre una casilla para elegir tipo y número, y sobre un puerto para elegir tipo; ver las advertencias de `boardWarnings` en vivo (US6-1), en index.html
-- [ ] T090 [US6] Biblioteca de tableros en `localStorage["comarca-tableros-v1"]` con autoguardado de cada cambio, lista con nombre y fecha, renombrar y borrar (con confirmación propia, sin `confirm`), en index.html
-- [ ] T091 [US6] Exportar e importar tableros como `.json` con `decodeBoardFile` y toast en error; botón «Jugar con este tablero» que avisa (sin impedir) si hay advertencias (US6-2) y crea la partida con `board`; abrir Diseñar con `#…&modo=diseñar`, en index.html
+- [X] T089 [US6] Pantalla «Diseñar»: partir de un tablero al azar o vacío; tocar o usar teclado sobre una casilla para elegir tipo y número, y sobre un puerto para elegir tipo; ver las advertencias de `boardWarnings` en vivo (US6-1), en index.html
+- [X] T090 [US6] Biblioteca de tableros en `localStorage["comarca-tableros-v1"]` con autoguardado de cada cambio, lista con nombre y fecha, renombrar y borrar (con confirmación propia, sin `confirm`), en index.html
+- [X] T091 [US6] Exportar e importar tableros como `.json` con `decodeBoardFile` y toast en error; botón «Jugar con este tablero» que avisa (sin impedir) si hay advertencias (US6-2) y crea la partida con `board`; abrir Diseñar con `#…&modo=diseñar`, en index.html
 
 **Checkpoint**: Todas las historias funcionan por separado.
 
@@ -272,9 +272,9 @@ el mismo tablero en otro navegador (quickstart §2.8).
 
 **Purpose**: Calidad, accesibilidad, rendimiento y validación final
 
-- [ ] T092 Modo `?humo=1` en la UI: partida de 3 IA fáciles con semilla fija, sin animación, hasta terminar o 400 acciones; `window.onerror` y `console.error` envuelto cuentan errores; escribe `data-humo="ok|fallo"` y `data-errores="N"` en `<body>` (research R12), en index.html
-- [ ] T092a Modo `?humo=red`: transporte `memoria` en la capa `net` (anfitrión y 2 invitados IA en la misma página); a mitad de partida desconecta un invitado 3 s, lo reconecta con su token y comprueba que recupera su puesto y su mano en < 10 s (SC-007), que se aplica `timeoutSkip` si pasa de 60 s de tiempo virtual y que la partida termina sin errores (guía, checklist «reconexión probada»), en index.html
-- [ ] T093 [P] Script de humo que ejecuta `chromium --headless --virtual-time-budget=20000 --dump-dom "file://…/index.html?humo=1"` y falla si no encuentra `data-humo="ok"` y `data-errores="0"`; repite la comprobación con `?humo=red`, en tests/smoke.sh
+- [X] T092 Modo `?humo=1` en la UI: partida de 3 IA fáciles con semilla fija, sin animación, hasta terminar o 400 acciones; `window.onerror` y `console.error` envuelto cuentan errores; escribe `data-humo="ok|fallo"` y `data-errores="N"` en `<body>` (research R12), en index.html
+- [X] T092a Modo `?humo=red`: transporte `memoria` en la capa `net` (anfitrión y 2 invitados IA en la misma página); a mitad de partida desconecta un invitado 3 s, lo reconecta con su token y comprueba que recupera su puesto y su mano en < 10 s (SC-007), que se aplica `timeoutSkip` si pasa de 60 s de tiempo virtual y que la partida termina sin errores (guía, checklist «reconexión probada»), en index.html
+- [X] T093 [P] Script de humo que ejecuta `chromium --headless --virtual-time-budget=20000 --dump-dom "file://…/index.html?humo=1"` y falla si no encuentra `data-humo="ok"` y `data-errores="0"`; repite la comprobación con `?humo=red`, en tests/smoke.sh
 - [ ] T094 Revisión de accesibilidad: `aria-label` en botones de solo icono, `aria-live` en toasts y registro, contraste AA en los dos temas, jugadores distinguibles en escala de grises (letra y forma), sin dependencias de hover (principio VI), en index.html
 - [ ] T095 Revisión a 360 px en vertical y en escritorio: objetivos ≥ 44 px, panel de mano, cajón del registro y diálogos sin desbordes (SC-005), en index.html
 - [X] T096 [P] Prueba de rendimiento: 1 acción `apply` + `legalActions` < 5 ms de media; volver a jugar una partida de ~800 acciones con `decodeSave` < 100 ms; `aiDecide` < 20 ms de media (plan «Performance Goals»), en tests/perf.test.js

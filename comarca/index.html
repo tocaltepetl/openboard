@@ -1,0 +1,2241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Comarca</title>
+<style>
+:root {
+  --bg: #f4efe4; --panel: #fffaf0; --ink: #23201a; --muted: #5e574a; --line: #cfc4ad;
+  --accent: #1f5f8b; --accent-ink: #fff; --danger: #a3261b; --ok: #2f6b2f; --sea: #9cc9d9; --sea2: #86b8ca;
+  --focus: #e0a000; --shadow: 0 2px 8px rgba(0,0,0,.15); --toast: #23201a; --toast-ink: #fffaf0;
+  --hit: rgba(224,160,0,.30); --hit-line: #a36c00;
+  --p0: #c0392b; --p1: #2a62b8; --p2: #efe6cf; --p3: #e07b12;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+}
+[data-theme="dark"] {
+  --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
+  --accent: #6fb3e6; --accent-ink: #0d1b26; --danger: #ff8a7a; --ok: #8fd18f; --sea: #1d3b4a; --sea2: #234757;
+  --focus: #ffc533; --toast: #ece7dc; --toast-ink: #17191c; --hit: rgba(255,197,51,.28); --hit-line: #ffc533;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="auto"] {
+    --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
+    --accent: #6fb3e6; --accent-ink: #0d1b26; --danger: #ff8a7a; --ok: #8fd18f; --sea: #1d3b4a; --sea2: #234757;
+    --focus: #ffc533; --toast: #ece7dc; --toast-ink: #17191c; --hit: rgba(255,197,51,.28); --hit-line: #ffc533;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+body { font-size: 16px; line-height: 1.4; -webkit-text-size-adjust: 100%; }
+h1, h2, h3 { line-height: 1.15; margin: .4em 0; }
+button, select, input { font: inherit; color: inherit; }
+button {
+  min-height: 44px; min-width: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--panel); cursor: pointer; touch-action: manipulation;
+}
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+button.danger { color: var(--danger); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible, a:focus-visible {
+  outline: 3px solid var(--focus); outline-offset: 2px;
+}
+input, select { min-height: 44px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); }
+a { color: var(--accent); }
+kbd, .key {
+  display: inline-block; min-width: 1.4em; padding: 0 .3em; border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 4px; font: 600 .75em/1.5 ui-monospace, monospace; text-align: center; color: var(--muted); margin-right: .3em;
+}
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.hidden { display: none !important; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.col { display: flex; flex-direction: column; gap: 8px; }
+.muted { color: var(--muted); }
+.screen { min-height: 100%; }
+.wrap { max-width: 720px; margin: 0 auto; padding: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow); }
+
+/* Inicio */
+#home .title { font-size: 2.4rem; letter-spacing: .02em; margin-top: .6em; }
+#home .menu { display: grid; gap: 10px; grid-template-columns: 1fr; margin: 18px 0; }
+#home .menu button { text-align: left; padding: 12px 16px; font-size: 1.05rem; }
+@media (min-width: 560px) { #home .menu { grid-template-columns: 1fr 1fr; } }
+
+/* Jugar */
+#play { display: grid; grid-template-rows: auto 1fr auto; height: 100vh; height: 100dvh; }
+#topbar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
+#topbar .status { flex: 1; min-width: 0; font-size: .95rem; }
+#topbar .status b { white-space: nowrap; }
+#dice { display: inline-flex; gap: 4px; vertical-align: middle; }
+.die { width: 26px; height: 26px; border-radius: 6px; border: 1.5px solid var(--ink); display: inline-grid; place-items: center; font-weight: 700; font-size: .9rem; background: var(--panel); }
+#main { display: grid; grid-template-columns: 1fr; min-height: 0; overflow: hidden; }
+#boardWrap { background: var(--sea); position: relative; min-height: 0; display: grid; place-items: center; overflow: hidden; touch-action: manipulation; }
+#board { width: 100%; height: 100%; max-height: 100%; display: block; user-select: none; -webkit-user-select: none; }
+#side { display: none; }
+#players { display: flex; gap: 4px; overflow-x: auto; padding: 4px 6px; }
+#players .pl { flex: 1 1 0; min-width: 0; }
+#players .pl .stats { min-width: 0; }
+#players .pl .stats span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl { flex: 0 0 auto; display: flex; gap: 4px; align-items: center; padding: 2px 6px; border-radius: 10px; border: 2px solid transparent; background: var(--panel); font-size: .75rem; }
+.pl .stats b { display: block; max-width: 7.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#playersSide .pl { font-size: .9rem; }
+#playersSide .pl .stats b { max-width: none; }
+.pl.turn { border-color: var(--focus); }
+.badge { display: inline-grid; vertical-align: middle; flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; place-items: center; font-weight: 800; border: 2px solid #222; color: #111; }
+.pl .stats { display: flex; flex-direction: column; line-height: 1.15; }
+.pl .off { color: var(--danger); font-size: .75rem; }
+#hand { background: var(--panel); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+#handRes { display: flex; gap: 6px; justify-content: space-between; margin-bottom: 6px; }
+.res { flex: 1; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 4px; align-items: center; justify-content: center; padding: 2px; border-radius: 8px; font-size: .7rem; }
+.res svg { width: 24px; height: 24px; grid-row: span 2; }
+.res b { font-size: 1.05rem; line-height: 1; }
+#handBtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#handBtns button { padding: 2px 4px; font-size: .82rem; line-height: 1.1; overflow: hidden; }
+#handBtns button small { display: block; font-size: .68rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#handBtns button.off { opacity: .5; cursor: not-allowed; }
+button.primary kbd { color: inherit; border-color: currentColor; }
+#handBtns button.primary small { color: inherit; opacity: .85; }
+#hint { font-size: .85rem; color: var(--muted); min-height: 1.2em; margin: 2px 0 6px; }
+#veil { position: absolute; inset: 0; display: grid; place-items: center; background: var(--panel); z-index: 5; text-align: center; padding: 16px; }
+#log { font-size: .85rem; max-height: 40vh; overflow-y: auto; padding: 0 8px; }
+#log, #logMobile { list-style: none; margin: 0; }
+#log li, #logMobile li { padding: 2px 0; border-bottom: 1px dashed var(--line); }
+body.dlg-open #toasts { top: 8px; bottom: auto; }
+.tablewrap { overflow-x: auto; }
+label.row { min-height: 44px; }
+input[type=checkbox] { width: 22px; height: 22px; }
+#logDrawer { position: fixed; left: 0; right: 0; bottom: 0; max-height: 60vh; background: var(--panel); border-top: 2px solid var(--line); z-index: 30; box-shadow: var(--shadow); padding-bottom: env(safe-area-inset-bottom); }
+#logDrawer header { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px; }
+@media (min-width: 900px) {
+  #main { grid-template-columns: 1fr 360px; }
+  #side { display: flex; flex-direction: column; gap: 8px; min-height: 0; border-left: 1px solid var(--line); background: var(--panel); padding: 8px 0; }
+  #side #log { flex: 1; max-height: none; }
+  #play { grid-template-rows: auto 1fr auto; }
+  #players.mobile { display: none; }
+  #logBtn { display: none; }
+  #hand { display: grid; grid-template-columns: 1fr 1.6fr; gap: 12px; align-items: center; }
+  #handBtns { grid-template-columns: repeat(6, 1fr); }
+}
+@media (max-width: 899px) { #side #playersSide { display: none; } }
+
+/* Tablero SVG */
+.tile-num { font-weight: 800; }
+.target { fill: var(--hit); stroke: var(--hit-line); stroke-width: .04; }
+.target.focus { stroke: var(--focus); stroke-width: .09; fill: rgba(224,160,0,.55); }
+.robber-target { fill: rgba(0,0,0,.18); stroke: var(--hit-line); stroke-width: .05; stroke-dasharray: .15 .1; }
+.robber-target.focus { stroke: var(--focus); stroke-width: .1; fill: rgba(224,160,0,.35); }
+.edit-focus { fill: none; stroke: var(--focus); stroke-width: .1; }
+
+/* Diálogos */
+#dlgLayer { position: fixed; inset: 0; z-index: 40; display: grid; place-items: end center; background: rgba(0,0,0,.35); }
+@media (min-width: 600px) { #dlgLayer { place-items: center; } }
+#dlg { background: var(--panel); color: var(--ink); width: min(560px, 100%); max-height: 88vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px; box-shadow: var(--shadow); }
+@media (min-width: 600px) { #dlg { border-radius: 16px; } }
+#dlg h2 { margin-top: 0; font-size: 1.25rem; }
+.stepper { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 6px; margin: 4px 0; }
+.stepper .n { min-width: 2ch; text-align: center; font-weight: 700; }
+.choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.choices button { text-align: left; }
+.choices button[aria-pressed="true"] { outline: 3px solid var(--accent); }
+table.score { border-collapse: collapse; width: 100%; font-size: .85rem; }
+table.score th, table.score td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: center; }
+table.score td:first-child, table.score th:first-child { text-align: left; }
+
+/* Toasts tipo chat, abajo a la izquierda */
+#toasts { position: fixed; left: 8px; bottom: var(--toastBottom, 8px); z-index: 60; display: flex; flex-direction: column; gap: 6px; max-width: min(360px, calc(100% - 16px)); pointer-events: none; }
+.toast { background: var(--toast); color: var(--toast-ink); padding: 8px 12px; border-radius: 12px 12px 12px 2px; box-shadow: var(--shadow); font-size: .9rem; animation: tin .2s ease-out; }
+.toast.err { border-left: 4px solid #ff6b5b; }
+@keyframes tin { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+#thinking { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 6px 4px 14px; display: flex; gap: 8px; align-items: center; box-shadow: var(--shadow); font-size: .9rem; }
+
+/* Diseñar */
+#design .layout { display: grid; grid-template-columns: 1fr; gap: 12px; padding: 8px; }
+@media (min-width: 900px) { #design .layout { grid-template-columns: 1fr 360px; } }
+#designBoard { width: 100%; max-height: 70vh; }
+.lib li { display: flex; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.lib li .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.warn { color: var(--danger); }
+
+/* Reglas */
+#rules .wrap p, #rules .wrap li { max-width: 65ch; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation: none !important; transition: none !important; }
+</style>
+</head>
+<body data-theme="auto">
+<!-- Inicio -->
+<section id="home" class="screen">
+  <div class="wrap">
+    <h1 class="title">Comarca</h1>
+    <p class="muted">Funda poblados, comercia con tus vecinos y llega a 10 puntos antes que nadie.</p>
+    <div id="continueBox" class="col"></div>
+    <div class="menu">
+      <button id="btnLocal"><kbd>1</kbd>Varios en una pantalla</button>
+      <button id="btnAi"><kbd>2</kbd>Contra la computadora</button>
+      <button id="btnOnline"><kbd>3</kbd>En línea</button>
+      <button id="btnDesign"><kbd>4</kbd>Diseñar un tablero</button>
+      <button id="btnRules"><kbd>5</kbd>Reglas</button>
+      <button id="btnOpen"><kbd>6</kbd>Abrir partida (.json)</button>
+    </div>
+    <div class="row">
+      <label for="themeSel">Tema</label>
+      <select id="themeSel"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select>
+      <label class="row"><input type="checkbox" id="motionChk"> Sin animaciones</label>
+    </div>
+    <p id="copyBox" class="hidden"><button id="btnCopyView">Ver la última partida en línea</button></p>
+    <input type="file" id="fileOpen" accept=".json,application/json" class="hidden">
+  </div>
+</section>
+
+<!-- Nueva partida (una pantalla o contra la computadora) -->
+<section id="setup" class="screen hidden">
+  <div class="wrap">
+    <h2 id="setupTitle">Nueva partida</h2>
+    <form id="setupForm" class="col card" autocomplete="off">
+      <div id="setupLocal" class="col">
+        <div class="row"><span>Jugadores:</span>
+          <button type="button" id="n3" aria-pressed="true">3</button><button type="button" id="n4" aria-pressed="false">4</button>
+        </div>
+        <div id="nameRows" class="col"></div>
+      </div>
+      <div id="setupAi" class="col hidden">
+        <label class="col">Tu nombre <input id="aiName" maxlength="20"></label>
+        <div class="row"><span>Rivales:</span>
+          <button type="button" id="r2" aria-pressed="true">2</button><button type="button" id="r3" aria-pressed="false">3</button>
+        </div>
+        <div class="row"><span>Nivel:</span>
+          <button type="button" id="lvEasy" aria-pressed="false">Fácil</button><button type="button" id="lvNormal" aria-pressed="true">Normal</button>
+        </div>
+      </div>
+      <label class="col">Semilla del tablero y del azar
+        <span class="row"><input id="seedIn" maxlength="8" style="text-transform:uppercase; width: 9em"> <button type="button" id="seedNew">Otra</button></span>
+      </label>
+      <p id="boardNote" class="muted"></p>
+      <p id="setupErr" class="warn" role="alert"></p>
+      <div class="row"><button type="submit" class="primary">Empezar</button><button type="button" class="backHome">Volver</button></div>
+    </form>
+  </div>
+</section>
+
+<!-- En línea -->
+<section id="online" class="screen hidden">
+  <div class="wrap">
+    <h2>Partida en línea</h2>
+    <div id="onlineStart" class="col card">
+      <label class="col">Tu nombre <input id="netName" maxlength="20"></label>
+      <div class="row"><button id="btnHost" class="primary">Crear sala</button></div>
+      <div class="row"><input id="netCode" maxlength="4" placeholder="Código" style="text-transform:uppercase; width: 7em" aria-label="Código de sala"><button id="btnJoin">Entrar</button></div>
+      <p class="muted">Para probar en un solo equipo, abre varias pestañas con <code>?net=local</code>.</p>
+    </div>
+    <div id="lobby" class="col card hidden">
+      <h3>Sala <span id="lobbyCode"></span></h3>
+      <ul id="lobbyList"></ul>
+      <p id="lobbyInfo" class="muted"></p>
+      <div class="row"><button id="btnStartNet" class="primary hidden">Empezar partida</button><button id="btnLeaveNet">Salir</button></div>
+    </div>
+    <p id="netInfo" class="muted" role="status"></p>
+    <button class="backHome">Volver</button>
+  </div>
+</section>
+
+<!-- Jugar -->
+<section id="play" class="screen hidden">
+  <div id="topbar">
+    <button id="menuBtn" aria-label="Menú">☰</button>
+    <div class="status" id="status" aria-live="polite"></div>
+    <span id="dice" aria-label="Últimos dados"></span>
+    <button id="logBtn" aria-label="Registro de la partida">📜</button>
+  </div>
+  <div id="main">
+    <div style="display:grid; grid-template-rows:auto 1fr; min-height:0">
+      <div id="players" class="mobile" aria-label="Jugadores"></div>
+      <div id="boardWrap">
+        <svg id="board" role="application" aria-label="Tablero" tabindex="0"></svg>
+        <div id="thinking" class="hidden"><span id="thinkingTxt"></span><button id="thinkCancel">Cancelar</button></div>
+      </div>
+    </div>
+    <aside id="side">
+      <div id="playersSide" class="col" style="padding: 0 8px"></div>
+      <h3 style="padding: 0 8px; margin: 4px 0">Registro</h3>
+      <ol id="log" aria-live="polite" reversed></ol>
+    </aside>
+  </div>
+  <div id="hand">
+    <div style="position:relative">
+      <div id="veil" class="hidden"></div>
+      <div id="hint" aria-live="polite"></div>
+      <div id="handRes" aria-label="Tu mano"></div>
+    </div>
+    <div id="handBtns"></div>
+  </div>
+  <div id="logDrawer" class="hidden" role="dialog" aria-label="Registro">
+    <header><b>Registro</b><button id="logClose" aria-label="Cerrar registro">✕</button></header>
+    <ol id="logMobile" reversed style="max-height: 50vh; overflow-y: auto"></ol>
+  </div>
+</section>
+
+<!-- Diseñar -->
+<section id="design" class="screen hidden">
+  <div class="row" style="padding: 8px; background: var(--panel); border-bottom: 1px solid var(--line)">
+    <button class="backHome">Inicio</button><b style="flex:1">Diseñar un tablero</b>
+  </div>
+  <div class="layout">
+    <div class="card">
+      <svg id="designBoard" role="application" aria-label="Tablero en diseño" tabindex="0"></svg>
+      <p class="muted">Toca una casilla o un puerto para cambiarlo. Con teclado: flechas para moverte y Enter para elegir.</p>
+      <div id="designWarn" class="warn" aria-live="polite"></div>
+    </div>
+    <div class="col">
+      <div class="card col">
+        <label class="col">Nombre <input id="designName" maxlength="20"></label>
+        <div class="row">
+          <button id="dNewRandom">Nuevo al azar</button><button id="dNewEmpty">Nuevo vacío</button>
+        </div>
+        <div class="row">
+          <button id="dPlay" class="primary">Jugar con este tablero</button>
+          <button id="dExport">Exportar</button><button id="dImport">Importar</button>
+        </div>
+        <input type="file" id="dFile" accept=".json,application/json" class="hidden">
+      </div>
+      <div class="card">
+        <h3>Mis tableros</h3>
+        <ul id="designLib" class="lib" style="list-style:none; padding:0; margin:0"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Reglas -->
+<section id="rules" class="screen hidden">
+  <div class="wrap">
+    <h2>Reglas de Comarca</h2>
+    <p><b>Meta:</b> el primero en llegar a <b>10 puntos</b> en su turno gana.</p>
+    <h3>Preparación</h3>
+    <p>Cada quien pone un poblado y un camino unido a él. El orden va de ida y vuelta (1, 2, 3, 3, 2, 1). El segundo poblado cobra un recurso de cada casilla vecina.</p>
+    <h3>Tu turno</h3>
+    <ol>
+      <li>Puedes jugar una carta de gremio (como mucho una por turno).</li>
+      <li>Tira los dados. Cada casilla con ese número da 1 recurso a cada poblado vecino y 2 a cada ciudad. La casilla con los <b>bandoleros</b> no produce.</li>
+      <li>Comercia con los demás o con el banco (4:1, o 3:1 y 2:1 con puertos) y construye.</li>
+      <li>Termina el turno.</li>
+    </ol>
+    <h3>Si sale un 7</h3>
+    <p>Quien tenga más de 7 cartas descarta la mitad. Luego mueves a los bandoleros a otra casilla y robas una carta al azar a un rival con construcción junto a ella.</p>
+    <h3>Costos</h3>
+    <ul>
+      <li>Camino: madera + arcilla</li>
+      <li>Poblado (1 punto): madera + arcilla + paja + oveja. A 2 tramos de cualquier otro poblado y unido a un camino tuyo.</li>
+      <li>Ciudad (2 puntos, sobre un poblado tuyo): 2 paja + 3 piedra</li>
+      <li>Carta de gremio: paja + oveja + piedra</li>
+    </ul>
+    <h3>Cartas de gremio</h3>
+    <ul>
+      <li><b>Alguacil</b>: mueve a los bandoleros y roba.</li>
+      <li><b>Cuadrilla de caminos</b>: 2 caminos gratis.</li>
+      <li><b>Buena cosecha</b>: toma 2 recursos del banco.</li>
+      <li><b>Acaparador</b>: todos te dan el recurso que elijas.</li>
+      <li><b>Escritura</b>: 1 punto, oculta hasta ganar.</li>
+    </ul>
+    <p>No puedes jugar una carta el mismo turno en que la compraste.</p>
+    <h3>Títulos (2 puntos cada uno)</h3>
+    <p><b>Camino más largo</b>: 5 o más tramos seguidos. <b>Mayor guardia</b>: 3 o más alguaciles jugados. Para quitárselo a alguien hay que superarlo.</p>
+    <h3>Ejemplo de turno</h3>
+    <p>Ana juega un Alguacil y pone a los bandoleros sobre el 6 de Beto, y le roba una oveja. Tira y sale un 8: cobra 2 de piedra por su ciudad. Cambia 4 maderas por 1 paja con el banco, construye una ciudad y termina el turno.</p>
+    <p><b>Teclas:</b> <kbd>D</kbd> tirar · <kbd>F</kbd> terminar turno · <kbd>1</kbd>–<kbd>7</kbd> acciones del panel · flechas y <kbd>Enter</kbd> para elegir sitio · <kbd>Z</kbd> deshacer · <kbd>Mayús</kbd>+<kbd>Z</kbd> rehacer · <kbd>Esc</kbd> cerrar.</p>
+    <button class="backRules primary">Volver</button>
+  </div>
+</section>
+
+<div id="dlgLayer" class="hidden"><div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle"></div></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<script src="core.js"></script>
+<script>
+'use strict';
+(function () {
+  const C = window.ComarcaCore;
+  const G = C.GEOMETRY;
+  const $ = (q, el) => (el || document).querySelector(q);
+  const $$ = (q, el) => Array.from((el || document).querySelectorAll(q));
+  const params = new URLSearchParams(location.search);
+  const HUMO = params.get('humo');
+  const NET_LOCAL = params.get('net') === 'local' || location.protocol === 'file:';
+
+  // ------------------------------------------------------------ Humo: cuenta de errores
+  let errorCount = 0;
+  if (HUMO) {
+    window.addEventListener('error', () => { errorCount++; });
+    window.addEventListener('unhandledrejection', () => { errorCount++; });
+    const ce = console.error.bind(console);
+    console.error = function () { errorCount++; ce.apply(null, arguments); };
+  }
+
+  // ------------------------------------------------------------ Textos (R13)
+  const TEXTOS = {
+    res: { wood: 'madera', brick: 'arcilla', ore: 'piedra', wheat: 'paja', sheep: 'oveja' },
+    resPl: { wood: 'maderas', brick: 'arcillas', ore: 'piedras', wheat: 'pajas', sheep: 'ovejas' },
+    tile: { wood: 'Bosque', brick: 'Barrero', ore: 'Cantera', wheat: 'Trigal', sheep: 'Pastizal', desert: 'Páramo' },
+    card: { knight: 'Alguacil', vp: 'Escritura', roads: 'Cuadrilla de caminos', plenty: 'Buena cosecha', monopoly: 'Acaparador' },
+    cardHelp: {
+      knight: 'Mueve a los bandoleros y roba una carta.', vp: '1 punto. Se mantiene oculta.',
+      roads: 'Construye 2 caminos gratis.', plenty: 'Toma 2 recursos del banco.', monopoly: 'Todos te dan el recurso que elijas.',
+    },
+    title: { longest: 'Camino más largo', army: 'Mayor guardia' },
+    robber: 'los bandoleros',
+    phase: {
+      setup: 'colocación inicial', preRoll: 'antes de tirar', discard: 'descartes por el 7', moveRobber: 'mover a los bandoleros',
+      steal: 'robar una carta', main: 'comerciar y construir', roadBuilding: 'caminos gratis', ended: 'partida terminada',
+    },
+    build: { road: 'camino', settlement: 'poblado', city: 'ciudad' },
+    err: {
+      'bad-action': 'Esa jugada no existe.', 'not-your-turn': 'No es tu turno.', 'wrong-phase': 'Ahora no se puede hacer eso.',
+      'bad-index': 'Ese sitio no es válido.', occupied: 'Ese sitio ya está ocupado.', 'distance-rule': 'Muy cerca de otro poblado: debe haber 2 tramos.',
+      'not-connected': 'Tiene que unirse a un camino o poblado tuyo.', 'no-pieces': 'No te quedan piezas de ese tipo.',
+      'not-enough-resources': 'No tienes recursos suficientes.', 'bank-empty': 'El banco no tiene de ese recurso.',
+      'deck-empty': 'Ya no quedan cartas de gremio.', 'card-not-playable': 'Esa carta no se puede jugar ahora (¿la compraste este turno?).',
+      'card-already-played': 'Ya jugaste una carta este turno.', 'same-robber-tile': 'Los bandoleros deben ir a otra casilla.',
+      'no-victim': 'No puedes robarle a ese jugador.', 'bad-discard': 'Tienes que descartar exactamente la mitad.',
+      'bad-trade': 'Ese intercambio no es válido.', 'offer-closed': 'La oferta ya se cerró.', 'game-over': 'La partida ya terminó.',
+      'bad-json': 'El archivo no se puede leer.', 'bad-format': 'Ese archivo no es de Comarca.', 'version-futura': 'El archivo es de una versión más nueva del juego.',
+      'too-big': 'El archivo es demasiado grande.', 'bad-shape': 'El archivo tiene datos inválidos.', 'bad-message': 'Mensaje inválido.', proto: 'Versión distinta del juego.', full: 'La sala está llena.',
+    },
+    warn: { 'adjacent-6-8': 'Hay casillas de 6 u 8 juntas: el reparto queda desequilibrado.', nonstandard: 'El reparto de casillas, números o puertos no es el estándar.', 'missing-resource': 'Falta algún recurso en el tablero.' },
+  };
+  const PLAYER_COLORS = ['#c0392b', '#2a62b8', '#efe6cf', '#e07b12'];
+  const PLAYER_NAMES_COLORS = ['rojo', 'azul', 'crema', 'naranja'];
+  const LETTERS = ['A', 'B', 'C', 'D'];
+  const TILE_COLORS = { wood: '#3d7a37', brick: '#b8582f', ore: '#7f8792', wheat: '#e2bb44', sheep: '#93c95c', desert: '#e3d1a1' };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const resList = (r) => C.RESOURCES.filter((k) => r && r[k]).map((k) => r[k] + ' ' + (r[k] === 1 ? TEXTOS.res[k] : TEXTOS.resPl[k])).join(', ') || 'nada';
+
+  // ------------------------------------------------------------ Almacenamiento (siempre con try)
+  const KEYS = { game: 'comarca-partida-v1', foreign: 'comarca-ajena-v1', boards: 'comarca-tableros-v1', prefs: 'comarca-prefs-v1', token: 'comarca-token-v1', copy: 'comarca-copia-v1' };
+  const store = {
+    get(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { window.localStorage.setItem(k, v); return true; } catch (e) { return false; } },
+    del(k) { try { window.localStorage.removeItem(k); } catch (e) { /* sin almacenamiento */ } },
+    sget(k) { try { return window.sessionStorage.getItem(k); } catch (e) { return null; } },
+    sset(k, v) { try { window.sessionStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } },
+  };
+  let prefs = C.decodePrefs(HUMO ? '' : store.get(KEYS.prefs) || '');
+  function savePrefs() { if (!HUMO) store.set(KEYS.prefs, C.encodePrefs(prefs)); }
+  function applyTheme() {
+    document.body.dataset.theme = prefs.theme;
+    document.documentElement.classList.toggle('reduce-motion', !!prefs.reducedMotion);
+  }
+  const reducedMotion = () => !!prefs.reducedMotion || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const randU32 = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0]; };
+
+  // ------------------------------------------------------------ Avisos tipo chat (nunca alert)
+  function toast(text, kind) {
+    const box = $('#toasts');
+    const el = document.createElement('div');
+    el.className = 'toast' + (kind === 'err' ? ' err' : '');
+    el.textContent = text;
+    box.appendChild(el);
+    while (box.children.length > 4) box.removeChild(box.firstChild);
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, kind === 'err' ? 5000 : 3500);
+  }
+  const errText = (code) => TEXTOS.err[code] || ('Error: ' + code);
+
+  // ------------------------------------------------------------ Dibujo SVG
+  function bounds(margin) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    G.vertices.forEach((v) => { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); });
+    const m = margin === undefined ? 1.15 : margin;
+    return { x: x0 - m, y: y0 - m, w: x1 - x0 + 2 * m, h: y1 - y0 + 2 * m };
+  }
+  const BOUNDS = bounds();
+  const f = (n) => Math.round(n * 1000) / 1000;
+  function hexPoints(t, r) {
+    const pts = [];
+    for (let i = 0; i < 6; i++) { const a = (Math.PI / 180) * (60 * i - 90); pts.push(f(t.x + Math.cos(a) * r) + ',' + f(t.y + Math.sin(a) * r)); }
+    return pts.join(' ');
+  }
+  // Iconos propios y sencillos por recurso (en una caja de 1×1 centrada en 0,0).
+  function icon(type, x, y, s) {
+    const g = (inner) => '<g transform="translate(' + f(x) + ',' + f(y) + ') scale(' + f(s) + ')">' + inner + '</g>';
+    switch (type) {
+      case 'wood': return g('<path d="M0,-.48 L.3,-.05 H.14 L.38,.3 H-.38 L-.14,-.05 H-.3 Z" fill="#1f4d1c"/><rect x="-.06" y=".3" width=".12" height=".18" fill="#5b3a1e"/>');
+      case 'brick': return g('<g fill="#7a2f14" stroke="#f2c6a8" stroke-width=".04"><rect x="-.45" y="-.3" width=".42" height=".2"/><rect x=".03" y="-.3" width=".42" height=".2"/><rect x="-.24" y="-.06" width=".42" height=".2"/><rect x="-.45" y=".18" width=".42" height=".2"/><rect x=".03" y=".18" width=".42" height=".2"/></g>');
+      case 'ore': return g('<path d="M-.48,.35 L-.15,-.3 L.02,0 L.2,-.4 L.48,.35 Z" fill="#454b55"/><path d="M.2,-.4 L.29,-.2 L.12,-.22 Z" fill="#fff"/>');
+      case 'wheat': return g('<g stroke="#7a5a10" stroke-width=".06" fill="#a8800f"><line x1="0" y1=".45" x2="0" y2="-.35"/><ellipse cx="-.1" cy="-.2" rx=".08" ry=".14" transform="rotate(-25 -.1 -.2)"/><ellipse cx=".1" cy="-.2" rx=".08" ry=".14" transform="rotate(25 .1 -.2)"/><ellipse cx="-.1" cy=".05" rx=".08" ry=".14" transform="rotate(-25 -.1 .05)"/><ellipse cx=".1" cy=".05" rx=".08" ry=".14" transform="rotate(25 .1 .05)"/><ellipse cx="0" cy="-.4" rx=".07" ry=".12"/></g>');
+      case 'sheep': return g('<g fill="#fdfdf6" stroke="#4e5d2a" stroke-width=".04"><circle cx="-.15" cy="0" r=".18"/><circle cx=".1" cy="-.05" r=".2"/><circle cx=".05" cy=".12" r=".17"/><circle cx="-.2" cy=".14" r=".14"/></g><circle cx=".33" cy="-.08" r=".1" fill="#333"/><g stroke="#333" stroke-width=".06"><line x1="-.15" y1=".25" x2="-.15" y2=".42"/><line x1=".12" y1=".25" x2=".12" y2=".42"/></g>');
+      case 'desert': return g('<circle cx=".15" cy="-.2" r=".16" fill="#d9a441"/><path d="M-.45,.35 Q-.2,.1 0,.3 Q.2,.12 .45,.35 Z" fill="#c9a86a"/>');
+      case 'any': return g('<text x="0" y=".12" text-anchor="middle" font-size=".42" font-weight="800" fill="#222">?</text>');
+      default: return '';
+    }
+  }
+  function resIconSvg(type) {
+    return '<svg viewBox="-.6 -.6 1.2 1.2" aria-hidden="true"><rect x="-.58" y="-.58" width="1.16" height="1.16" rx=".2" fill="' + TILE_COLORS[type] + '"/>' + icon(type, 0, 0, .9) + '</svg>';
+  }
+  const PATTERNS =
+    '<pattern id="pt-wood" width=".5" height=".5" patternUnits="userSpaceOnUse"><circle cx=".25" cy=".25" r=".07" fill="rgba(0,0,0,.18)"/></pattern>' +
+    '<pattern id="pt-brick" width=".5" height=".3" patternUnits="userSpaceOnUse"><path d="M0,.15 H.5 M.25,0 V.15 M0,.15 V.3" stroke="rgba(0,0,0,.2)" stroke-width=".03" fill="none"/></pattern>' +
+    '<pattern id="pt-ore" width=".3" height=".3" patternUnits="userSpaceOnUse"><path d="M0,.3 L.3,0" stroke="rgba(0,0,0,.2)" stroke-width=".03"/></pattern>' +
+    '<pattern id="pt-wheat" width=".22" height=".5" patternUnits="userSpaceOnUse"><path d="M.11,0 V.5" stroke="rgba(120,80,0,.25)" stroke-width=".03"/></pattern>' +
+    '<pattern id="pt-sheep" width=".4" height=".4" patternUnits="userSpaceOnUse"><circle cx=".1" cy=".1" r=".05" fill="rgba(255,255,255,.45)"/><circle cx=".3" cy=".3" r=".05" fill="rgba(255,255,255,.45)"/></pattern>' +
+    '<pattern id="pt-desert" width=".6" height=".6" patternUnits="userSpaceOnUse"><circle cx=".15" cy=".2" r=".03" fill="rgba(0,0,0,.15)"/><circle cx=".45" cy=".5" r=".02" fill="rgba(0,0,0,.15)"/></pattern>';
+  const pips = (n) => C.PIPS[n] || 0;
+  // Forma del poblado distinta por jugador (además del color y la letra).
+  function piece(x, y, seat, kind, colorIdx) {
+    const col = PLAYER_COLORS[colorIdx], s = kind === 'city' ? 0.27 : 0.2, st = '#111';
+    let shape;
+    const X = f(x), Y = f(y);
+    switch (colorIdx) {
+      case 0: shape = '<path d="M' + f(x - s) + ',' + f(y + s) + ' V' + f(y - s * .2) + ' L' + X + ',' + f(y - s * 1.1) + ' L' + f(x + s) + ',' + f(y - s * .2) + ' V' + f(y + s) + ' Z"'; break;
+      case 1: shape = '<circle cx="' + X + '" cy="' + Y + '" r="' + f(s * 1.05) + '"'; break;
+      case 2: shape = '<path d="M' + X + ',' + f(y - s * 1.25) + ' L' + f(x + s * 1.15) + ',' + Y + ' L' + X + ',' + f(y + s * 1.25) + ' L' + f(x - s * 1.15) + ',' + Y + ' Z"'; break;
+      default: shape = '<rect x="' + f(x - s) + '" y="' + f(y - s) + '" width="' + f(2 * s) + '" height="' + f(2 * s) + '" rx="' + f(s * .2) + '"';
+    }
+    let out = shape + ' fill="' + col + '" stroke="' + st + '" stroke-width=".05"/>';
+    if (kind === 'city') out += shape.replace(/r="[^"]+"/, (m) => m) + ' fill="none" stroke="' + st + '" stroke-width=".03" transform="translate(' + X + ',' + Y + ') scale(.72) translate(' + f(-x) + ',' + f(-y) + ')"/>';
+    out += '<text x="' + X + '" y="' + f(y + (kind === 'city' ? .1 : .08)) + '" text-anchor="middle" font-size="' + (kind === 'city' ? .28 : .22) + '" font-weight="800" fill="#111">' + LETTERS[colorIdx] + '</text>';
+    return '<g aria-label="' + esc(TEXTOS.build[kind]) + ' de ' + LETTERS[colorIdx] + '">' + out + '</g>';
+  }
+  function boardSvg(st, opts) {
+    opts = opts || {};
+    const b = st.board;
+    let h = '<defs>' + PATTERNS + '</defs>';
+    h += '<rect x="' + f(BOUNDS.x) + '" y="' + f(BOUNDS.y) + '" width="' + f(BOUNDS.w) + '" height="' + f(BOUNDS.h) + '" fill="var(--sea)"/>';
+    h += '<polygon points="' + hexPoints({ x: 0, y: 0 }, 5.25) + '" transform="rotate(30)" fill="var(--sea2)"/>';
+    // Puertos
+    G.ports.forEach((p, i) => {
+      const type = b.ports[i];
+      const [a, c] = p.vertices.map((v) => G.vertices[v]);
+      h += '<g class="port"><line x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(p.x) + '" y2="' + f(p.y) + '" stroke="#6b5a3a" stroke-width=".07"/><line x1="' + f(c.x) + '" y1="' + f(c.y) + '" x2="' + f(p.x) + '" y2="' + f(p.y) + '" stroke="#6b5a3a" stroke-width=".07"/>';
+      h += '<circle cx="' + f(p.x) + '" cy="' + f(p.y) + '" r=".34" fill="' + (type === 'any' ? '#f6efdc' : TILE_COLORS[type]) + '" stroke="#5a4a2a" stroke-width=".05"/>';
+      h += (type === 'any' ? '' : icon(type, p.x, p.y - .07, .38));
+      h += '<text x="' + f(p.x) + '" y="' + f(p.y + (type === 'any' ? .1 : .27)) + '" text-anchor="middle" font-size="' + (type === 'any' ? .24 : .17) + '" font-weight="800" fill="#111">' + (type === 'any' ? '3:1' : '2:1') + '</text></g>';
+      if (opts.editFocus === 'p' + i) h += '<circle class="edit-focus" cx="' + f(p.x) + '" cy="' + f(p.y) + '" r=".45"/>';
+    });
+    // Casillas
+    G.tiles.forEach((t, i) => {
+      const tile = b.tiles[i];
+      h += '<g><polygon points="' + hexPoints(t, .97) + '" fill="' + TILE_COLORS[tile.type] + '" stroke="#5a4a2a" stroke-width=".04"/>';
+      h += '<polygon points="' + hexPoints(t, .97) + '" fill="url(#pt-' + tile.type + ')"/>';
+      h += icon(tile.type, t.x, t.y - .45, .42);
+      if (tile.number !== null) {
+        const hot = tile.number === 6 || tile.number === 8;
+        h += '<circle cx="' + f(t.x) + '" cy="' + f(t.y + .08) + '" r=".33" fill="#fbf4e2" stroke="#5a4a2a" stroke-width=".03"/>';
+        h += '<text class="tile-num" x="' + f(t.x) + '" y="' + f(t.y + .15) + '" text-anchor="middle" font-size=".3" fill="' + (hot ? '#b3170b' : '#222') + '">' + tile.number + '</text>';
+        const n = pips(tile.number);
+        for (let k = 0; k < n; k++) h += '<circle cx="' + f(t.x + (k - (n - 1) / 2) * .075) + '" cy="' + f(t.y + .28) + '" r=".025" fill="' + (hot ? '#b3170b' : '#222') + '"/>';
+      }
+      h += '<title>' + esc(TEXTOS.tile[tile.type] + (tile.number ? ' ' + tile.number : '')) + '</title></g>';
+      if (opts.editFocus === 't' + i) h += '<polygon class="edit-focus" points="' + hexPoints(t, .85) + '"/>';
+    });
+    if (st.roads) {
+      st.roads.forEach((owner, e) => {
+        if (owner === null) return;
+        const [a, c] = G.edges[e].vertices.map((v) => G.vertices[v]);
+        const col = PLAYER_COLORS[st.players[owner].color];
+        const x1 = a.x + (c.x - a.x) * .15, y1 = a.y + (c.y - a.y) * .15, x2 = a.x + (c.x - a.x) * .85, y2 = a.y + (c.y - a.y) * .85;
+        h += '<line x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) + '" stroke="#111" stroke-width=".2" stroke-linecap="round"/>';
+        h += '<line x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) + '" stroke="' + col + '" stroke-width=".13" stroke-linecap="round"/>';
+      });
+      st.buildings.forEach((bd, v) => { if (bd) h += piece(G.vertices[v].x, G.vertices[v].y, bd.owner, bd.kind, st.players[bd.owner].color); });
+      // Bandoleros
+      const rt = G.tiles[st.robber];
+      h += '<g aria-label="bandoleros"><ellipse cx="' + f(rt.x + .42) + '" cy="' + f(rt.y + .5) + '" rx=".2" ry=".06" fill="rgba(0,0,0,.35)"/><path d="M' + f(rt.x + .27) + ',' + f(rt.y + .5) + ' Q' + f(rt.x + .42) + ',' + f(rt.y - .05) + ' ' + f(rt.x + .57) + ',' + f(rt.y + .5) + ' Z" fill="#2b2b2b"/><circle cx="' + f(rt.x + .42) + '" cy="' + f(rt.y + .02) + '" r=".12" fill="#2b2b2b"/><rect x="' + f(rt.x + .3) + '" y="' + f(rt.y - .02) + '" width=".24" height=".05" fill="#c0392b"/></g>';
+    }
+    // Sitios válidos resaltados
+    if (opts.targets && opts.targets.list.length) {
+      const k = opts.targets.kind;
+      opts.targets.list.forEach((idx, j) => {
+        const foc = j === opts.targets.focus ? ' focus' : '';
+        if (k === 'robber') { h += '<polygon class="robber-target' + foc + '" points="' + hexPoints(G.tiles[idx], .8) + '"/>'; }
+        else if (k === 'road') {
+          const e = G.edges[idx];
+          h += '<rect class="target' + foc + '" x="' + f(e.x - .32) + '" y="' + f(e.y - .1) + '" width=".64" height=".2" rx=".1" transform="rotate(' + f(e.angle) + ' ' + f(e.x) + ' ' + f(e.y) + ')"/>';
+        } else { const v = G.vertices[idx]; h += '<circle class="target' + foc + '" cx="' + f(v.x) + '" cy="' + f(v.y) + '" r="' + (foc ? .24 : .18) + '"/>'; }
+      });
+    }
+    return h;
+  }
+  function setBoard(svg, st, opts) {
+    svg.setAttribute('viewBox', [BOUNDS.x, BOUNDS.y, BOUNDS.w, BOUNDS.h].map(f).join(' '));
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    svg.innerHTML = boardSvg(st, opts);
+  }
+  // Punto del SVG bajo el puntero, en unidades de casilla.
+  function svgPoint(svg, ev) {
+    const pt = svg.createSVGPoint();
+    pt.x = ev.clientX; pt.y = ev.clientY;
+    const m = svg.getScreenCTM();
+    if (!m) return null;
+    const p = pt.matrixTransform(m.inverse());
+    return { x: p.x, y: p.y };
+  }
+  function targetPos(kind, idx) {
+    if (kind === 'robber' || kind === 'tile') return G.tiles[idx];
+    if (kind === 'road') return G.edges[idx];
+    if (kind === 'port') return G.ports[idx];
+    return G.vertices[idx];
+  }
+  // El objetivo más cercano dentro de un radio generoso (≥ 44 px a 360 px de ancho).
+  function nearestTarget(kind, list, p, maxR) {
+    let best = -1, bd = Infinity;
+    list.forEach((idx, j) => { const q = targetPos(kind, idx); const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; best = j; } });
+    return bd <= (maxR || (kind === 'robber' ? 1 : .7)) ? best : -1;
+  }
+  // Navegación por flechas: el objetivo más cercano en esa dirección.
+  function stepTarget(kind, list, cur, dx, dy) {
+    if (!list.length) return -1;
+    if (cur < 0 || cur >= list.length) return 0;
+    const a = targetPos(kind, list[cur]);
+    let best = cur, bs = Infinity;
+    list.forEach((idx, j) => {
+      if (j === cur) return;
+      const b = targetPos(kind, idx), vx = b.x - a.x, vy = b.y - a.y;
+      const along = vx * dx + vy * dy;
+      if (along <= 0.05) return;
+      const across = Math.abs(vx * dy - vy * dx);
+      const sc = along + across * 2;
+      if (sc < bs) { bs = sc; best = j; }
+    });
+    return best;
+  }
+
+  // ------------------------------------------------------------ Estado de la interfaz
+  const ui = {
+    screen: 'home', game: null, actions: [], undo: [], redo: [], undoOwner: null,
+    slot: KEYS.game, atDevice: null, pick: null, dlg: null, aiBusy: false, aiTurnKey: '', aiTurnStart: 0,
+    guest: null, host: null, guestView: null, setupBoard: null, setupBoardName: '', foreignSeed: null, copyView: null,
+    viewOnly: false,
+  };
+  const isGuest = () => !!ui.guest;
+  const S = () => (isGuest() ? ui.guestView : (ui.viewOnly ? ui.copyView : ui.game));
+  const mode = () => (S() ? S().config.mode : null);
+  function humanSeat(st) { const i = st.players.findIndex((p) => p.kind === 'human'); return i < 0 ? 0 : i; }
+  // De quién es la mano que se ve en este dispositivo.
+  function meSeat() {
+    const st = S();
+    if (!st) return null;
+    if (isGuest()) return ui.guest.seat;
+    if (ui.viewOnly) return st.viewer === undefined ? null : st.viewer;
+    if (st.config.mode === 'local') return ui.atDevice;
+    return humanSeat(st);
+  }
+  // Quién necesita el dispositivo ahora en una partida en una pantalla.
+  function deviceSeat(g) {
+    if (!g || g.phase === 'ended') return ui.atDevice;
+    if (g.phase === 'discard') {
+      const k = Object.keys(g.pendingDiscard).map(Number).filter((i) => g.players[i].kind === 'human').sort((a, b) => a - b);
+      if (k.length) return k[0];
+    }
+    if (g.phase === 'main' && g.offer) {
+      const k = Object.keys(g.offer.responses).map(Number).filter((i) => g.offer.responses[i] === 'pending' && g.players[i].kind === 'human').sort((a, b) => a - b);
+      if (k.length) return k[0];
+    }
+    return g.current;
+  }
+  const pname = (st, i) => (st && st.players[i] ? st.players[i].name : '?');
+  const badge = (st, i) => {
+    const c = st.players[i].color;
+    return '<span class="badge" style="background:' + PLAYER_COLORS[c] + '" aria-hidden="true">' + LETTERS[c] + '</span>';
+  };
+  const showVeil = () => !!ui.veilFor || ui.veilFor === 0;
+
+  function show(id) {
+    ['home', 'setup', 'online', 'play', 'design', 'rules'].forEach((s) => $('#' + s).classList.toggle('hidden', s !== id));
+    ui.screen = id;
+    if (id !== 'play') document.documentElement.style.setProperty('--toastBottom', '8px');
+    if (id === 'home') renderHome();
+  }
+
+  // ------------------------------------------------------------ Diálogos propios (sin confirm/alert)
+  function openDialog(kind, html, mount, opts) {
+    opts = opts || {};
+    ui.dlg = { kind, closable: opts.closable !== false, onClose: opts.onClose || null, keys: opts.keys || null };
+    const d = $('#dlg');
+    d.innerHTML = html;
+    $('#dlgLayer').classList.remove('hidden');
+    document.body.classList.add('dlg-open');
+    if (mount) mount(d);
+    const first = d.querySelector('[autofocus]') || d.querySelector('button:not([disabled]), input, select');
+    if (first) first.focus();
+  }
+  function closeDialog(silent) {
+    const cb = ui.dlg && ui.dlg.onClose;
+    ui.dlg = null;
+    $('#dlgLayer').classList.add('hidden');
+    document.body.classList.remove('dlg-open');
+    $('#dlg').innerHTML = '';
+    if (cb && !silent) cb();
+  }
+  function confirmDialog(title, text, okLabel, onOk, cancelLabel, onCancel) {
+    openDialog('confirm', '<h2 id="dlgTitle">' + esc(title) + '</h2><p>' + esc(text) + '</p><div class="row"><button class="primary" data-ok><kbd>1</kbd>' + esc(okLabel) + '</button><button data-no><kbd>2</kbd>' + esc(cancelLabel || 'Cancelar') + '</button></div>', (d) => {
+      d.querySelector('[data-ok]').onclick = () => { closeDialog(true); onOk(); };
+      d.querySelector('[data-no]').onclick = () => { closeDialog(true); if (onCancel) onCancel(); };
+    }, { keys: { 1: () => $('#dlg [data-ok]').click(), 2: () => $('#dlg [data-no]').click() }, onClose: onCancel || null });
+  }
+
+  // ------------------------------------------------------------ Despacho de acciones (la UI no decide reglas)
+  function doAction(a) {
+    const st = S();
+    if (!st) return false;
+    a.seat = meSeat();
+    return dispatch(a);
+  }
+  function dispatch(a) {
+    if (isGuest()) {
+      // Una intención a la vez: espera el estado nuevo o el rechazo (o 2 s) antes de mandar otra.
+      if (ui.guestPending && Date.now() - ui.guestPending < 2000) return false;
+      ui.guestPending = Date.now();
+      ui.guest.intent(a);
+      return true;
+    }
+    const prev = ui.game;
+    const r = C.apply(prev, a);
+    if (!r.ok) { toast(errText(r.error), 'err'); return false; }
+    commit(prev, a, r);
+    return true;
+  }
+  function commit(prev, a, r) {
+    if (prev.config.mode !== 'online') {
+      const reveals = C.actionReveals(prev, a, r.state);
+      const human = a.seat !== undefined && prev.players[a.seat] && prev.players[a.seat].kind === 'human';
+      if (reveals || !human) ui.undo = [];
+      else {
+        if (ui.undoOwner !== a.seat) ui.undo = [];
+        ui.undoOwner = a.seat;
+        ui.undo.push({ game: prev, n: ui.actions.length });
+        if (ui.undo.length > 300) ui.undo.shift();
+      }
+      ui.redo = [];
+    }
+    ui.actions.push(a);
+    ui.game = r.state;
+    announce(r.events, r.state);
+    autosave();
+    if (ui.host) ui.host.changed(r.events);
+    if (r.state.phase !== prev.phase || r.state.current !== prev.current) ui.pick = null;
+    render();
+    afterChange();
+  }
+  function undo() {
+    if (!ui.undo.length || isGuest() || mode() === 'online') return;
+    const e = ui.undo.pop();
+    ui.redo.push({ game: ui.game, action: ui.actions[e.n] });
+    ui.game = e.game; ui.actions.length = e.n; ui.pick = null;
+    closeDialog(true);
+    autosave(); render(); afterChange();
+    toast('Jugada deshecha.');
+  }
+  function redo() {
+    if (!ui.redo.length || isGuest()) return;
+    const e = ui.redo.pop();
+    ui.undo.push({ game: ui.game, n: ui.actions.length });
+    ui.actions.push(e.action); ui.game = e.game; ui.pick = null;
+    autosave(); render(); afterChange();
+  }
+  // Avisos de lo que solo debe saber el jugador afectado.
+  function announce(events, st) {
+    const me = meSeat();
+    for (const e of events) {
+      if (e.kind === 'steal' && e.data.resource) {
+        const thiefMine = isMineSeat(e.seat), victimMine = isMineSeat(e.data.from);
+        if (thiefMine && (st.config.mode !== 'local' || me === e.seat)) toast('Robaste 1 ' + TEXTOS.res[e.data.resource] + ' a ' + pname(st, e.data.from) + '.');
+        else if (victimMine && st.config.mode !== 'local') toast(pname(st, e.seat) + ' te robó 1 ' + TEXTOS.res[e.data.resource] + '.');
+      }
+      if (e.kind === 'title') toast(e.data.holder === null ? TEXTOS.title[e.data.kind] + ': sin dueño.' : TEXTOS.title[e.data.kind] + ' para ' + pname(st, e.data.holder) + '.');
+      if (e.kind === 'roll' && (st.players[e.seat].kind !== 'human' || isGuest())) toast(pname(st, e.seat) + ' sacó ' + (e.data.dice[0] + e.data.dice[1]) + '.');
+    }
+  }
+  function isMineSeat(seat) {
+    const st = S();
+    if (!st || seat === null || seat === undefined) return false;
+    if (isGuest()) return seat === ui.guest.seat;
+    if (st.config.mode === 'local') return st.players[seat].kind === 'human';
+    return seat === humanSeat(st);
+  }
+
+  // ------------------------------------------------------------ Guardado automático
+  function autosave() {
+    if (HUMO || !ui.game || isGuest()) return;
+    if (!store.set(ui.slot, C.saveFromGame(ui.game, ui.actions, true))) {
+      if (!ui.saveWarned) { ui.saveWarned = true; toast('No se pudo guardar en este navegador.', 'err'); }
+    }
+  }
+  function loadSlot(key) {
+    const text = store.get(key);
+    if (!text) return null;
+    const r = C.decodeSave(text);
+    return r.ok ? r : null;
+  }
+  function startFromSave(r, slot) {
+    ui.game = r.state; ui.actions = r.save.actions.slice(); ui.undo = []; ui.redo = []; ui.undoOwner = null;
+    ui.slot = slot; ui.atDevice = null; ui.pick = null; ui.viewOnly = false;
+    setHash(r.state.seed);
+    show('play');
+    if (r.state.config.mode === 'online') {
+      if (!HUMO) reopenRoom();
+    }
+    render(); afterChange();
+    if (r.warnings.length) toast('La partida tenía una jugada inválida; se abrió hasta la jugada ' + r.warnings[1] + '.', 'err');
+  }
+  function setHash(seed) {
+    try { history.replaceState(null, '', location.pathname + location.search + C.encodeUrl(seed)); } catch (e) { /* p. ej. en un visor */ }
+  }
+
+  // ------------------------------------------------------------ Dibujo general
+  function render() {
+    const st = S();
+    if (!st || ui.screen !== 'play') return;
+    const me = meSeat();
+    document.documentElement.style.setProperty('--toastBottom', ($('#hand').offsetHeight + 8) + 'px');
+    // Barra de estado (FR-020)
+    const cur = st.current;
+    let ph = TEXTOS.phase[st.phase];
+    if (st.phase === 'setup' && st.setup) ph = 'colocación: ' + (st.setup.need === 'settlement' ? 'poblado' : 'camino');
+    if (st.phase === 'discard') ph += ' (' + Object.keys(st.pendingDiscard).map((i) => pname(st, +i)).join(', ') + ')';
+    $('#status').innerHTML = st.phase === 'ended'
+      ? '<b>Ganó ' + esc(pname(st, st.winner)) + '</b>'
+      : 'Turno de <b>' + esc(pname(st, cur)) + '</b> (' + LETTERS[st.players[cur].color] + ') · ' + esc(ph);
+    $('#dice').innerHTML = st.dice ? st.dice.map((d) => '<span class="die">' + d + '</span>').join('') + '<span class="sr">suma ' + (st.dice[0] + st.dice[1]) + '</span>' : '';
+    // Jugadores
+    const plHtml = st.players.map((p, i) => {
+      const known = !!p.hand;
+      const sc = (me === i && known && !showVeil()) ? C.score(st, i) : C.publicScore(st, i);
+      const handN = known ? Object.values(p.hand).reduce((a, b) => a + b, 0) : p.handCount;
+      const cardN = known && p.cards ? C.CARD_TYPES.reduce((a, c) => a + p.cards[c] + p.newCards[c], 0) : (p.cardCount || 0);
+      const t = [];
+      if (st.longest.holder === i) t.push('🛤️');
+      if (st.army.holder === i) t.push('🛡️');
+      const off = ui.host && ui.host.offline(i) ? '<span class="off">desconectado</span>' : (ui.guest && ui.guest.presence && ui.guest.presence[i] && !ui.guest.presence[i].connected ? '<span class="off">desconectado</span>' : '');
+      return '<div class="pl' + (i === cur && st.phase !== 'ended' ? ' turn' : '') + '" aria-label="' + esc(p.name + ', ' + sc.total + ' puntos, ' + handN + ' cartas de recursos, ' + cardN + ' de gremio') + '">' + badge(st, i) +
+        '<div class="stats"><b>' + esc(p.name) + (i === me ? ' (tú)' : '') + '</b><span><b style="display:inline">' + sc.total + '</b>pts 🂠' + handN + ' 📜' + cardN + (p.played.knight ? ' ⚔' + p.played.knight : '') + t.join('') + '</span>' + off + '</div></div>';
+    }).join('');
+    $('#players').innerHTML = plHtml;
+    $('#playersSide').innerHTML = plHtml;
+    // Tablero
+    let targets = null;
+    if (ui.pick && !showVeil()) targets = { kind: ui.pick.kind, list: ui.pick.list, focus: ui.pick.focus };
+    setBoard($('#board'), st, { targets });
+    renderHand(st, me);
+    renderLog(st);
+  }
+  function renderLog(st) {
+    const viewer = isGuest() ? ui.guest.seat : (st.config.mode === 'local' ? null : humanSeat(st));
+    const v = isGuest() ? st : C.view(st, viewer);
+    const items = v.log.slice(-80).reverse().map((e) => '<li>' + esc(describe(v, e)) + '</li>').join('');
+    $('#log').innerHTML = items;
+    $('#logMobile').innerHTML = items;
+  }
+  function describe(st, e) {
+    const who = e.seat !== null && e.seat !== undefined ? pname(st, e.seat) : 'El anfitrión';
+    const d = e.data || {};
+    switch (e.kind) {
+      case 'roll': return who + ' tiró ' + d.dice[0] + ' + ' + d.dice[1] + ' = ' + (d.dice[0] + d.dice[1]) + '.';
+      case 'produce': return 'Cobran: ' + Object.keys(d).map((i) => pname(st, +i) + ' ' + resList(d[i])).join('; ') + '.';
+      case 'build': return who + ' construyó ' + (d.kind === 'city' ? 'una ciudad' : d.kind === 'settlement' ? 'un poblado' : 'un camino') + '.';
+      case 'discard': return who + ' descartó ' + resList(d.cards) + '.';
+      case 'robber': return who + ' movió a los bandoleros a ' + TEXTOS.tile[st.board.tiles[d.tile].type].toLowerCase() + (st.board.tiles[d.tile].number ? ' ' + st.board.tiles[d.tile].number : '') + '.';
+      case 'steal': return who + ' le robó ' + (d.resource ? '1 ' + TEXTOS.res[d.resource] : 'una carta') + ' a ' + pname(st, d.from) + '.';
+      case 'buy': return who + ' compró una carta de gremio.';
+      case 'card': {
+        let t = who + ' jugó ' + TEXTOS.card[d.type];
+        if (d.type === 'plenty') t += ' (' + d.take.map((r) => TEXTOS.res[r]).join(' y ') + ')';
+        if (d.type === 'monopoly') t += ' y se llevó ' + d.total + ' de ' + TEXTOS.res[d.resource];
+        return t + '.';
+      }
+      case 'bank': return who + ' cambió ' + resList(d.give) + ' por ' + resList(d.get) + ' con el banco.';
+      case 'offer': return who + ' ofrece ' + resList(d.give) + ' por ' + resList(d.get) + (d.to === 'all' ? ' a todos' : ' a ' + pname(st, d.to)) + '.';
+      case 'respond': return who + (d.answer === 'accept' ? ' acepta.' : d.answer === 'reject' ? ' rechaza.' : ' contraoferta: pide ' + resList(d.counter.give) + ' y da ' + resList(d.counter.get) + '.');
+      case 'trade': return who + ' cambió ' + resList(d.give) + ' por ' + resList(d.get) + ' con ' + pname(st, d.with) + '.';
+      case 'cancel': return who + ' retiró su oferta.';
+      case 'turn': return '— Turno de ' + pname(st, d.seat) + ' —';
+      case 'title': return d.holder === null ? TEXTOS.title[d.kind] + ' queda sin dueño.' : TEXTOS.title[d.kind] + ': ' + pname(st, d.holder) + '.';
+      case 'timeout': return 'Se saltó el turno de ' + pname(st, d.target) + ' por desconexión.';
+      case 'win': return '¡' + pname(st, d.seat) + ' gana con ' + d.breakdown[d.seat].total + ' puntos!';
+      default: return who + ': ' + e.kind;
+    }
+  }
+  // Panel de mano y acciones
+  const BTN = [
+    { id: 'roll', key: 'D', label: 'Tirar' },
+    { id: 'road', key: '1', label: 'Camino', cost: 'road' },
+    { id: 'settlement', key: '2', label: 'Poblado', cost: 'settlement' },
+    { id: 'city', key: '3', label: 'Ciudad', cost: 'city' },
+    { id: 'buy', key: '4', label: 'Comprar', cost: 'card' },
+    { id: 'cards', key: '5', label: 'Cartas' },
+    { id: 'bank', key: '6', label: 'Banco' },
+    { id: 'offer', key: '7', label: 'Ofrecer' },
+    { id: 'end', key: 'F', label: 'Terminar' },
+    { id: 'undo', key: 'Z', label: 'Deshacer' },
+    { id: 'redo', key: '⇧Z', label: 'Rehacer' },
+  ];
+  function buttonState(st, me) {
+    const out = {};
+    BTN.forEach((b) => { out[b.id] = { on: false, note: '' }; });
+    if (!st || me === null || me === undefined || st.phase === 'ended' || showVeil() || ui.viewOnly) return out;
+    const legal = C.legalActions(st, me);
+    const has = (t) => legal.some((a) => a.type === t);
+    const p = st.players[me];
+    const myTurn = st.current === me;
+    out.roll.on = has('roll');
+    const inMain = myTurn && st.phase === 'main';
+    const miss = (k) => { const m = C.missing(st, me, k); return Object.keys(m).length ? 'falta ' + resList(m) : ''; };
+    const build = (id, type, cost, piecesKey) => {
+      if (st.phase === 'roadBuilding' && id === 'road') { out[id].on = myTurn; out[id].note = 'gratis'; return; }
+      out[id].on = has(type);
+      if (!out[id].on && inMain) {
+        const m = miss(cost);
+        out[id].note = m || (p.pieces[piecesKey] <= 0 ? 'sin piezas' : (type === 'buyCard' ? 'mazo vacío' : 'sin sitio'));
+      }
+    };
+    build('road', 'buildRoad', 'road', 'roads');
+    build('settlement', 'buildSettlement', 'settlement', 'settlements');
+    build('city', 'buildCity', 'city', 'cities');
+    out.buy.on = has('buyCard');
+    if (!out.buy.on && inMain) out.buy.note = st.deckCount === 0 || (Array.isArray(st.deck) && !st.deck.length) ? 'mazo vacío' : miss('card');
+    const cardsHeld = p.cards ? C.CARD_TYPES.reduce((a, c) => a + p.cards[c] + p.newCards[c], 0) : 0;
+    out.cards.on = myTurn && (st.phase === 'main' || st.phase === 'preRoll') && cardsHeld > 0;
+    out.bank.on = has('bankTrade');
+    if (!out.bank.on && inMain) out.bank.note = 'sin cambios';
+    out.offer.on = has('offerTrade');
+    out.end.on = has('endTurn');
+    const local = st.config.mode !== 'online';
+    out.undo.on = local && ui.undo.length > 0;
+    out.redo.on = local && ui.redo.length > 0;
+    return out;
+  }
+  function renderHand(st, me) {
+    const veil = $('#veil');
+    if (showVeil()) {
+      veil.classList.remove('hidden');
+      veil.innerHTML = '<div class="col" style="align-items:center"><b>Mano oculta</b><span>Pasa el dispositivo a ' + esc(pname(st, ui.veilFor)) + '.</span><button class="primary" id="veilBtn">Soy ' + esc(pname(st, ui.veilFor)) + ': mostrar</button></div>';
+      $('#veilBtn').onclick = confirmVeil;
+    } else veil.classList.add('hidden');
+    const p = me !== null && me !== undefined ? st.players[me] : null;
+    const hand = p && p.hand && !showVeil() ? p.hand : null;
+    $('#handRes').innerHTML = C.RESOURCES.map((r) => '<div class="res" style="background:' + TILE_COLORS[r] + '33">' + resIconSvg(r) + '<b>' + (hand ? hand[r] : '–') + '</b><span>' + TEXTOS.res[r] + '</span></div>').join('');
+    const bs = buttonState(st, me);
+    $('#handBtns').innerHTML = BTN.map((b) => {
+      const s = bs[b.id];
+      const primary = (b.id === 'roll' && s.on) || (b.id === 'end' && s.on && !bs.roll.on);
+      const cls = ((primary ? 'primary' : '') + (s.on ? '' : ' off')).trim();
+      return '<button data-act="' + b.id + '"' + (s.on ? '' : ' aria-disabled="true"') + (cls ? ' class="' + cls + '"' : '') + ' aria-keyshortcuts="' + (b.key === '⇧Z' ? 'Shift+Z' : b.key) + '"' + (s.note ? ' aria-label="' + esc(b.label + ': ' + s.note) + '"' : '') + '><kbd>' + b.key + '</kbd>' + b.label + (s.note ? '<small>' + esc(s.note) + '</small>' : '') + '</button>';
+    }).join('');
+    $$('#handBtns button').forEach((btn) => { btn.onclick = () => panelAction(btn.dataset.act); });
+    // Indicación
+    let hint = '';
+    if (ui.viewOnly) hint = 'Solo lectura: última vista de la partida en línea.';
+    else if (st.phase === 'ended') hint = 'La partida terminó.';
+    else if (me === null || me === undefined) hint = isGuest() ? 'Estás mirando la partida.' : '';
+    else if (ui.pick) hint = { road: 'Elige dónde va el camino.', settlement: 'Elige dónde va el poblado.', city: 'Elige el poblado que pasa a ciudad.', robber: 'Elige la casilla para los bandoleros.' }[ui.pick.kind] + ' Flechas y Enter, o toca el tablero.';
+    else if (st.current !== me && !(st.phase === 'discard' && st.pendingDiscard[me])) hint = 'Esperando a ' + pname(st, st.phase === 'discard' ? +Object.keys(st.pendingDiscard)[0] : st.current) + '…';
+    else if (st.phase === 'preRoll') hint = 'Tira los dados o juega una carta de gremio.';
+    else if (st.phase === 'main') hint = 'Comercia, construye o termina el turno.';
+    $('#hint').textContent = hint;
+  }
+
+  // ------------------------------------------------------------ Acciones del panel
+  function panelAction(id) {
+    const st = S(), me = meSeat();
+    if (!st || me === null || showVeil()) return;
+    const bs = buttonState(st, me);
+    if (bs[id] && !bs[id].on) {
+      const b = BTN.find((x) => x.id === id);
+      if (bs[id].note) toast(b.label + ': ' + bs[id].note + '.');
+      return;
+    }
+    switch (id) {
+      case 'roll': doAction({ type: 'roll' }); break;
+      case 'road': startPick('road'); break;
+      case 'settlement': startPick('settlement'); break;
+      case 'city': startPick('city'); break;
+      case 'buy': doAction({ type: 'buyCard' }); break;
+      case 'cards': cardsDialog(); break;
+      case 'bank': bankDialog(); break;
+      case 'offer': offerDialog(); break;
+      case 'end': ui.pick = null; doAction({ type: 'endTurn' }); break;
+      case 'undo': undo(); break;
+      case 'redo': redo(); break;
+    }
+  }
+  // Elegir sitio en el tablero: los sitios válidos los da el núcleo.
+  function startPick(kind, forced) {
+    const st = S(), me = meSeat();
+    const list = C.targets(st, me, kind);
+    if (!list.length) { toast('No hay sitios válidos.', 'err'); return; }
+    ui.pick = { kind, list, focus: 0, forced: !!forced };
+    render();
+    $('#board').focus({ preventScroll: true });
+  }
+  function pickAction(kind, idx) {
+    const st = S();
+    switch (kind) {
+      case 'road': return st.phase === 'setup' ? { type: 'placeRoad', edge: idx } : { type: 'buildRoad', edge: idx };
+      case 'settlement': return st.phase === 'setup' ? { type: 'placeSettlement', vertex: idx } : { type: 'buildSettlement', vertex: idx };
+      case 'city': return { type: 'buildCity', vertex: idx };
+      case 'robber': return { type: 'moveRobber', tile: idx };
+    }
+    return null;
+  }
+  function confirmPick(j) {
+    if (!ui.pick) return;
+    const idx = ui.pick.list[j === undefined ? ui.pick.focus : j];
+    if (idx === undefined) return;
+    const kind = ui.pick.kind;
+    if (!ui.pick.forced) ui.pick = null;
+    doAction(pickAction(kind, idx));
+    if (ui.pick && ui.pick.kind === kind) { ui.pick = null; render(); afterChange(); }
+  }
+  $('#board').addEventListener('click', (ev) => {
+    if (!ui.pick || showVeil()) return;
+    const p = svgPoint($('#board'), ev);
+    if (!p) return;
+    const j = nearestTarget(ui.pick.kind, ui.pick.list, p);
+    if (j >= 0) confirmPick(j);
+  });
+
+  // ------------------------------------------------------------ Diálogos del juego
+  const resKeys = (fn) => { const k = {}; C.RESOURCES.forEach((r, i) => { k[i + 1] = () => fn(r); }); return k; };
+  function stepperRows(prefix, values, max, label) {
+    return C.RESOURCES.map((r, i) => '<div class="stepper"><span class="row" style="gap:6px"><span style="width:28px;display:inline-block">' + resIconSvg(r) + '</span>' + TEXTOS.res[r] + (label ? ' <small class="muted">' + esc(label(r)) + '</small>' : '') + '</span>' +
+      '<button data-' + prefix + '-dec="' + r + '" aria-label="Quitar ' + TEXTOS.res[r] + '">−</button><span class="n" data-' + prefix + '-n="' + r + '">' + (values[r] || 0) + '</span>' +
+      '<button data-' + prefix + '-inc="' + r + '" aria-label="Poner ' + TEXTOS.res[r] + '"' + ((values[r] || 0) >= max(r) ? ' disabled' : '') + '>' + (prefix === 'a' || prefix === 'd' ? '<kbd>' + (i + 1) + '</kbd>' : '') + '+</button></div>').join('');
+  }
+  function bindSteppers(d, prefix, values, max, onChange) {
+    const upd = () => {
+      C.RESOURCES.forEach((r) => {
+        d.querySelector('[data-' + prefix + '-n="' + r + '"]').textContent = values[r] || 0;
+        d.querySelector('[data-' + prefix + '-inc="' + r + '"]').disabled = (values[r] || 0) >= max(r);
+        d.querySelector('[data-' + prefix + '-dec="' + r + '"]').disabled = !(values[r] > 0);
+      });
+      onChange();
+    };
+    C.RESOURCES.forEach((r) => {
+      d.querySelector('[data-' + prefix + '-inc="' + r + '"]').onclick = () => { if ((values[r] || 0) < max(r)) { values[r] = (values[r] || 0) + 1; upd(); } };
+      d.querySelector('[data-' + prefix + '-dec="' + r + '"]').onclick = () => { if (values[r] > 0) { values[r]--; upd(); } };
+    });
+    upd();
+    return (r) => { if ((values[r] || 0) < max(r)) { values[r] = (values[r] || 0) + 1; upd(); } };
+  }
+  const nonZero = (o) => { const r = {}; for (const k in o) if (o[k] > 0) r[k] = o[k]; return r; };
+  const total = (o) => Object.values(o).reduce((a, b) => a + (b || 0), 0);
+
+  function discardDialog() {
+    const st = S(), me = meSeat();
+    const need = st.pendingDiscard[me], hand = st.players[me].hand, sel = {};
+    openDialog('discard', '<h2 id="dlgTitle">Salió un 7: descarta ' + need + '</h2><p>' + esc(pname(st, me)) + ', tienes más de 7 cartas. Elige ' + need + ' para devolver al banco.</p>' + stepperRows('d', sel, (r) => hand[r], (r) => 'tienes ' + hand[r]) +
+      '<p id="dSum" aria-live="polite"></p><div class="row"><button class="primary" id="dOk" disabled>Descartar</button></div>', (d) => {
+      const add = bindSteppers(d, 'd', sel, (r) => Math.min(hand[r], need - total(sel) + (sel[r] || 0)), () => {
+        $('#dSum').textContent = 'Elegidas ' + total(sel) + ' de ' + need + '.';
+        $('#dOk').disabled = total(sel) !== need;
+      });
+      ui.dlg.keys = resKeys(add);
+      $('#dOk').onclick = () => { closeDialog(true); doAction({ type: 'discard', cards: nonZero(sel) }); };
+    }, { closable: false });
+  }
+  function stealDialog() {
+    const st = S(), me = meSeat();
+    const vs = C.legalActions(st, me).filter((a) => a.type === 'steal');
+    openDialog('steal', '<h2 id="dlgTitle">¿A quién le robas?</h2><div class="choices">' + vs.map((a, i) => {
+      const p = st.players[a.from];
+      const n = p.hand ? total(p.hand) : p.handCount;
+      return '<button data-from="' + a.from + '"><kbd>' + (i + 1) + '</kbd>' + badge(st, a.from) + ' ' + esc(p.name) + ' <small>(' + n + ' cartas)</small></button>';
+    }).join('') + '</div>', (d) => {
+      const keys = {};
+      $$('[data-from]', d).forEach((b, i) => {
+        b.onclick = () => { closeDialog(true); doAction({ type: 'steal', from: +b.dataset.from }); };
+        keys[i + 1] = () => b.click();
+      });
+      ui.dlg.keys = keys;
+    }, { closable: false });
+  }
+  function resChooser(title, text, count, onDone) {
+    const chosen = [];
+    const st = S();
+    openDialog('res', '<h2 id="dlgTitle">' + esc(title) + '</h2><p>' + esc(text) + '</p><div class="choices">' + C.RESOURCES.map((r, i) => '<button data-r="' + r + '"' + (st.bank[r] < 1 && count > 1 ? ' disabled' : '') + '><kbd>' + (i + 1) + '</kbd>' + TEXTOS.res[r] + '</button>').join('') + '</div><p id="rcSel" aria-live="polite"></p><div class="row"><button id="rcBack">Volver</button></div>', (d) => {
+      const pickR = (r) => {
+        chosen.push(r);
+        $('#rcSel').textContent = 'Elegido: ' + chosen.map((x) => TEXTOS.res[x]).join(', ');
+        if (chosen.length === count) { closeDialog(true); onDone(chosen); }
+      };
+      $$('[data-r]', d).forEach((b) => { b.onclick = () => pickR(b.dataset.r); });
+      $('#rcBack').onclick = () => { closeDialog(true); cardsDialog(); };
+      ui.dlg.keys = resKeys((r) => { const b = d.querySelector('[data-r="' + r + '"]'); if (b && !b.disabled) pickR(r); });
+    });
+  }
+  function cardsDialog() {
+    const st = S(), me = meSeat(), p = st.players[me];
+    const legal = C.legalActions(st, me);
+    const can = (t) => legal.some((a) => a.type === t);
+    const playable = [['knight', 'playKnight'], ['roads', 'playRoads'], ['plenty', 'playPlenty'], ['monopoly', 'playMonopoly']];
+    let n = 0;
+    const rows = playable.filter(([c]) => p.cards[c] > 0).map(([c, t]) => {
+      n++;
+      return '<button data-play="' + c + '"' + (can(t) ? '' : ' disabled') + '><kbd>' + n + '</kbd><b>' + TEXTOS.card[c] + '</b> ×' + p.cards[c] + '<br><small>' + TEXTOS.cardHelp[c] + '</small></button>';
+    }).join('');
+    const news = C.CARD_TYPES.filter((c) => p.newCards[c] > 0).map((c) => TEXTOS.card[c] + ' ×' + p.newCards[c]).join(', ');
+    const vp = p.cards.vp + p.newCards.vp;
+    openDialog('cards', '<h2 id="dlgTitle">Cartas de gremio</h2>' + (st.cardPlayedThisTurn ? '<p class="warn">Ya jugaste una carta este turno.</p>' : '') +
+      '<div class="choices">' + (rows || '<p class="muted">No tienes cartas para jugar.</p>') + '</div>' +
+      (news ? '<p class="muted">Compradas este turno (se juegan desde el próximo): ' + esc(news) + '</p>' : '') +
+      (vp ? '<p>Escrituras: ' + vp + ' (1 punto cada una, ocultas para los demás).</p>' : '') +
+      '<div class="row"><button id="cClose">Cerrar</button></div>', (d) => {
+      const keys = {};
+      $$('[data-play]', d).forEach((b, i) => {
+        const c = b.dataset.play;
+        b.onclick = () => {
+          closeDialog(true);
+          if (c === 'knight') doAction({ type: 'playKnight' });
+          else if (c === 'roads') doAction({ type: 'playRoads' });
+          else if (c === 'plenty') resChooser(TEXTOS.card.plenty, 'Elige 2 recursos del banco (puede ser el mismo dos veces).', 2, (take) => doAction({ type: 'playPlenty', take }));
+          else if (c === 'monopoly') resChooser(TEXTOS.card.monopoly, 'Elige el recurso que todos te darán.', 1, (rs) => doAction({ type: 'playMonopoly', resource: rs[0] }));
+        };
+        keys[i + 1] = () => { if (!b.disabled) b.click(); };
+      });
+      $('#cClose').onclick = () => closeDialog();
+      ui.dlg.keys = keys;
+    });
+  }
+  function bankDialog() {
+    const st = S(), me = meSeat(), hand = st.players[me].hand;
+    let give = null, get = null;
+    const draw = () => {
+      openDialog('bank', '<h2 id="dlgTitle">Cambiar con el banco</h2><p>' + (give ? 'Das ' + C.bankRate(st, me, give) + ' de ' + TEXTOS.res[give] + '. ¿Qué recibes?' : '¿Qué das? (se muestra tu tasa)') + '</p><div class="choices">' +
+        C.RESOURCES.map((r, i) => {
+          const rate = C.bankRate(st, me, r);
+          const dis = give ? (r === give || st.bank[r] < 1) : hand[r] < rate;
+          return '<button data-r="' + r + '"' + (dis ? ' disabled' : '') + '><kbd>' + (i + 1) + '</kbd>' + TEXTOS.res[r] + ' <small>' + (give ? 'banco: ' + st.bank[r] : rate + ':1 · tienes ' + hand[r]) + '</small></button>';
+        }).join('') + '</div><div class="row">' + (give ? '<button id="bBack">Cambiar lo que das</button>' : '') + '<button id="bClose">Cerrar</button></div>', (d) => {
+        const choose = (r) => {
+          const b = d.querySelector('[data-r="' + r + '"]');
+          if (!b || b.disabled) return;
+          if (!give) { give = r; draw(); }
+          else { get = r; closeDialog(true); doAction({ type: 'bankTrade', give, get }); }
+        };
+        $$('[data-r]', d).forEach((b) => { b.onclick = () => choose(b.dataset.r); });
+        if ($('#bBack')) $('#bBack').onclick = () => { give = null; draw(); };
+        $('#bClose').onclick = () => closeDialog();
+        ui.dlg.keys = resKeys(choose);
+      });
+    };
+    draw();
+  }
+  function offerDialog(initial) {
+    const st = S(), me = meSeat(), hand = st.players[me].hand;
+    const give = Object.assign({}, initial && initial.give), get = Object.assign({}, initial && initial.get);
+    let to = 'all';
+    const rivals = st.players.map((p, i) => i).filter((i) => i !== me);
+    openDialog('offer', '<h2 id="dlgTitle">Ofrecer un intercambio</h2><h3>Das</h3>' + stepperRows('a', give, (r) => hand[r]) + '<h3>Pides</h3>' + stepperRows('b', get, () => 19) +
+      '<p>A quién: <span class="row">' + ['all'].concat(rivals).map((t) => '<button data-to="' + t + '" aria-pressed="' + (t === 'all') + '">' + (t === 'all' ? 'Todos' : esc(pname(st, t))) + '</button>').join('') + '</span></p>' +
+      '<p id="oErr" class="warn" aria-live="polite"></p><div class="row"><button class="primary" id="oSend">Ofrecer</button><button id="oClose">Cerrar</button></div>', (d) => {
+      const check = () => {
+        const g = nonZero(give), t = nonZero(get);
+        const clash = Object.keys(g).some((r) => t[r]);
+        let msg = '';
+        if (!total(g) || !total(t)) msg = 'Elige qué das y qué pides.';
+        else if (clash) msg = 'No puedes dar y pedir el mismo recurso.';
+        else if (total(g) + total(t) > 20) msg = 'Como mucho 20 cartas en total.';
+        $('#oErr').textContent = msg;
+        $('#oSend').disabled = !!msg;
+      };
+      const addA = bindSteppers(d, 'a', give, (r) => hand[r], check);
+      bindSteppers(d, 'b', get, () => 19, check);
+      $$('[data-to]', d).forEach((b) => { b.onclick = () => { to = b.dataset.to === 'all' ? 'all' : +b.dataset.to; $$('[data-to]', d).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }; });
+      $('#oSend').onclick = () => { closeDialog(true); doAction({ type: 'offerTrade', to, give: nonZero(give), get: nonZero(get) }); };
+      $('#oClose').onclick = () => closeDialog();
+      ui.dlg.keys = resKeys(addA);
+    });
+  }
+  function respondDialog() {
+    const st = S(), me = meSeat(), o = st.offer, hand = st.players[me].hand;
+    const canAccept = C.RESOURCES.every((r) => (hand[r] || 0) >= (o.get[r] || 0));
+    openDialog('respond', '<h2 id="dlgTitle">Oferta de ' + esc(pname(st, o.from)) + '</h2><p>' + esc(pname(st, o.from)) + ' te da <b>' + esc(resList(o.give)) + '</b> y te pide <b>' + esc(resList(o.get)) + '</b>.</p>' +
+      '<p class="muted">Tu mano: ' + esc(resList(hand)) + '</p><div class="row"><button class="primary" id="rA"' + (canAccept ? '' : ' disabled') + '><kbd>1</kbd>Aceptar</button><button id="rR"><kbd>2</kbd>Rechazar</button><button id="rC"><kbd>3</kbd>Contraoferta</button></div>', (d) => {
+      $('#rA').onclick = () => { closeDialog(true); doAction({ type: 'respondTrade', offerId: o.id, answer: 'accept' }); };
+      $('#rR').onclick = () => { closeDialog(true); doAction({ type: 'respondTrade', offerId: o.id, answer: 'reject' }); };
+      $('#rC').onclick = () => counterDialog();
+      ui.dlg.keys = { 1: () => $('#rA').click(), 2: () => $('#rR').click(), 3: () => $('#rC').click() };
+    }, { closable: false });
+  }
+  function counterDialog() {
+    const st = S(), me = meSeat(), o = st.offer, hand = st.players[me].hand;
+    const youGet = Object.assign({}, o.give), youGive = Object.assign({}, o.get);
+    openDialog('counter', '<h2 id="dlgTitle">Contraoferta a ' + esc(pname(st, o.from)) + '</h2><h3>Tú das</h3>' + stepperRows('a', youGive, (r) => hand[r]) + '<h3>Tú pides</h3>' + stepperRows('b', youGet, () => 19) +
+      '<p id="cErr" class="warn"></p><div class="row"><button class="primary" id="cSend">Enviar</button><button id="cBack">Volver</button></div>', (d) => {
+      const check = () => {
+        const a = nonZero(youGive), b = nonZero(youGet);
+        let msg = '';
+        if (!total(a) || !total(b)) msg = 'Elige qué das y qué pides.';
+        else if (Object.keys(a).some((r) => b[r])) msg = 'No puedes dar y pedir el mismo recurso.';
+        else if (total(a) + total(b) > 20) msg = 'Como mucho 20 cartas en total.';
+        $('#cErr').textContent = msg; $('#cSend').disabled = !!msg;
+      };
+      const addA = bindSteppers(d, 'a', youGive, (r) => hand[r], check);
+      bindSteppers(d, 'b', youGet, () => 19, check);
+      ui.dlg.keys = resKeys(addA);
+      // En la orientación de la oferta: lo que da el ofertante es lo que tú pides.
+      $('#cSend').onclick = () => { closeDialog(true); doAction({ type: 'respondTrade', offerId: o.id, answer: { counter: { give: nonZero(youGet), get: nonZero(youGive) } } }); };
+      $('#cBack').onclick = () => respondDialog();
+    }, { closable: false });
+  }
+  function offerStatusDialog() {
+    const st = S(), me = meSeat(), o = st.offer;
+    const rows = Object.keys(o.responses).map(Number).map((i, k) => {
+      const r = o.responses[i];
+      let txt, btn = '';
+      if (r === 'pending') txt = 'pensando…';
+      else if (r === 'reject') txt = 'rechaza';
+      else if (r === 'accept') { txt = 'acepta'; btn = '<button data-with="' + i + '"><kbd>' + (k + 1) + '</kbd>Cambiar con ' + esc(pname(st, i)) + '</button>'; }
+      else { txt = 'contraoferta: te da ' + resList(r.counter.get) + ' y pide ' + resList(r.counter.give); btn = '<button data-with="' + i + '"><kbd>' + (k + 1) + '</kbd>Aceptar contraoferta</button>'; }
+      return '<li>' + badge(st, i) + ' <b>' + esc(pname(st, i)) + '</b>: ' + esc(txt) + ' ' + btn + '</li>';
+    }).join('');
+    openDialog('status', '<h2 id="dlgTitle">Tu oferta</h2><p>Das ' + esc(resList(o.give)) + ' y pides ' + esc(resList(o.get)) + '.</p><ul style="list-style:none;padding:0" class="col">' + rows + '</ul><div class="row"><button id="sCancel"><kbd>0</kbd>Retirar oferta</button><button id="sLater">Seguir jugando</button></div>', (d) => {
+      const keys = { 0: () => $('#sCancel').click() };
+      $$('[data-with]', d).forEach((b) => {
+        const w = +b.dataset.with;
+        b.onclick = () => { closeDialog(true); doAction({ type: 'confirmTrade', offerId: o.id, with: w }); };
+        const k = b.querySelector('kbd').textContent;
+        keys[k] = () => b.click();
+      });
+      $('#sCancel').onclick = () => { closeDialog(true); doAction({ type: 'cancelTrade', offerId: o.id }); };
+      $('#sLater').onclick = () => { ui.offerSeen = o.id + ':' + JSON.stringify(o.responses); closeDialog(); };
+      ui.dlg.keys = keys;
+    });
+  }
+  function endDialog() {
+    const st = S();
+    const win = st.log.slice().reverse().find((e) => e.kind === 'win');
+    const bd = win ? win.data.breakdown : st.players.map((p, i) => C.score(st, i));
+    const rows = st.players.map((p, i) => '<tr><td>' + badge(st, i) + ' ' + esc(p.name) + (i === st.winner ? ' 🏆' : '') + '</td><td>' + bd[i].settlements + '</td><td>' + bd[i].cities + '</td><td>' + bd[i].vp + '</td><td>' + bd[i].longest + '</td><td>' + bd[i].army + '</td><td><b>' + bd[i].total + '</b></td></tr>').join('');
+    openDialog('end', '<h2 id="dlgTitle">¡Ganó ' + esc(pname(st, st.winner)) + '!</h2><div class="tablewrap"><table class="score"><thead><tr><th>Jugador</th><th><abbr title="Poblados">Pobl.</abbr></th><th><abbr title="Ciudades">Ciud.</abbr></th><th><abbr title="Escrituras">Escr.</abbr></th><th><abbr title="Camino más largo">Cam.</abbr></th><th><abbr title="Mayor guardia">Guar.</abbr></th><th>Total</th></tr></thead><tbody>' + rows + '</tbody></table></div><p class="muted">Poblados y ciudades se cuentan en piezas; el total ya suma 2 por cada ciudad y título.</p>' +
+      '<div class="row" style="margin-top:12px"><button class="primary" id="eNew">Nueva partida</button><button id="eSee">Ver el tablero</button></div>', () => {
+      $('#eNew').onclick = () => { closeDialog(true); leaveGame(); };
+      $('#eSee').onclick = () => { ui.endSeen = true; closeDialog(); };
+    });
+  }
+
+  // ------------------------------------------------------------ Pantalla de paso (FR-019)
+  function confirmVeil() {
+    ui.atDevice = ui.veilFor;
+    ui.veilFor = null;
+    closeDialog(true);
+    render(); afterChange();
+  }
+  function veilDialog() {
+    const st = S();
+    openDialog('veil', '<h2 id="dlgTitle">Pasa el dispositivo a ' + esc(pname(st, ui.veilFor)) + '</h2><p>La mano anterior quedó oculta.</p><button class="primary" id="vOk" autofocus>Soy ' + esc(pname(st, ui.veilFor)) + ': mostrar mi mano</button>', () => {
+      $('#vOk').onclick = confirmVeil;
+    }, { closable: false, keys: { Enter: confirmVeil } });
+  }
+
+  // ------------------------------------------------------------ Qué toca ahora
+  function afterChange() {
+    const st = S();
+    if (!st || ui.screen !== 'play') return;
+    if (ui.viewOnly) { render(); return; }
+    if (st.phase === 'ended') {
+      ui.pick = null;
+      if (!ui.endSeen && (!ui.dlg || ui.dlg.kind !== 'end')) { closeDialog(true); endDialog(); }
+      render();
+      return;
+    }
+    if (!isGuest() && st.config.mode === 'local' && !ui.viewOnly) {
+      const d = deviceSeat(st);
+      if (d !== ui.atDevice) {
+        if (ui.atDevice === null && ui.actions.length === 0) ui.atDevice = d;
+        else if (ui.veilFor !== d) {
+          ui.veilFor = d; ui.pick = null;
+          closeDialog(true);
+          render(); veilDialog();
+          return;
+        } else return;
+      }
+    }
+    if (!isGuest()) scheduleAI();
+    autoPrompt();
+  }
+  function autoPrompt() {
+    const st = S(), me = meSeat();
+    if (!st || me === null || me === undefined || showVeil() || ui.viewOnly || st.phase === 'ended') return;
+    if (ui.dlg && ['confirm', 'end'].includes(ui.dlg.kind)) return;
+    const legal = C.legalActions(st, me);
+    if (!legal.length) { if (ui.dlg && ['discard', 'steal', 'respond', 'counter'].includes(ui.dlg.kind)) closeDialog(true); if (ui.pick && ui.pick.forced) { ui.pick = null; render(); } return; }
+    const myTurn = st.current === me;
+    let forcedKind = null;
+    if (myTurn && st.phase === 'setup') forcedKind = st.setup.need;
+    if (myTurn && st.phase === 'moveRobber') forcedKind = 'robber';
+    if (myTurn && st.phase === 'roadBuilding') forcedKind = 'road';
+    if (forcedKind) {
+      if (!ui.pick || ui.pick.kind !== forcedKind || ui.pick.stamp !== stamp(st)) {
+        const list = C.targets(st, me, forcedKind);
+        ui.pick = { kind: forcedKind, list, focus: Math.min(ui.pick && ui.pick.kind === forcedKind ? ui.pick.focus : 0, list.length - 1), forced: true, stamp: stamp(st) };
+        render();
+      }
+      return;
+    }
+    if (ui.pick && ui.pick.forced) { ui.pick = null; render(); }
+    if (ui.dlg) return;
+    if (st.phase === 'discard' && st.pendingDiscard[me]) return discardDialog();
+    if (myTurn && st.phase === 'steal') return stealDialog();
+    if (st.phase === 'main' && st.offer && st.offer.responses[me] === 'pending') return respondDialog();
+    if (myTurn && st.phase === 'main' && st.offer) {
+      const key = st.offer.id + ':' + JSON.stringify(st.offer.responses);
+      const anyAnswered = Object.values(st.offer.responses).some((r) => r !== 'pending');
+      if (anyAnswered && ui.offerSeen !== key) return offerStatusDialog();
+    }
+  }
+  const stamp = (st) => st.log.length + ':' + st.turn + ':' + st.phase + ':' + (st.setup ? st.setup.step : '');
+
+  // ------------------------------------------------------------ IA: Worker con caída al hilo principal
+  let worker = null, workerTried = false, wid = 0;
+  const pending = new Map();
+  function getWorker() {
+    if (workerTried) return worker;
+    workerTried = true;
+    try {
+      const src = 'var C=(' + C.source + ')();onmessage=function(e){var d=e.data,a=null;try{a=C.aiDecide(d.view,d.seat,d.level,d.seed);}catch(err){}postMessage({id:d.id,action:a});};';
+      worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      worker.onmessage = (e) => { const p = pending.get(e.data.id); if (p) { pending.delete(e.data.id); p(e.data.action); } };
+      worker.onerror = (e) => { e.preventDefault && e.preventDefault(); worker = null; pending.forEach((p) => p(undefined)); pending.clear(); };
+    } catch (e) { worker = null; }
+    return worker;
+  }
+  function decideAsync(v, seat, level, seed) {
+    const sync = () => C.aiDecide(v, seat, level, seed);
+    const w = HUMO ? null : getWorker();
+    if (!w) return Promise.resolve(sync());
+    return new Promise((resolve) => {
+      const id = ++wid;
+      const to = setTimeout(() => { if (pending.has(id)) { pending.delete(id); resolve(sync()); } }, 2500);
+      pending.set(id, (a) => { clearTimeout(to); resolve(a === undefined ? sync() : a); });
+      try { w.postMessage({ id, view: v, seat, level, seed }); } catch (e) { pending.delete(id); clearTimeout(to); resolve(sync()); }
+    });
+  }
+  function aiNeeded(g) {
+    if (!g || g.phase === 'ended') return null;
+    const isAi = (i) => g.players[i] && g.players[i].kind === 'ai';
+    if (g.phase === 'discard') {
+      const k = Object.keys(g.pendingDiscard).map(Number).filter(isAi).sort((a, b) => a - b);
+      return k.length ? { seat: k[0], kind: 'decide' } : null;
+    }
+    if (g.phase === 'main' && g.offer) {
+      const k = Object.keys(g.offer.responses).map(Number).filter((i) => isAi(i) && g.offer.responses[i] === 'pending');
+      if (k.length) return { seat: k[0], kind: 'respond' };
+    }
+    return isAi(g.current) ? { seat: g.current, kind: 'decide' } : null;
+  }
+  function scheduleAI() {
+    const g = ui.game;
+    const need = aiNeeded(g);
+    if (!need || ui.aiBusy) return;
+    ui.aiBusy = true;
+    const key = g.turn + ':' + need.seat;
+    if (ui.aiTurnKey !== key) { ui.aiTurnKey = key; ui.aiTurnStart = Date.now(); }
+    const fast = !!HUMO || reducedMotion();
+    const delay = fast ? 0 : (need.kind === 'respond' ? 250 : (Date.now() - ui.aiTurnStart > 1400 ? 40 : 380));
+    const gameRef = g;
+    setTimeout(async () => {
+      if (ui.game !== gameRef) { ui.aiBusy = false; afterChange(); return; }
+      const p = g.players[need.seat];
+      let action;
+      if (need.kind === 'respond') {
+        action = { type: 'respondTrade', seat: need.seat, offerId: g.offer.id, answer: C.aiRespondTrade(C.view(g, need.seat), need.seat, p.aiLevel, g.offer) };
+      } else {
+        const showThink = !fast;
+        let cancelled = false;
+        if (showThink) {
+          $('#thinkingTxt').textContent = p.name + ' está pensando…';
+          $('#thinking').classList.remove('hidden');
+          $('#thinkCancel').onclick = () => { cancelled = true; };
+        }
+        const decided = decideAsync(C.view(g, need.seat), need.seat, p.aiLevel, C.aiSeed(g.seed, g.turn, need.seat, ui.actions.length));
+        action = await Promise.race([decided, new Promise((res) => { const iv = setInterval(() => { if (cancelled) { clearInterval(iv); res(safeDefault(g, need.seat)); } }, 50); decided.then(() => clearInterval(iv)); })]);
+        $('#thinking').classList.add('hidden');
+      }
+      ui.aiBusy = false;
+      if (ui.game !== gameRef) { afterChange(); return; }
+      if (!action || !dispatch(action)) {
+        const fb = safeDefault(g, need.seat);
+        if (fb) dispatch(fb);
+      }
+    }, delay);
+  }
+  // Jugada segura si se cancela: terminar turno, o la primera legal (llenando el descarte).
+  function safeDefault(g, seat) {
+    const legal = C.legalActions(g, seat);
+    const end = legal.find((a) => a.type === 'endTurn');
+    if (end) return end;
+    if (g.phase === 'discard') return C.aiDecide(C.view(g, seat), seat, 'easy', 1);
+    if (g.phase === 'main' && g.offer && g.offer.responses[seat] === 'pending') return { type: 'respondTrade', seat, offerId: g.offer.id, answer: 'reject' };
+    return legal.find((a) => !a.choose) || null;
+  }
+
+  // ------------------------------------------------------------ Teclado (SC-005)
+  document.addEventListener('keydown', (ev) => {
+    if (ev.target && /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName) && ev.key !== 'Escape') return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const k = ev.key;
+    if (ui.dlg) {
+      if (k === 'Escape' && ui.dlg.closable) { ev.preventDefault(); closeDialog(); return; }
+      if (ui.dlg.keys && ui.dlg.keys[k] && !(ev.target && ev.target.tagName === 'BUTTON' && k === 'Enter')) { ev.preventDefault(); ui.dlg.keys[k](); }
+      return;
+    }
+    if (ui.screen === 'home') { const b = { 1: '#btnLocal', 2: '#btnAi', 3: '#btnOnline', 4: '#btnDesign', 5: '#btnRules', 6: '#btnOpen' }[k]; if (b) { ev.preventDefault(); $(b).click(); } return; }
+    if (ui.screen === 'design') { designKey(ev); return; }
+    if (ui.screen !== 'play') return;
+    if (ui.pick) {
+      const dirs = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+      if (dirs[k]) { ev.preventDefault(); ui.pick.focus = stepTarget(ui.pick.kind, ui.pick.list, ui.pick.focus, dirs[k][0], dirs[k][1]); render(); return; }
+      if (k === 'Enter' || k === ' ') { ev.preventDefault(); confirmPick(); return; }
+      if (k === 'Escape' && !ui.pick.forced) { ev.preventDefault(); ui.pick = null; render(); return; }
+    }
+    if (k === 'Escape' && !$('#logDrawer').classList.contains('hidden')) { $('#logDrawer').classList.add('hidden'); return; }
+    const map = { d: 'roll', D: 'roll', f: 'end', F: 'end', 1: 'road', 2: 'settlement', 3: 'city', 4: 'buy', 5: 'cards', 6: 'bank', 7: 'offer' };
+    if (k === 'z' && !ev.shiftKey) { ev.preventDefault(); undo(); return; }
+    if ((k === 'Z' || k === 'z') && ev.shiftKey) { ev.preventDefault(); redo(); return; }
+    if (map[k]) { ev.preventDefault(); panelAction(map[k]); }
+  });
+
+  // ------------------------------------------------------------ Inicio
+  function slotInfo(key) {
+    const t = store.get(key);
+    if (!t) return null;
+    try { const o = JSON.parse(t); return { seed: o.seed, n: Array.isArray(o.actions) ? o.actions.length : 0, mode: o.config && o.config.mode }; } catch (e) { return null; }
+  }
+  function renderHome() {
+    const box = $('#continueBox');
+    box.innerHTML = '';
+    [[KEYS.game, 'Continuar mi partida'], [KEYS.foreign, 'Continuar la partida del enlace']].forEach(([key, label]) => {
+      const info = slotInfo(key);
+      if (!info) return;
+      const b = document.createElement('button');
+      b.className = 'primary';
+      b.textContent = label + ' (' + info.seed + (info.mode === 'online' ? ', en línea' : '') + ')';
+      b.onclick = () => { const r = loadSlot(key); if (r) startFromSave(r, key); else toast('No se pudo abrir la partida guardada.', 'err'); };
+      box.appendChild(b);
+    });
+    $('#copyBox').classList.toggle('hidden', !store.get(KEYS.copy));
+    $('#themeSel').value = prefs.theme;
+    $('#motionChk').checked = !!prefs.reducedMotion;
+  }
+  $('#themeSel').onchange = () => { prefs.theme = $('#themeSel').value; savePrefs(); applyTheme(); };
+  $('#motionChk').onchange = () => { prefs.reducedMotion = $('#motionChk').checked; savePrefs(); applyTheme(); };
+  $$('.backHome').forEach((b) => { b.onclick = () => { if (ui.guest || ui.host) leaveNet(); show('home'); }; });
+  $('#btnRules').onclick = () => { ui.rulesBack = ui.screen; show('rules'); };
+  $$('.backRules').forEach((b) => { b.onclick = () => { show(ui.rulesBack === 'play' ? 'play' : 'home'); if (ui.screen === 'play') { render(); afterChange(); } }; });
+  $('#btnLocal').onclick = () => openSetup('local');
+  $('#btnAi').onclick = () => openSetup('ai');
+  $('#btnOnline').onclick = () => { $('#netName').value = prefs.names[0] || ''; show('online'); };
+  $('#btnDesign').onclick = () => openDesign();
+  $('#btnOpen').onclick = () => $('#fileOpen').click();
+  $('#btnCopyView').onclick = () => openCopy();
+
+  // ------------------------------------------------------------ Nueva partida
+  const setupState = { mode: 'local', n: 3, rivals: 2, level: 'normal' };
+  function openSetup(md, opts) {
+    opts = opts || {};
+    setupState.mode = md;
+    setupState.level = prefs.aiLevel;
+    $('#setupTitle').textContent = md === 'ai' ? 'Contra la computadora' : 'Varios en una pantalla';
+    $('#setupLocal').classList.toggle('hidden', md !== 'local');
+    $('#setupAi').classList.toggle('hidden', md !== 'ai');
+    $('#seedIn').value = opts.seed || C.newSeed(randU32);
+    $('#aiName').value = prefs.names[0] || 'Yo';
+    if (opts.board === undefined && !opts.keepBoard) { ui.setupBoard = null; ui.setupBoardName = ''; }
+    if (opts.board) { ui.setupBoard = opts.board; ui.setupBoardName = opts.boardName || ''; }
+    ui.setupForeign = !!opts.foreign;
+    $('#boardNote').innerHTML = ui.setupBoard ? 'Tablero diseñado: <b>' + esc(ui.setupBoardName) + '</b>. La semilla solo decide dados y cartas. <button type="button" id="dropBoard">Usar uno al azar</button>' : (opts.foreign ? 'Partida nueva con el tablero del enlace. Tu partida guardada no se toca.' : '');
+    if ($('#dropBoard')) $('#dropBoard').onclick = () => { ui.setupBoard = null; openSetup(md, { seed: $('#seedIn').value }); };
+    $('#setupErr').textContent = '';
+    drawNameRows();
+    pressed();
+    show('setup');
+  }
+  function drawNameRows() {
+    const rows = [];
+    for (let i = 0; i < setupState.n; i++) {
+      const name = prefs.names[i] || ('Jugador ' + (i + 1));
+      rows.push('<div class="row"><label class="sr" for="nm' + i + '">Nombre del jugador ' + (i + 1) + '</label><input id="nm' + i + '" maxlength="20" value="' + esc(name) + '" style="flex:1; min-width: 8em">' +
+        '<label class="sr" for="cl' + i + '">Color</label><select id="cl' + i + '">' + PLAYER_COLORS.map((c, k) => '<option value="' + k + '"' + (k === i ? ' selected' : '') + '>' + LETTERS[k] + ' · ' + PLAYER_NAMES_COLORS[k] + '</option>').join('') + '</select></div>');
+    }
+    $('#nameRows').innerHTML = rows.join('');
+  }
+  function pressed() {
+    $('#n3').setAttribute('aria-pressed', String(setupState.n === 3)); $('#n4').setAttribute('aria-pressed', String(setupState.n === 4));
+    $('#r2').setAttribute('aria-pressed', String(setupState.rivals === 2)); $('#r3').setAttribute('aria-pressed', String(setupState.rivals === 3));
+    $('#lvEasy').setAttribute('aria-pressed', String(setupState.level === 'easy')); $('#lvNormal').setAttribute('aria-pressed', String(setupState.level === 'normal'));
+  }
+  $('#n3').onclick = () => { setupState.n = 3; drawNameRows(); pressed(); };
+  $('#n4').onclick = () => { setupState.n = 4; drawNameRows(); pressed(); };
+  $('#r2').onclick = () => { setupState.rivals = 2; pressed(); };
+  $('#r3').onclick = () => { setupState.rivals = 3; pressed(); };
+  $('#lvEasy').onclick = () => { setupState.level = 'easy'; pressed(); };
+  $('#lvNormal').onclick = () => { setupState.level = 'normal'; pressed(); };
+  $('#seedNew').onclick = () => { $('#seedIn').value = C.newSeed(randU32); };
+  $('#setupForm').onsubmit = (ev) => {
+    ev.preventDefault();
+    const seed = C.parseSeed($('#seedIn').value);
+    if (!seed) { $('#setupErr').textContent = 'La semilla debe tener 6 símbolos (sin 0, O, 1, I ni L).'; return; }
+    let players;
+    if (setupState.mode === 'local') {
+      players = [];
+      for (let i = 0; i < setupState.n; i++) players.push({ name: $('#nm' + i).value.trim(), color: +$('#cl' + i).value, kind: 'human', aiLevel: null });
+      if (players.some((p) => !p.name)) { $('#setupErr').textContent = 'Cada jugador necesita un nombre (1 a 20 caracteres).'; return; }
+      if (new Set(players.map((p) => p.color)).size !== players.length) { $('#setupErr').textContent = 'Cada jugador necesita un color distinto.'; return; }
+      prefs.names = players.map((p) => p.name);
+    } else {
+      const me = $('#aiName').value.trim() || 'Yo';
+      players = [{ name: me, color: 0, kind: 'human', aiLevel: null }];
+      const robotNames = ['Robota Ana', 'Robot Beto', 'Robota Cleo'];
+      for (let i = 0; i < setupState.rivals; i++) players.push({ name: robotNames[i], color: i + 1, kind: 'ai', aiLevel: setupState.level });
+      prefs.names[0] = me; prefs.aiLevel = setupState.level;
+    }
+    prefs.lastMode = setupState.mode; savePrefs();
+    let g;
+    try { g = C.newGame({ seed, players, mode: setupState.mode, board: ui.setupBoard || null }); }
+    catch (e) { $('#setupErr').textContent = 'No se pudo crear la partida: ' + errText(e.code); return; }
+    const slot = ui.setupForeign ? KEYS.foreign : KEYS.game;
+    const go = () => beginGame(g, slot);
+    const own = slotInfo(slot);
+    if (own && slot === KEYS.game && !ui.overwriteOk) confirmDialog('¿Empezar otra partida?', 'Tu partida en curso (' + own.seed + ') se reemplazará. Si quieres conservarla, guárdala antes como archivo.', 'Empezar', go);
+    else go();
+  };
+  function beginGame(g, slot) {
+    ui.game = g; ui.actions = []; ui.undo = []; ui.redo = []; ui.undoOwner = null; ui.slot = slot;
+    ui.atDevice = null; ui.veilFor = null; ui.pick = null; ui.endSeen = false; ui.viewOnly = false; ui.offerSeen = null;
+    setHash(g.seed);
+    autosave();
+    show('play');
+    render(); afterChange();
+  }
+  function leaveGame() {
+    if (ui.guest || ui.host) leaveNet();
+    ui.game = null; ui.guestView = null; ui.pick = null; ui.viewOnly = false; ui.endSeen = false;
+    closeDialog(true);
+    show('home');
+  }
+
+  // ------------------------------------------------------------ Menú de la partida
+  $('#menuBtn').onclick = () => {
+    const st = S();
+    const online = st && st.config.mode === 'online';
+    openDialog('menu', '<h2 id="dlgTitle">Menú</h2><div class="col">' +
+      (!isGuest() && !ui.viewOnly ? '<button id="mLink"><kbd>1</kbd>Copiar enlace (solo la semilla)</button><button id="mSave"><kbd>2</kbd>Guardar partida como archivo</button>' : '') +
+      '<button id="mRules"><kbd>3</kbd>Reglas</button><button id="mTheme"><kbd>4</kbd>Cambiar tema (' + ({ auto: 'automático', light: 'claro', dark: 'oscuro' }[prefs.theme]) + ')</button>' +
+      (ui.host ? '<button id="mClose" class="danger"><kbd>5</kbd>Cerrar la sala</button>' : '') +
+      '<button id="mHome"><kbd>0</kbd>Salir al inicio' + (online || ui.viewOnly ? '' : ' (queda guardada)') + '</button><button id="mBack">Volver al juego</button></div>', () => {
+      const on = (id, fn) => { const b = $(id); if (b) b.onclick = () => { closeDialog(true); fn(); }; };
+      on('#mLink', copyLink); on('#mSave', saveFile);
+      on('#mRules', () => { ui.rulesBack = 'play'; show('rules'); });
+      on('#mTheme', () => { prefs.theme = { auto: 'light', light: 'dark', dark: 'auto' }[prefs.theme]; savePrefs(); applyTheme(); });
+      on('#mClose', () => { ui.host.close(); });
+      on('#mHome', leaveGame);
+      on('#mBack', () => afterChange());
+      ui.dlg.keys = { 1: () => $('#mLink') && $('#mLink').click(), 2: () => $('#mSave') && $('#mSave').click(), 3: () => $('#mRules').click(), 4: () => $('#mTheme').click(), 5: () => $('#mClose') && $('#mClose').click(), 0: () => $('#mHome').click() };
+    }, { onClose: () => afterChange() });
+  };
+  $('#logBtn').onclick = () => { $('#logDrawer').classList.toggle('hidden'); $('#logClose').focus(); };
+  $('#logClose').onclick = () => $('#logDrawer').classList.add('hidden');
+
+  function copyLink() {
+    const st = S();
+    const url = location.href.split('#')[0] + C.encodeUrl(st.seed);
+    const fallback = () => openDialog('link', '<h2 id="dlgTitle">Enlace de la partida</h2><p>Lleva solo la semilla: quien lo abra empieza una partida nueva con el mismo tablero y el mismo azar.</p><input id="linkIn" readonly value="' + esc(url) + '" style="width:100%"><div class="row" style="margin-top:8px"><button id="lClose">Cerrar</button></div>', () => {
+      const i = $('#linkIn'); i.focus(); i.select();
+      $('#lClose').onclick = () => closeDialog();
+    });
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => toast('Enlace copiado.'), fallback);
+      else fallback();
+    } catch (e) { fallback(); }
+  }
+  function download(name, text) {
+    try {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      toast('Archivo «' + name + '» listo.');
+    } catch (e) {
+      openDialog('text', '<h2 id="dlgTitle">Copia este texto</h2><textarea style="width:100%;height:40vh" readonly>' + esc(text) + '</textarea><button id="tClose">Cerrar</button>', () => { $('#tClose').onclick = () => closeDialog(); });
+    }
+  }
+  function saveFile() {
+    const g = ui.game;
+    download('comarca-' + g.seed + '-turno-' + g.turn + '.json', C.saveFromGame(g, ui.actions));
+  }
+  function readFile(input, cb) {
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { toast(errText('too-big'), 'err'); return; }
+    const rd = new FileReader();
+    rd.onload = () => cb(String(rd.result || ''));
+    rd.onerror = () => toast(errText('bad-json'), 'err');
+    rd.readAsText(file);
+  }
+  $('#fileOpen').onchange = () => readFile($('#fileOpen'), (text) => {
+    const r = C.decodeSave(text);
+    if (!r.ok) { toast(errText(r.error), 'err'); return; }
+    const open = () => {
+      const go = () => { startFromSave({ state: r.state, save: r.save, warnings: [] }, KEYS.game); autosave(); };
+      if (slotInfo(KEYS.game)) confirmDialog('¿Abrir el archivo?', 'Reemplaza tu partida en curso en este navegador. Si quieres conservarla, guárdala antes como archivo.', 'Abrir', go);
+      else go();
+    };
+    if (r.warnings.length) confirmDialog('El archivo tiene una jugada inválida', 'La jugada ' + (r.warnings[1] + 1) + ' no es válida. ¿Abrir la partida hasta la jugada anterior?', 'Abrir hasta ahí', open);
+    else open();
+  });
+
+  // ------------------------------------------------------------ Diseñar (US6)
+  const design = { board: null, name: '', idx: -1, focus: 0, lib: { v: 1, boards: [] } };
+  const DESIGN_ITEMS = G.tiles.map((t, i) => 't' + i).concat(G.ports.map((p, i) => 'p' + i));
+  function loadLib() {
+    const t = store.get(KEYS.boards);
+    if (!t) return { v: 1, boards: [] };
+    const r = C.decodeBoardLibrary(t);
+    if (r.dropped) toast(r.dropped + ' tablero(s) guardados estaban dañados y se omitieron.', 'err');
+    return r.lib;
+  }
+  function saveLib() { if (!store.set(KEYS.boards, C.encodeBoardLibrary(design.lib))) toast('No se pudo guardar el tablero.', 'err'); }
+  function openDesign() {
+    design.lib = loadLib();
+    if (!design.board) {
+      if (design.lib.boards.length) selectBoard(0);
+      else newDesign(true);
+    }
+    show('design');
+    renderDesign();
+  }
+  function newDesign(random) {
+    const b = random ? Object.assign(C.generateBoard(C.newSeed(randU32)), { origin: 'custom' })
+      : { tiles: G.tiles.map(() => ({ type: 'desert', number: null })), ports: G.ports.map(() => 'any'), origin: 'custom' };
+    const name = 'Tablero ' + (design.lib.boards.length + 1);
+    design.lib.boards.unshift({ name, board: b, updated: Date.now() });
+    design.idx = 0;
+    design.board = JSON.parse(JSON.stringify(b)); design.name = name;
+    if (C.validateBoard(b, { strict: false }) === null) saveLib();
+  }
+  function selectBoard(i) {
+    design.idx = i;
+    design.board = JSON.parse(JSON.stringify(design.lib.boards[i].board));
+    design.name = design.lib.boards[i].name;
+  }
+  function designChanged() {
+    if (C.validateBoard(design.board, { strict: false }) === null && design.idx >= 0) {
+      design.lib.boards[design.idx] = { name: design.name, board: JSON.parse(JSON.stringify(design.board)), updated: Date.now() };
+      saveLib();
+    }
+    renderDesign();
+  }
+  function renderDesign() {
+    setBoard($('#designBoard'), { board: design.board }, { editFocus: DESIGN_ITEMS[design.focus] });
+    $('#designName').value = design.name;
+    const invalid = C.validateBoard(design.board, { strict: false });
+    const w = C.boardWarnings(design.board).map((k) => TEXTOS.warn[k]);
+    $('#designWarn').innerHTML = invalid ? 'El tablero necesita al menos una casilla productiva con número.' : w.map(esc).join('<br>');
+    $('#dPlay').disabled = !!invalid;
+    $('#designLib').innerHTML = design.lib.boards.map((e, i) => '<li><span class="grow">' + (i === design.idx ? '▶ ' : '') + esc(e.name) + ' <small class="muted">' + (e.updated ? new Date(e.updated).toLocaleDateString() : '') + '</small></span><button data-open="' + i + '">Abrir</button><button data-del="' + i + '" class="danger" aria-label="Borrar ' + esc(e.name) + '">🗑</button></li>').join('') || '<li class="muted">Aún no hay tableros guardados.</li>';
+    $$('[data-open]').forEach((b) => { b.onclick = () => { selectBoard(+b.dataset.open); renderDesign(); }; });
+    $$('[data-del]').forEach((b) => {
+      b.onclick = () => {
+        const i = +b.dataset.del;
+        confirmDialog('¿Borrar el tablero?', '«' + design.lib.boards[i].name + '» se borrará de este navegador.', 'Borrar', () => {
+          design.lib.boards.splice(i, 1); saveLib();
+          if (design.idx === i) { design.board = null; if (design.lib.boards.length) selectBoard(0); else newDesign(true); }
+          else if (design.idx > i) design.idx--;
+          renderDesign();
+        });
+      };
+    });
+  }
+  function editItem(item) {
+    const isTile = item[0] === 't', i = +item.slice(1);
+    if (isTile) {
+      const t = design.board.tiles[i];
+      const types = C.TILE_TYPES, nums = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12];
+      openDialog('edit', '<h2 id="dlgTitle">Casilla ' + (i + 1) + '</h2><p>Tipo:</p><div class="choices">' + types.map((ty, k) => '<button data-ty="' + ty + '" aria-pressed="' + (t.type === ty) + '"><kbd>' + (k + 1) + '</kbd>' + TEXTOS.tile[ty] + (ty !== 'desert' ? ' (' + TEXTOS.res[ty] + ')' : '') + '</button>').join('') +
+        '</div><p>Número:</p><div class="choices" id="numBox">' + nums.map((n) => '<button data-num="' + n + '" aria-pressed="' + (t.number === n) + '"' + (t.type === 'desert' ? ' disabled' : '') + '>' + n + '</button>').join('') + '</div><div class="row"><button id="eDone" class="primary">Listo</button></div>', (d) => {
+        const setType = (ty) => {
+          t.type = ty;
+          if (ty === 'desert') t.number = null; else if (t.number === null) t.number = 5;
+          designChanged(); editItem(item);
+        };
+        $$('[data-ty]', d).forEach((b) => { b.onclick = () => setType(b.dataset.ty); });
+        $$('[data-num]', d).forEach((b) => { b.onclick = () => { t.number = +b.dataset.num; designChanged(); editItem(item); }; });
+        $('#eDone').onclick = () => closeDialog();
+        const keys = {}; types.forEach((ty, k) => { keys[k + 1] = () => setType(ty); });
+        ui.dlg.keys = keys;
+      });
+    } else {
+      openDialog('edit', '<h2 id="dlgTitle">Puerto ' + (i + 1) + '</h2><div class="choices">' + C.PORT_KINDS.map((ty, k) => '<button data-pt="' + ty + '" aria-pressed="' + (design.board.ports[i] === ty) + '"><kbd>' + (k + 1) + '</kbd>' + (ty === 'any' ? '3:1 cualquier recurso' : '2:1 ' + TEXTOS.res[ty]) + '</button>').join('') + '</div><div class="row"><button id="eDone" class="primary">Listo</button></div>', (d) => {
+        const setP = (ty) => { design.board.ports[i] = ty; designChanged(); closeDialog(); };
+        $$('[data-pt]', d).forEach((b) => { b.onclick = () => setP(b.dataset.pt); });
+        $('#eDone').onclick = () => closeDialog();
+        const keys = {}; C.PORT_KINDS.forEach((ty, k) => { keys[k + 1] = () => setP(ty); });
+        ui.dlg.keys = keys;
+      });
+    }
+  }
+  $('#designBoard').addEventListener('click', (ev) => {
+    const p = svgPoint($('#designBoard'), ev);
+    if (!p) return;
+    const pj = nearestTarget('port', G.ports.map((x, i) => i), p, .5);
+    if (pj >= 0) { design.focus = 19 + pj; renderDesign(); editItem('p' + pj); return; }
+    const tj = nearestTarget('tile', G.tiles.map((x, i) => i), p, .95);
+    if (tj >= 0) { design.focus = tj; renderDesign(); editItem('t' + tj); }
+  });
+  function designKey(ev) {
+    const dirs = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+    const k = ev.key;
+    if (dirs[k]) {
+      ev.preventDefault();
+      const pos = (it) => (it[0] === 't' ? G.tiles[+it.slice(1)] : G.ports[+it.slice(1)]);
+      const list = DESIGN_ITEMS.map((x, i) => i);
+      const cur = design.focus;
+      let best = cur, bs = Infinity;
+      const a = pos(DESIGN_ITEMS[cur]);
+      list.forEach((j) => {
+        if (j === cur) return;
+        const b = pos(DESIGN_ITEMS[j]), vx = b.x - a.x, vy = b.y - a.y, along = vx * dirs[k][0] + vy * dirs[k][1];
+        if (along <= .05) return;
+        const sc = along + Math.abs(vx * dirs[k][1] - vy * dirs[k][0]) * 2;
+        if (sc < bs) { bs = sc; best = j; }
+      });
+      design.focus = best; renderDesign();
+    } else if (k === 'Enter' || k === ' ') { if (ev.target && ev.target.tagName === 'BUTTON') return; ev.preventDefault(); editItem(DESIGN_ITEMS[design.focus]); }
+  }
+  $('#designName').onchange = () => { const n = $('#designName').value.trim().slice(0, 20); if (n) { design.name = n; designChanged(); } else $('#designName').value = design.name; };
+  $('#dNewRandom').onclick = () => { newDesign(true); renderDesign(); };
+  $('#dNewEmpty').onclick = () => { newDesign(false); renderDesign(); };
+  $('#dExport').onclick = () => {
+    if (C.validateBoard(design.board, { strict: false })) { toast('El tablero aún no es válido.', 'err'); return; }
+    download('comarca-tablero-' + design.name.replace(/[^\wáéíóúñü-]+/gi, '-') + '.json', C.encodeBoardFile(design.board, design.name));
+  };
+  $('#dImport').onclick = () => $('#dFile').click();
+  $('#dFile').onchange = () => readFile($('#dFile'), (text) => {
+    const r = C.decodeBoardFile(text);
+    if (!r.ok) { toast(errText(r.error), 'err'); return; }
+    design.lib.boards.unshift({ name: r.name, board: r.board, updated: Date.now() });
+    saveLib(); selectBoard(0); renderDesign();
+    toast('Tablero «' + r.name + '» importado.');
+    r.warnings.forEach((w) => toast(TEXTOS.warn[w]));
+  });
+  $('#dPlay').onclick = () => {
+    const ws = C.boardWarnings(design.board);
+    const go = () => openSetup(prefs.lastMode === 'ai' ? 'ai' : 'local', { board: JSON.parse(JSON.stringify(design.board)), boardName: design.name });
+    if (ws.length) confirmDialog('El tablero tiene avisos', ws.map((w) => TEXTOS.warn[w]).join(' ') + ' Puedes jugar igual.', 'Jugar igual', go);
+    else go();
+  };
+
+  // ------------------------------------------------------------ Red: transportes intercambiables (R10)
+  // Interfaz común: me(), emit(data) a todos, sendTo(peer, data), on(fn(data, from)), leave().
+  const SCALE = HUMO === 'red' ? 0.02 : 1; // en la prueba de humo de red los tiempos van acelerados
+  const T = (ms) => Math.max(1, Math.round(ms * SCALE));
+  const rid = () => { let s = ''; const A = 'abcdefghijkmnpqrstuvwxyz23456789'; for (let i = 0; i < 10; i++) s += A[randU32() % A.length]; return s; };
+  function localNet(name) {
+    const ch = new BroadcastChannel('comarca-net-' + name), me = rid();
+    const hs = [];
+    ch.onmessage = (e) => { const m = e.data; if (!m || m.from === me || (m.to && m.to !== me)) return; hs.forEach((f) => f(m.data, m.from)); };
+    return {
+      kind: 'local', me: () => me,
+      emit(data) { ch.postMessage({ from: me, to: null, data }); },
+      sendTo(peer, data) { ch.postMessage({ from: me, to: peer, data }); },
+      on(fn) { hs.push(fn); },
+      leave() { try { ch.close(); } catch (e) { /* ya cerrado */ } },
+    };
+  }
+  function roomNet(nr) {
+    let me = null;
+    const hs = [];
+    nr.on('c', (m) => { if (m.sameTab) { me = m.peer; return; } const d = m.data; if (!d || (d.to && d.to !== me)) return; hs.forEach((f) => f(d.data, m.peer)); });
+    const find = () => { if (!me) { const p = nr.peers().find((x) => x.isMe && x.sameTab); if (p) me = p.peer; } return me; };
+    return {
+      kind: 'room', me: find,
+      emit(data) { nr.emit('c', { to: null, data }).catch(() => {}); },
+      sendTo(peer, data) { nr.emit('c', { to: peer, data }).catch(() => {}); },
+      on(fn) { hs.push(fn); },
+      leave() { nr.leave().catch(() => {}); },
+    };
+  }
+  let peerLib = null;
+  function loadPeerJs() {
+    if (window.Peer) return Promise.resolve(window.Peer);
+    return peerLib || (peerLib = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+      s.onload = () => (window.Peer ? res(window.Peer) : rej(new Error('peerjs')));
+      s.onerror = () => { peerLib = null; rej(new Error('peerjs')); };
+      document.head.appendChild(s);
+    }));
+  }
+  function peerNet(Peer, code, role) {
+    return new Promise((resolve) => {
+      const hostId = 'comarca-v1-' + code.toLowerCase();
+      const peer = role === 'host' ? new Peer(hostId) : new Peer();
+      const hs = [], conns = new Map();
+      let hostConn = null, settled = false, closed = false;
+      const deliver = (data, from) => hs.forEach((f) => { try { f(data, from); } catch (e) { console.warn(e); } });
+      const done = (v) => { if (!settled) { settled = true; clearTimeout(to); resolve(v); } };
+      const to = setTimeout(() => { try { peer.destroy(); } catch (e) { /* */ } done({ fallback: 'sin respuesta del servidor' }); }, 9000);
+      const api = {
+        kind: 'peer', me: () => peer.id,
+        emit(data) {
+          if (role === 'host') conns.forEach((c) => { if (c.open) try { c.send(data); } catch (e) { /* */ } });
+          else if (hostConn && hostConn.open) try { hostConn.send(data); } catch (e) { /* */ }
+        },
+        sendTo(p, data) {
+          if (role === 'host') { const c = conns.get(p); if (c && c.open) try { c.send(data); } catch (e) { /* */ } }
+          else api.emit(data);
+        },
+        on(fn) { hs.push(fn); },
+        leave() { closed = true; try { peer.destroy(); } catch (e) { /* */ } },
+      };
+      peer.on('error', (e) => {
+        const t = e && e.type;
+        if (settled) { console.warn('peerjs', t); return; }
+        if (t === 'unavailable-id') done({ error: 'Ese código ya está en uso; crea la sala otra vez.' });
+        else if (t === 'peer-unavailable') done({ error: 'No hay ninguna sala con ese código.' });
+        else done({ fallback: String(t || 'error') });
+      });
+      peer.on('disconnected', () => { if (!closed) setTimeout(() => { if (!closed && peer.disconnected && !peer.destroyed) peer.reconnect(); }, 1000); });
+      peer.on('open', () => {
+        if (role === 'host') {
+          peer.on('connection', (c) => {
+            conns.set(c.peer, c);
+            c.on('data', (m) => deliver(m, c.peer));
+            const drop = () => { if (conns.get(c.peer) === c) conns.delete(c.peer); };
+            c.on('close', drop); c.on('error', drop);
+          });
+          done(api);
+        } else {
+          const c = hostConn = peer.connect(hostId, { reliable: true });
+          const t2 = setTimeout(() => done({ error: 'No hay ninguna sala con ese código.' }), 10000);
+          c.on('open', () => { clearTimeout(t2); done(api); });
+          c.on('data', (m) => deliver(m, hostId));
+        }
+      });
+    });
+  }
+  // Transporte en memoria para la prueba de humo de red (anfitrión e invitados en la misma página).
+  function memoryHub() {
+    const eps = new Map();
+    return {
+      endpoint(id) {
+        const hs = [];
+        const ep = {
+          kind: 'memoria', down: false, me: () => id,
+          emit(data) { eps.forEach((o, oid) => { if (oid !== id) post(o, data); }); },
+          sendTo(peer, data) { const o = eps.get(peer); if (o) post(o, data); },
+          on(fn) { hs.push(fn); },
+          leave() { eps.delete(id); },
+          _recv(data, from) { if (!ep.down) hs.forEach((f) => f(data, from)); },
+        };
+        function post(o, data) { if (ep.down) return; const copy = JSON.parse(JSON.stringify(data)); setTimeout(() => o._recv(copy, id), 0); }
+        eps.set(id, ep);
+        return ep;
+      },
+    };
+  }
+  async function openNet(code, role) {
+    const name = 'comarca-' + code.toLowerCase();
+    if (NET_LOCAL) {
+      if (typeof BroadcastChannel === 'undefined') return { error: 'Este navegador no permite el juego en línea.' };
+      return localNet(name);
+    }
+    $('#netInfo').textContent = 'Conectando…';
+    const why = [];
+    let Peer = null;
+    try { Peer = await loadPeerJs(); } catch (e) { Peer = null; }
+    if (!Peer) why.push('directa: no cargó PeerJS');
+    else if (typeof RTCPeerConnection === 'undefined') why.push('directa: sin WebRTC');
+    else {
+      const r = await peerNet(Peer, code, role);
+      if (r.error) return r;
+      if (!r.fallback) return r;
+      why.push('directa: ' + r.fallback);
+    }
+    if (window.claude && typeof window.claude.use === 'function') {
+      try { const room = await window.claude.use('room'); if (room) return roomNet(await room.join(name)); } catch (e) { why.push('claude.ai: ' + ((e && (e.code || e.message)) || 'error')); }
+    }
+    return { error: 'No se pudo conectar al juego en línea (' + why.join('; ') + ').' };
+  }
+  const roomCode = (seed) => { let h = C.fnv1a(seed + '/sala'), s = ''; for (let i = 0; i < 4; i++) { s += C.SEED_ALPHABET[h % 31]; h = Math.floor(h / 31); } return s; };
+  const msg = (o) => Object.assign({ proto: C.PROTO }, o);
+
+  // ------------------------------------------------------------ Anfitrión: tiene la verdad
+  function makeHost(net, code, opts) {
+    const h = {
+      code, started: false, rev: 0, lastSent: 0, sendTimer: null, closed: false,
+      seats: [{ name: opts.name, token: null, peer: null, connected: true, lastSeen: Date.now(), host: true, awaySince: 0 }],
+      peerSeat: new Map(), spectators: new Set(), onLobby: opts.onLobby || (() => {}),
+    };
+    const send = (peer, m) => net.sendTo(peer, msg(m));
+    const publicPlayers = () => h.seats.map((s) => ({ name: s.name, connected: s.connected }));
+    h.offline = (i) => h.started && h.seats[i] && !h.seats[i].host && !h.seats[i].connected;
+    function stateFor(seat) { return msg({ t: 'state', rev: h.rev, view: C.view(ui.game, seat), last: [] }); }
+    function pushState(force) {
+      if (!h.started || !ui.game) return;
+      const now = Date.now();
+      if (!force && now - h.lastSent < T(200)) {
+        if (!h.sendTimer) h.sendTimer = setTimeout(() => { h.sendTimer = null; pushState(true); }, T(200) - (now - h.lastSent));
+        return;
+      }
+      h.lastSent = now;
+      h.seats.forEach((s, i) => { if (!s.host && s.peer && s.connected) net.sendTo(s.peer, stateFor(i)); });
+      h.spectators.forEach((p) => net.sendTo(p, stateFor(null)));
+    }
+    function presence() { net.emit(msg({ t: 'presence', seats: h.seats.map((s) => ({ connected: s.connected, name: s.name })) })); }
+    h.changed = () => { h.rev++; pushState(false); };
+    h.lobby = () => { net.emit(msg({ t: 'lobby', players: publicPlayers(), config: { started: h.started } })); h.onLobby(); };
+    net.on((data, from) => {
+      if (h.closed) return;
+      const r = C.parseNetMessage(data);
+      if (!r.ok) { if (data && typeof data === 'object' && typeof data.t === 'string' && ['hello', 'intent', 'ping', 'bye'].includes(data.t)) send(from, { t: 'error', code: r.error === 'proto' ? 'proto' : 'bad-message' }); return; }
+      const m = r.msg;
+      const known = h.peerSeat.has(from) ? h.peerSeat.get(from) : undefined;
+      if (known !== undefined && known !== null) {
+        const s = h.seats[known];
+        const was = s.connected;
+        s.lastSeen = Date.now(); s.connected = true; s.awaySince = 0;
+        if (!was) { presence(); render(); }
+      }
+      if (m.t === 'hello') {
+        let seat = h.seats.findIndex((s) => !s.host && s.token === m.token);
+        if (seat < 0 && h.started) seat = h.seats.findIndex((s) => !s.host && !s.token && s.name === m.name);
+        if (seat < 0 && !h.started) {
+          if (h.seats.length >= 4) { send(from, { t: 'error', code: 'full' }); return; }
+          h.seats.push({ name: m.name, token: m.token, peer: from, connected: true, lastSeen: Date.now(), host: false, awaySince: 0 });
+          seat = h.seats.length - 1;
+        }
+        if (seat >= 0) {
+          const s = h.seats[seat];
+          if (s.peer && s.peer !== from) h.peerSeat.delete(s.peer);
+          s.token = m.token; s.peer = from; s.connected = true; s.lastSeen = Date.now(); s.awaySince = 0;
+          h.peerSeat.set(from, seat);
+          send(from, { t: 'welcome', seat, room: code, players: publicPlayers().map((p) => ({ name: p.name })) });
+          if (h.started) { net.sendTo(from, stateFor(seat)); presence(); render(); }
+          else h.lobby();
+        } else {
+          h.peerSeat.set(from, null); h.spectators.add(from);
+          send(from, { t: 'welcome', seat: null, room: code, players: publicPlayers().map((p) => ({ name: p.name })) });
+          net.sendTo(from, stateFor(null));
+        }
+        return;
+      }
+      if (known === undefined) return; // sin hello no se acepta nada
+      if (m.t === 'bye') { if (known !== null) { h.seats[known].connected = false; presence(); render(); } h.spectators.delete(from); return; }
+      if (m.t === 'intent') {
+        if (known === null || !h.started) { send(from, { t: 'reject', seq: m.seq, code: 'not-your-turn' }); return; }
+        const action = Object.assign({}, m.action, { seat: known });
+        const err = C.validate(ui.game, action);
+        if (err) { send(from, { t: 'reject', seq: m.seq, code: err }); return; }
+        dispatch(action);
+      }
+    });
+    // Presencia, latido y salto por tiempo.
+    h.tick = setInterval(() => {
+      if (h.closed) return;
+      const now = Date.now();
+      let changed = false;
+      h.seats.forEach((s) => { if (!s.host && s.connected && now - s.lastSeen > T(10000)) { s.connected = false; changed = true; } });
+      if (changed) { presence(); render(); }
+      if (h.started && ui.game && ui.game.phase !== 'ended') {
+        const g = ui.game;
+        h.seats.forEach((s, i) => {
+          const owes = i === g.current || g.pendingDiscard[i] || (g.offer && g.offer.responses[i] === 'pending');
+          if (s.host || s.connected || !owes) { s.awaySince = 0; return; }
+          if (!s.awaySince) s.awaySince = now;
+          if (now - s.awaySince > T(60000)) {
+            s.awaySince = now;
+            const r = C.apply(ui.game, { type: 'timeoutSkip', target: i });
+            if (r.ok) { commit(ui.game, { type: 'timeoutSkip', target: i }, r); toast('Se saltó el turno de ' + s.name + ' por desconexión.'); }
+          }
+        });
+      }
+    }, T(1000));
+    h.beat = setInterval(() => { if (!h.closed) { if (h.started) { pushState(true); presence(); } else h.lobby(); } }, T(5000));
+    h.start = (seed) => {
+      const players = h.seats.map((s, i) => ({ name: s.name, color: i, kind: s.host ? (opts.hostKind || 'human') : 'remote', aiLevel: s.host && opts.hostKind === 'ai' ? 'easy' : null }));
+      const g = C.newGame({ seed, players, mode: 'online' });
+      h.started = true;
+      beginGame(g, HUMO ? KEYS.game : KEYS.game);
+      h.rev++;
+      pushState(true); presence();
+    };
+    h.close = () => {
+      net.emit(msg({ t: 'closed', reason: 'El anfitrión cerró la sala.' }));
+      h.closed = true;
+      clearInterval(h.tick); clearInterval(h.beat);
+      setTimeout(() => net.leave(), 300);
+      ui.host = null;
+      toast('Cerraste la sala. La partida queda guardada: puedes reabrirla desde «Continuar mi partida».');
+      leaveGame();
+    };
+    h.leave = () => { h.closed = true; clearInterval(h.tick); clearInterval(h.beat); try { net.emit(msg({ t: 'closed', reason: 'El anfitrión salió.' })); } catch (e) { /* */ } setTimeout(() => net.leave(), 300); };
+    return h;
+  }
+
+  // ------------------------------------------------------------ Invitado: solo manda intenciones
+  function makeGuest(net, opts) {
+    const g = { seat: undefined, hostId: null, rev: -1, seq: 0, view: null, lastHost: Date.now(), welcomed: false, lost: false, presence: null, closed: false };
+    const toHost = (m) => { if (g.hostId) net.sendTo(g.hostId, msg(m)); else net.emit(msg(m)); };
+    const hello = () => toHost({ t: 'hello', name: opts.name, token: opts.token, version: '1' });
+    net.on((data, from) => {
+      if (g.closed) return;
+      if (g.hostId && from !== g.hostId) return;
+      const r = C.parseNetMessage(data);
+      if (!r.ok) return;
+      const m = r.msg;
+      if (!['welcome', 'lobby', 'state', 'reject', 'presence', 'closed', 'error'].includes(m.t)) return;
+      if (!g.hostId && m.t !== 'welcome' && m.t !== 'error') return;
+      g.lastHost = Date.now();
+      if (g.lost) { g.lost = false; opts.onBack && opts.onBack(); }
+      switch (m.t) {
+        case 'welcome': g.hostId = from; g.seat = m.seat; g.welcomed = true; opts.onWelcome && opts.onWelcome(m); break;
+        case 'lobby': opts.onLobby && opts.onLobby(m); break;
+        case 'state': if (m.rev <= g.rev) return; g.rev = m.rev; g.view = m.view; opts.onState && opts.onState(m.view); break;
+        case 'reject': opts.onReject && opts.onReject(m.code, m.seq); break;
+        case 'presence': g.presence = m.seats; opts.onPresence && opts.onPresence(m.seats); break;
+        case 'closed': g.closed = true; stop(); opts.onClosed && opts.onClosed(m.reason); break;
+        case 'error': opts.onError && opts.onError(m.code); break;
+      }
+    });
+    hello();
+    const helloTimer = setInterval(() => { if (!g.welcomed) hello(); }, T(2000));
+    const ping = setInterval(() => {
+      if (g.welcomed) toHost({ t: 'ping' });
+      if (g.welcomed && !g.lost && Date.now() - g.lastHost > T(15000)) { g.lost = true; opts.onLost && opts.onLost(); }
+      if (g.lost) hello();
+    }, T(3000));
+    function stop() { clearInterval(helloTimer); clearInterval(ping); }
+    g.intent = (action) => { const a = Object.assign({}, action); delete a.seat; g.seq++; toHost({ t: 'intent', seq: g.seq, action: a }); return g.seq; };
+    g.leave = () => { if (!g.closed) toHost({ t: 'bye' }); g.closed = true; stop(); setTimeout(() => net.leave(), 200); };
+    g.stop = stop;
+    return g;
+  }
+
+  // ------------------------------------------------------------ Pantalla «En línea»
+  function guestToken() {
+    const key = KEYS.token;
+    const raw = NET_LOCAL ? store.sget(key) : store.get(key);
+    try { const o = JSON.parse(raw); if (o && o.v === 1 && /^[A-Za-z0-9]{16,32}$/.test(o.token)) return o.token; } catch (e) { /* nuevo */ }
+    const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    const bytes = new Uint8Array(24); crypto.getRandomValues(bytes);
+    const token = Array.from(bytes, (b) => A[b % A.length]).join('');
+    const text = JSON.stringify({ v: 1, token });
+    if (NET_LOCAL) store.sset(key, text); else store.set(key, text);
+    return token;
+  }
+  function netName() { const n = $('#netName').value.trim().slice(0, 20); return n || null; }
+  function renderLobby(players, isHost) {
+    $('#onlineStart').classList.add('hidden');
+    $('#lobby').classList.remove('hidden');
+    $('#lobbyList').innerHTML = players.map((p, i) => '<li>' + LETTERS[i] + ' · ' + esc(p.name) + (i === 0 ? ' (anfitrión)' : '') + (p.connected === false ? ' <span class="warn">desconectado</span>' : '') + '</li>').join('');
+    $('#btnStartNet').classList.toggle('hidden', !isHost);
+    $('#btnStartNet').disabled = players.length < 3;
+    $('#lobbyInfo').textContent = isHost ? (players.length < 3 ? 'Comparte el código. Hacen falta de 3 a 4 jugadores.' : 'Listos para empezar.') : 'Esperando a que el anfitrión empiece.';
+  }
+  $('#btnHost').onclick = async () => {
+    const name = netName();
+    if (!name) { $('#netInfo').textContent = 'Escribe tu nombre (1 a 20 caracteres).'; return; }
+    prefs.names[0] = name; savePrefs();
+    const seed = C.newSeed(randU32);
+    const code = roomCode(seed);
+    const net = await openNet(code, 'host');
+    if (!net || net.error) { $('#netInfo').textContent = (net && net.error) || 'No se pudo abrir la sala.'; return; }
+    ui.netSeed = seed;
+    ui.host = makeHost(net, code, { name, onLobby: () => renderLobby(ui.host.seats, true) });
+    $('#lobbyCode').textContent = code;
+    $('#netInfo').textContent = 'Sala abierta' + (net.kind === 'local' ? ' (prueba local en este navegador)' : '') + '.';
+    renderLobby(ui.host.seats, true);
+  };
+  $('#btnStartNet').onclick = () => {
+    if (!ui.host || ui.host.seats.length < 3) return;
+    const go = () => ui.host.start(ui.netSeed);
+    if (slotInfo(KEYS.game)) confirmDialog('¿Empezar la partida en línea?', 'Tu partida guardada en este navegador se reemplazará por esta.', 'Empezar', go);
+    else go();
+  };
+  $('#btnJoin').onclick = async () => {
+    const name = netName();
+    const code = ($('#netCode').value || '').trim().toUpperCase();
+    if (!name) { $('#netInfo').textContent = 'Escribe tu nombre (1 a 20 caracteres).'; return; }
+    if (!new RegExp('^[' + C.SEED_ALPHABET + ']{4}$').test(code)) { $('#netInfo').textContent = 'El código tiene 4 símbolos.'; return; }
+    prefs.names[0] = name; savePrefs();
+    const net = await openNet(code, 'guest');
+    if (!net || net.error) { $('#netInfo').textContent = (net && net.error) || 'No se pudo entrar.'; return; }
+    $('#lobbyCode').textContent = code;
+    $('#netInfo').textContent = 'Conectado. Esperando respuesta del anfitrión…';
+    ui.netCode = code;
+    ui.guest = makeGuest(net, {
+      name, token: guestToken(),
+      onWelcome: (m) => { $('#netInfo').textContent = m.seat === null ? 'La partida ya empezó: entras como espectador.' : 'Dentro de la sala.'; renderLobby(m.players, false); },
+      onLobby: (m) => renderLobby(m.players, false),
+      onState: (v) => {
+        ui.guestPending = 0;
+        ui.guestView = v;
+        if (ui.screen !== 'play') { ui.pick = null; ui.endSeen = false; show('play'); }
+        render(); afterChange();
+      },
+      onReject: (code) => { ui.guestPending = 0; toast(errText(code), 'err'); },
+      onPresence: () => render(),
+      onError: (code) => { toast(errText(code), 'err'); },
+      onLost: () => { toast('Se perdió la conexión con el anfitrión. Reintentando…', 'err'); saveCopy(); },
+      onBack: () => toast('Conexión recuperada.'),
+      onClosed: (reason) => {
+        saveCopy();
+        closeDialog(true);
+        openDialog('closed', '<h2 id="dlgTitle">La sala se cerró</h2><p>' + esc(reason || 'El anfitrión cerró la sala.') + '</p><p>Guardamos la última vista para que puedas verla desde el inicio.</p><button class="primary" id="clOk">Ir al inicio</button>', () => {
+          $('#clOk').onclick = () => { closeDialog(true); ui.guest = null; leaveGame(); };
+        }, { closable: false });
+      },
+    });
+  };
+  $('#btnLeaveNet').onclick = () => { leaveNet(); $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); };
+  function saveCopy() {
+    if (!ui.guestView || HUMO) return;
+    store.set(KEYS.copy, C.encodeCopy(ui.guestView, ui.netCode || 'XXXX'));
+  }
+  function leaveNet() {
+    if (ui.guest) { ui.guest.leave(); ui.guest = null; ui.guestView = null; }
+    if (ui.host) { ui.host.leave(); ui.host = null; }
+    $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); $('#netInfo').textContent = '';
+  }
+  async function reopenRoom() {
+    const g = ui.game;
+    const code = roomCode(g.seed);
+    const net = await openNet(code, 'host');
+    if (!net || net.error) { toast((net && net.error) || 'No se pudo reabrir la sala.', 'err'); return; }
+    const h = makeHost(net, code, { name: g.players[0].name });
+    h.seats = g.players.map((p, i) => ({ name: p.name, token: null, peer: null, connected: i === 0, lastSeen: Date.now(), host: i === 0, awaySince: 0 }));
+    h.started = true;
+    ui.host = h;
+    toast('Sala ' + code + ' reabierta: los invitados pueden volver a entrar con el mismo código.');
+    render();
+  }
+  function openCopy() {
+    const r = C.decodeCopy(store.get(KEYS.copy) || '');
+    if (!r.ok) { toast(errText(r.error), 'err'); return; }
+    ui.copyView = r.view; ui.viewOnly = true; ui.pick = null; ui.endSeen = true;
+    show('play'); render();
+  }
+
+  // ------------------------------------------------------------ Pruebas de humo (R12)
+  function humoDone(ok, why) {
+    if (document.body.dataset.humo) return;
+    document.body.dataset.humo = ok && errorCount === 0 ? 'ok' : 'fallo';
+    document.body.dataset.errores = String(errorCount);
+    if (why) document.body.dataset.motivo = why;
+    const p = document.createElement('pre');
+    p.id = 'humoInfo';
+    p.textContent = 'humo=' + document.body.dataset.humo + ' errores=' + errorCount + (why ? ' ' + why : '');
+    document.body.appendChild(p);
+  }
+  function humoLocal() {
+    const players = [0, 1, 2].map((i) => ({ name: 'Humo ' + (i + 1), color: i, kind: 'ai', aiLevel: 'easy' }));
+    beginGame(C.newGame({ seed: 'HUM2K7', players, mode: 'ai' }), KEYS.game);
+    const iv = setInterval(() => {
+      const g = ui.game;
+      if (g.phase === 'ended' || ui.actions.length >= 400) {
+        clearInterval(iv);
+        const r = C.decodeSave(C.saveFromGame(g, ui.actions));
+        const same = r.ok && JSON.stringify(r.state) === JSON.stringify(g);
+        humoDone(same, 'acciones=' + ui.actions.length + ' fase=' + g.phase + (same ? '' : ' guardado-distinto'));
+      }
+    }, 20);
+  }
+  function humoRed() {
+    const hub = memoryHub();
+    const seed = 'RED2K7';
+    const code = roomCode(seed);
+    const facts = { recon: false, skip: false, reconMs: null };
+    ui.netSeed = seed;
+    ui.host = makeHost(hub.endpoint('host'), code, { name: 'Anfitrión IA', hostKind: 'ai' });
+    const tokens = ['tokenInvitadoUno1', 'tokenInvitadoDos2'];
+    const guests = [];
+    function botGuest(k, epId) {
+      const ep = hub.endpoint(epId);
+      let acted = -1;
+      const gst = makeGuest(ep, {
+        name: 'Invitado ' + (k + 1), token: tokens[k],
+        onState: (v) => act(v), onReject: () => { acted = -1; if (gst.view) act(gst.view); },
+      });
+      function act(v) {
+        const seat = gst.seat;
+        if (seat === null || seat === undefined || v.phase === 'ended') return;
+        const who = C.actor(v);
+        const mustDiscard = v.phase === 'discard' && v.pendingDiscard[seat];
+        if (who !== seat && !mustDiscard) return;
+        if (acted === gst.rev) return;
+        acted = gst.rev;
+        const a = C.aiDecide(v, seat, 'easy', C.aiSeed('red', v.turn, seat, v.log.length));
+        if (a) gst.intent(a);
+      }
+      gst.ep = ep;
+      return gst;
+    }
+    guests[0] = botGuest(0, 'g1');
+    guests[1] = botGuest(1, 'g2');
+    let phase = 'lobby', t0 = 0, mark = 0;
+    const iv = setInterval(() => {
+      const h = ui.host;
+      if (phase === 'lobby' && h.seats.length === 3) { h.start(seed); phase = 'play'; return; }
+      const g = ui.game;
+      if (!g) return;
+      // 1) A mitad de partida: se desconecta el invitado 1 unos segundos y vuelve con su token.
+      if (phase === 'play' && g.turn >= 6) {
+        guests[0].ep.down = true; guests[0].stop();
+        phase = 'away1'; t0 = Date.now();
+      } else if (phase === 'away1' && Date.now() - t0 > T(3000)) {
+        guests[0] = botGuest(0, 'g1b');
+        phase = 'back1'; t0 = Date.now();
+      } else if (phase === 'back1') {
+        const gs = guests[0];
+        if (gs.seat === 1 && gs.view && gs.view.players[1].hand && JSON.stringify(gs.view.players[1].hand) === JSON.stringify(ui.game.players[1].hand)) {
+          facts.recon = true; facts.reconMs = Date.now() - t0; phase = 'play2';
+        } else if (Date.now() - t0 > T(10000)) { humoDone(false, 'sin reconexión'); clearInterval(iv); }
+      } else if (phase === 'play2' && g.turn >= 12) {
+        // 2) El invitado 2 se va y no vuelve a tiempo: el anfitrión salta su turno.
+        guests[1].ep.down = true; guests[1].stop();
+        phase = 'away2'; mark = g.log.length; t0 = Date.now();
+      } else if (phase === 'away2') {
+        if (ui.game.log.some((e) => e.kind === 'timeout' && e.data.target === 2)) { facts.skip = true; guests[1] = botGuest(1, 'g2b'); phase = 'play3'; }
+        else if (Date.now() - t0 > T(400000)) { humoDone(false, 'sin salto por tiempo'); clearInterval(iv); }
+      }
+      if (g.phase === 'ended') {
+        clearInterval(iv);
+        humoDone(facts.recon && facts.skip, 'acciones=' + ui.actions.length + ' reconexión=' + facts.recon + ' salto=' + facts.skip + ' ms=' + facts.reconMs);
+      }
+      if (ui.actions.length > 3000) { clearInterval(iv); humoDone(false, 'demasiadas acciones'); }
+    }, T(250));
+  }
+
+  // ------------------------------------------------------------ Arranque
+  applyTheme();
+  window.addEventListener('resize', () => { if (ui.screen === 'play') render(); });
+  // Un enlace nuevo pegado en la misma pestaña solo cambia el #: se vuelve a cargar para tratarlo como al abrir.
+  window.addEventListener('hashchange', () => { if (!HUMO) location.reload(); });
+  if (HUMO === '1') { humoLocal(); return; }
+  if (HUMO === 'red') { humoRed(); return; }
+  show('home');
+  const rawHash = location.hash || '';
+  const wantsDesign = /modo=dise(ñ|%C3%B1|n)ar/i.test(rawHash);
+  const link = rawHash && rawHash !== '#' ? C.decodeUrl(rawHash) : null;
+  if (wantsDesign) openDesign();
+  else if (rawHash && rawHash !== '#' && !link) {
+    toast('El enlace no es válido; se abrió tu partida.', 'err');
+    const r = loadSlot(KEYS.game);
+    if (r) startFromSave(r, KEYS.game);
+  } else if (link) {
+    const own = slotInfo(KEYS.game), foreign = slotInfo(KEYS.foreign);
+    if (own && own.seed === link.seed) { const r = loadSlot(KEYS.game); if (r) startFromSave(r, KEYS.game); }
+    else if (foreign && foreign.seed === link.seed) { const r = loadSlot(KEYS.foreign); if (r) startFromSave(r, KEYS.foreign); }
+    else {
+      confirmDialog('Empezar partida nueva con el tablero ' + link.seed, 'Alguien te compartió este tablero. Tu partida guardada no se toca: esta va en otra ranura.', 'Empezar', () => openSetup(prefs.lastMode === 'ai' ? 'ai' : 'local', { seed: link.seed, foreign: true }), own ? 'Abrir mi partida' : 'Cancelar', () => { const r = own && loadSlot(KEYS.game); if (r) startFromSave(r, KEYS.game); });
+    }
+  } else {
+    const r = loadSlot(KEYS.game);
+    if (r && r.state.phase !== 'ended' && r.state.config.mode !== 'online') startFromSave(r, KEYS.game);
+  }
+})();
+</script>
+</body>
+</html>
