@@ -83,3 +83,46 @@ test('aiSeed no toca el generador de la partida', () => {
   assert.equal(s.rng, rng);
   assert.notEqual(C.aiSeed('K7PQ3M', 1, 0, 0), C.aiSeed('K7PQ3M', 1, 1, 0));
 });
+
+test('cada asiento tiene un estilo distinto, fijo y que sale solo de lo público', () => {
+  for (const sd of seeds(30, 'estilos')) {
+    const s = C.newGame({ seed: sd, players: [0, 1, 2, 3].map((i) => ({ name: 'IA' + i, color: i, kind: 'ai', aiLevel: 'normal' })) });
+    const styles = [0, 1, 2, 3].map((i) => C.aiStyle(s, i));
+    assert.equal(new Set(styles).size, 4, sd + ': ' + styles);
+    styles.forEach((st) => assert.ok(C.AI_STYLE_IDS.indexOf(st) >= 0));
+    assert.deepEqual([0, 1, 2, 3].map((i) => C.aiStyle(C.view(s, i), i)), styles);
+  }
+  const seen = new Set(seeds(40, 'estilos2').map((sd) => C.aiStyle(game(3, { seed: sd }), 0)));
+  assert.equal(seen.size, 4, 'el primer asiento no siempre tiene el mismo estilo');
+});
+
+test('imprevisible: Normal casi siempre elige su favorito, pero no siempre', () => {
+  // En un tablero con un sitio claramente mejor no varía; se mide sobre muchos tableros.
+  let fav = 0, total = 0;
+  for (const sd of seeds(40, 'variedad')) {
+    const s = game(4, { seed: sd });
+    const count = {};
+    for (let k = 0; k < 30; k++) {
+      const v = C.aiDecide(C.view(s, 0), 0, 'normal', C.aiSeed(sd, 0, 0, k)).vertex;
+      count[v] = (count[v] || 0) + 1;
+    }
+    fav += Math.max(...Object.values(count)); total += 30;
+  }
+  const rate = fav / total;
+  assert.ok(rate > 0.5 && rate < 0.9, 'elige su favorito el ' + Math.round(rate * 100) + '%');
+});
+
+test('los estilos se notan: la guerrera juega más guardias y la exploradora hace más caminos', () => {
+  const tally = {};
+  for (const sd of seeds(150, 'estilos3')) {
+    const s = simulate(sd, 4, 'normal').state;
+    for (let i = 0; i < 4; i++) {
+      const t = (tally[C.aiStyle(s, i)] = tally[C.aiStyle(s, i)] || { knights: 0, roads: 0 });
+      t.knights += s.players[i].played.knight;
+      t.roads += C.PIECES.roads - s.players[i].pieces.roads;
+    }
+  }
+  const others = (k, f) => Math.max(...C.AI_STYLE_IDS.filter((x) => x !== k).map((x) => tally[x][f]));
+  assert.ok(tally.warrior.knights > others('warrior', 'knights'), JSON.stringify(tally));
+  assert.ok(tally.explorer.roads > others('explorer', 'roads'), JSON.stringify(tally));
+});

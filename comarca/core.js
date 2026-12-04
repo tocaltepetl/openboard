@@ -1210,7 +1210,34 @@
 
     // ------------------------------------------------------------------ IA
     function aiSeed(seed, turn, seat, k) { return fnv1a(String(seed || '') + '/ia/' + turn + '/' + seat + '/' + (k || 0)); }
-    function vertexValue(s, v, seat, level) {
+    // Estilos de juego: cada bot tiene uno. Sale del tablero y del asiento, que son públicos y fijos,
+    // así que no cambia ningún formato, se repite igual con la misma partida y la IA sigue sin
+    // necesitar nada que no esté en su vista. En una mesa, cada asiento tiene un estilo distinto.
+    //   goal: valor base de cada objetivo · oreWheat: bono por pip de mineral y trigo · port: peso
+    //   de los puertos · roadDist: castigo por tramo de camino hasta un sitio · knightEager: juega
+    //   guardias en cuanto puede · robberLead: cuánto apunta los bandoleros al que va ganando ·
+    //   tradeEager: acepta cambios parejos y con más gente · extraRoads: alarga su red sin esperar.
+    const AI_STYLES = {
+      builder: { goal: { city: 3.9, settlement: 2.9, road: 1.4, card: 1.0 }, oreWheat: 0.35, port: 1, roadDist: 2.5, knightEager: false, robberLead: 0.25, tradeEager: false, extraRoads: false },
+      trader: { goal: { city: 3.2, settlement: 3.1, road: 1.6, card: 1.0 }, oreWheat: 0, port: 2.2, roadDist: 2.5, knightEager: false, robberLead: 0.25, tradeEager: true, extraRoads: false },
+      warrior: { goal: { city: 3.0, settlement: 2.9, road: 1.4, card: 2.4 }, oreWheat: 0.15, port: 0.8, roadDist: 2.5, knightEager: true, robberLead: 0.6, tradeEager: false, extraRoads: false },
+      explorer: { goal: { city: 2.9, settlement: 3.4, road: 2.2, card: 0.9 }, oreWheat: 0, port: 1, roadDist: 1.5, knightEager: false, robberLead: 0.25, tradeEager: false, extraRoads: true },
+    };
+    const AI_STYLE_IDS = ['builder', 'trader', 'warrior', 'explorer'];
+    function aiStyle(s, seat) {
+      const order = shuffle(AI_STYLE_IDS, fnv1a(JSON.stringify(s.board.tiles) + '/' + JSON.stringify(s.board.ports) + '/estilos')).array;
+      return order[seat % order.length];
+    }
+    // Imprevisibilidad: en vez de tomar siempre lo mejor, elige con probabilidad exp(valor / temp).
+    // Con temp baja casi siempre sale lo mejor; con temp alta, cualquier cosa razonable.
+    const AI_TEMP = { easy: 1.5, normal: 0.4 };
+    function softPick(items, f, temp, rng) {
+      const vals = items.map(f);
+      const m = Math.max.apply(null, vals);
+      return pickWeighted(items, vals.map((v) => Math.exp((v - m) / temp)), rng);
+    }
+    function vertexValue(s, v, seat, level, st) {
+      st = st || AI_STYLES.builder;
       let pips = 0;
       const kinds = {};
       for (const t of GEOMETRY.vertices[v].tiles) {
@@ -1220,8 +1247,10 @@
         pips += t === s.robber ? pp * 0.4 : pp;
         kinds[tile.type] = (kinds[tile.type] || 0) + pp;
       }
-      if (level === 'easy') return pips;
-      let val = pips + Object.keys(kinds).length * 1.2;
+      const bias = st.oreWheat * ((kinds.ore || 0) + (kinds.wheat || 0));
+      const pi = GEOMETRY.vertexPort[v];
+      if (level === 'easy') return pips + bias + (pi >= 0 ? (st.port - 1) * 1.5 : 0);
+      let val = pips + bias + Object.keys(kinds).length * 1.2;
       const p = s.players[seat];
       const have = {};
       s.buildings.forEach((b, u) => {
@@ -1229,12 +1258,11 @@
       });
       for (const k in kinds) if (!have[k]) val += 1.5;
       if (kinds.ore && kinds.wheat) val += 1;
-      const pi = GEOMETRY.vertexPort[v];
       if (pi >= 0) {
         const pt = s.board.ports[pi];
-        if (pt === 'any') val += 1.5;
-        else if (kinds[pt] || have[pt]) val += 2;
-        else val += 0.5;
+        if (pt === 'any') val += 1.5 * st.port;
+        else if (kinds[pt] || have[pt]) val += 2 * st.port;
+        else val += 0.5 * st.port;
       }
       if (p && p.ports && pi >= 0 && p.ports.indexOf(s.board.ports[pi]) >= 0) val -= 1;
       return val;
@@ -1252,7 +1280,8 @@
       return best;
     }
     // Camino más corto (en aristas libres) desde la red propia hasta un sitio de poblado válido.
-    function roadPlan(s, seat, level) {
+    function roadPlan(s, seat, level, st) {
+      st = st || AI_STYLES.builder;
       const dist = new Array(NV).fill(-1), firstEdge = new Array(NV).fill(-1);
       const queue = [];
       for (let v = 0; v < NV; v++) {
@@ -1263,7 +1292,7 @@
       for (let qi = 0; qi < queue.length; qi++) {
         const v = queue[qi];
         if (dist[v] > 0 && distanceOk(s, v)) {
-          const sc = vertexValue(s, v, seat, level) - dist[v] * 2.5;
+          const sc = vertexValue(s, v, seat, level, st) - dist[v] * st.roadDist;
           if (sc > bestScore) { bestScore = sc; best = v; }
         }
         if (dist[v] >= 4) continue;
@@ -1284,20 +1313,19 @@
     function spotAvailable(s, seat) {
       return targets(s, seat, 'settlement').length > 0;
     }
-    function chooseGoal(s, seat, level) {
+    function chooseGoal(s, seat, level, st) {
+      st = st || AI_STYLES.builder;
       const p = s.players[seat];
       const opts = [];
       if (p.pieces.cities > 0 && targets(s, seat, 'city').length) opts.push('city');
       if (p.pieces.settlements > 0 && spotAvailable(s, seat)) opts.push('settlement');
-      else if (p.pieces.settlements > 0 && p.pieces.roads > 0 && roadPlan(s, seat, level)) opts.push('road');
+      else if (p.pieces.settlements > 0 && p.pieces.roads > 0 && roadPlan(s, seat, level, st)) opts.push('road');
       if (deckLen(s) > 0) opts.push('card');
       if (!opts.length) return null;
-      if (level === 'easy') return opts[0];
-      return argmax(opts, (g) => {
-        const base = { city: 3.2, settlement: 3, road: 1.6, card: 1.2 }[g];
-        const def = sumRes(missing(s, seat, g === 'road' ? 'road' : g));
-        return base - def * 0.9;
-      });
+      // El objetivo no se sortea: si cambiara a media jugada, el bot cambiaría hacia una cosa y
+      // gastaría en otra. El estilo decide; Fácil ni siquiera mira cuánto le falta.
+      if (level === 'easy') return argmax(opts, (g) => st.goal[g]);
+      return argmax(opts, (g) => st.goal[g] - sumRes(missing(s, seat, g)) * 0.9);
     }
     function goalNeed(goal) {
       if (!goal) return emptyRes();
@@ -1316,7 +1344,7 @@
       if (!trades.length) return null;
       return argmax(trades, (a) => p.hand[a.give] - need[a.give] - bankRate(s, seat, a.give) * 0.5);
     }
-    function robberTile(s, seat, level, legal, rng) {
+    function robberTile(s, seat, level, legal, rng, st) {
       const tiles = legal.map((a) => a.tile);
       const own = (t) => GEOMETRY.tiles[t].vertices.some((v) => s.buildings[v] && s.buildings[v].owner === seat);
       if (level === 'easy') {
@@ -1325,21 +1353,21 @@
         return pool[Math.floor(rng() * pool.length)];
       }
       const pts = s.players.map((p, i) => publicScore(s, i).total);
-      return argmax(tiles, (t) => {
+      return softPick(tiles, (t) => {
         if (own(t)) return -100 + (s.board.tiles[t].type === 'desert' ? 1 : 0);
         const tile = s.board.tiles[t];
         let v = 0;
         for (const u of GEOMETRY.tiles[t].vertices) {
           const b = s.buildings[u];
-          if (b && b.owner !== seat) v += (PIPS[tile.number] || 0) * (b.kind === 'city' ? 2 : 1) * (1 + pts[b.owner] * 0.25) + (handTotal(s.players[b.owner]) > 0 ? 1 : 0);
+          if (b && b.owner !== seat) v += (PIPS[tile.number] || 0) * (b.kind === 'city' ? 2 : 1) * (1 + pts[b.owner] * st.robberLead) + (handTotal(s.players[b.owner]) > 0 ? 1 : 0);
         }
-        return v + rng() * 0.01;
-      });
+        return v;
+      }, AI_TEMP.normal, rng);
     }
-    function discardChoice(s, seat, level, n) {
+    function discardChoice(s, seat, level, n, st) {
       const p = s.players[seat];
       const h = Object.assign({}, p.hand);
-      const goal = level === 'easy' ? null : chooseGoal(s, seat, level);
+      const goal = level === 'easy' ? null : chooseGoal(s, seat, level, st);
       const need = goalNeed(goal);
       const out = {};
       for (let k = 0; k < n; k++) {
@@ -1358,33 +1386,32 @@
       const p = s.players[seat];
       const of = (type) => legal.filter((a) => a.type === type);
       const strip = (a) => { const c = Object.assign({}, a); delete c.choose; return c; };
+      const st = AI_STYLES[aiStyle(s, seat)];
+      const temp = AI_TEMP[level];
       switch (s.phase) {
         case 'setup': {
-          const st = of('placeSettlement');
-          if (st.length) {
-            if (level === 'easy') return pickWeighted(st, st.map((a) => Math.pow(vertexValue(s, a.vertex, seat, level), 2)), rng);
-            return argmax(st, (a) => vertexValue(s, a.vertex, seat, level) + rng() * 0.01);
-          }
+          const ps = of('placeSettlement');
+          if (ps.length) return softPick(ps, (a) => vertexValue(s, a.vertex, seat, level, st), temp, rng);
           const rd = of('placeRoad');
           if (level === 'easy') return rd[Math.floor(rng() * rd.length)];
-          return argmax(rd, (a) => {
+          return softPick(rd, (a) => {
             const ev = GEOMETRY.edges[a.edge].vertices, o = ev[0] === s.setup.lastVertex ? ev[1] : ev[0];
             let best = 0;
-            for (const u of GEOMETRY.vertices[o].vertices) if (distanceOk(s, u)) best = Math.max(best, vertexValue(s, u, seat, level));
-            return best + rng() * 0.01;
-          });
+            for (const u of GEOMETRY.vertices[o].vertices) if (distanceOk(s, u)) best = Math.max(best, vertexValue(s, u, seat, level, st));
+            return best;
+          }, temp, rng);
         }
         case 'discard': {
           const n = s.pendingDiscard[seat];
-          return { type: 'discard', seat, cards: discardChoice(s, seat, level, n) };
+          return { type: 'discard', seat, cards: discardChoice(s, seat, level, n, st) };
         }
-        case 'moveRobber': return { type: 'moveRobber', seat, tile: robberTile(s, seat, level, legal, rng) };
+        case 'moveRobber': return { type: 'moveRobber', seat, tile: robberTile(s, seat, level, legal, rng, st) };
         case 'steal': {
-          const st = of('steal');
-          return argmax(st, (a) => publicScore(s, a.from).total * 2 + handTotal(s.players[a.from]) + rng() * 0.01);
+          const sl = of('steal');
+          return softPick(sl, (a) => publicScore(s, a.from).total * 2 + handTotal(s.players[a.from]), temp, rng);
         }
         case 'roadBuilding': {
-          const plan = roadPlan(s, seat, level);
+          const plan = roadPlan(s, seat, level, st);
           const rd = of('buildRoad');
           if (plan) { const m = rd.find((a) => a.edge === plan.edge); if (m) return m; }
           return rd[Math.floor(rng() * rd.length)];
@@ -1393,22 +1420,19 @@
           const kn = of('playKnight');
           if (kn.length) {
             const blocked = GEOMETRY.tiles[s.robber].vertices.some((v) => s.buildings[v] && s.buildings[v].owner === seat);
-            if (blocked) return kn[0];
+            if (blocked || st.knightEager) return kn[0];
           }
           return of('roll')[0];
         }
-        case 'main': return aiMain(s, seat, level, legal, rng, of, strip, p);
+        case 'main': return aiMain(s, seat, level, legal, rng, of, strip, p, st, temp);
         default: return legal[0];
       }
     }
-    function aiMain(s, seat, level, legal, rng, of, strip, p) {
+    function aiMain(s, seat, level, legal, rng, of, strip, p, st, temp) {
       const cities = of('buildCity'), setts = of('buildSettlement');
-      if (cities.length) return argmax(cities, (a) => vertexValue(s, a.vertex, seat, 'easy') + rng() * 0.01);
-      if (setts.length) {
-        if (level === 'easy') return pickWeighted(setts, setts.map((a) => vertexValue(s, a.vertex, seat, level) + 1), rng);
-        return argmax(setts, (a) => vertexValue(s, a.vertex, seat, level) + rng() * 0.01);
-      }
-      const goal = chooseGoal(s, seat, level);
+      if (cities.length) return softPick(cities, (a) => vertexValue(s, a.vertex, seat, 'easy', st), temp, rng);
+      if (setts.length) return softPick(setts, (a) => vertexValue(s, a.vertex, seat, level, st), temp, rng);
+      const goal = chooseGoal(s, seat, level, st);
       // Cartas de gremio.
       if (!s.cardPlayedThisTurn && p.cards) {
         const need = goalNeed(goal);
@@ -1433,20 +1457,23 @@
           if (level === 'easy') return plenty[0];
         }
         const rds = of('playRoads');
-        if (rds.length && (goal === 'road' || level === 'easy') && roadPlan(s, seat, level)) return rds[0];
+        if (rds.length && (goal === 'road' || level === 'easy' || st.extraRoads) && roadPlan(s, seat, level, st)) return rds[0];
         const kn = of('playKnight');
         if (kn.length) {
           const blocked = GEOMETRY.tiles[s.robber].vertices.some((v) => s.buildings[v] && s.buildings[v].owner === seat);
           const armyClose = p.played.knight + 1 >= ARMY_MIN && s.army.holder !== seat;
-          if (blocked || armyClose || level === 'easy') return kn[0];
+          if (blocked || armyClose || level === 'easy' || st.knightEager) return kn[0];
         }
       }
       // Cambio con el banco hacia el objetivo.
-      const tr = bestTradeFor(s, seat, goal === 'road' ? 'road' : goal, legal);
+      const tr = bestTradeFor(s, seat, goal, legal);
       if (tr) return tr;
       const roads = of('buildRoad');
-      if (roads.length && (goal === 'road' || (level === 'easy' && !spotAvailable(s, seat)))) {
-        const plan = roadPlan(s, seat, level);
+      // La exploradora alarga su red sin esperar a quedarse sin sitios, mientras no tenga el título
+      // y le quede madera y ladrillo para el poblado.
+      const roam = st.extraRoads && s.longest.holder !== seat && (!spotAvailable(s, seat) || (p.hand.wood >= 2 && p.hand.brick >= 2));
+      if (roads.length && (goal === 'road' || roam || (level === 'easy' && !spotAvailable(s, seat)))) {
+        const plan = roadPlan(s, seat, level, st);
         if (plan) { const m = roads.find((a) => a.edge === plan.edge); if (m) return m; }
       }
       const buy = of('buyCard');
@@ -1454,7 +1481,7 @@
       // Con la mano llena, gasta en lo que pueda para no perder la mitad con un 7.
       if (handTotal(p) > 7) {
         if (roads.length) {
-          const plan = roadPlan(s, seat, level);
+          const plan = roadPlan(s, seat, level, st);
           if (plan) { const m = roads.find((a) => a.edge === plan.edge); if (m) return m; }
         }
         if (buy.length) return buy[0];
@@ -1467,7 +1494,8 @@
       const after = Object.assign({}, p.hand);
       for (const r in offer.get) after[r] -= offer.get[r];
       for (const r in offer.give) after[r] = (after[r] || 0) + offer.give[r];
-      const goal = chooseGoal(s, seat, level === 'easy' ? 'easy' : 'normal');
+      const st = AI_STYLES[aiStyle(s, seat)];
+      const goal = chooseGoal(s, seat, level === 'easy' ? 'easy' : 'normal', st);
       const need = goalNeed(goal);
       const def = (h) => RESOURCES.reduce((a, r) => a + Math.max(0, need[r] - h[r]), 0);
       if (level === 'easy') {
@@ -1476,8 +1504,11 @@
         return before && !still ? 'reject' : 'accept';
       }
       const from = offer.from === undefined ? s.current : offer.from;
-      if (publicScore(s, from).total >= 8) return 'reject';
-      return def(after) < def(p.hand) ? 'accept' : 'reject';
+      // El mercader le cambia a casi cualquiera y acepta cambios parejos que no lo alejan de su
+      // objetivo, siempre que reciba al menos tantas cartas como da.
+      if (publicScore(s, from).total >= (st.tradeEager ? 9 : 8)) return 'reject';
+      if (def(after) < def(p.hand)) return 'accept';
+      return st.tradeEager && def(after) === def(p.hand) && sumRes(offer.give) >= sumRes(offer.get) ? 'accept' : 'reject';
     }
 
     // ------------------------------------------------------------------ Formatos
@@ -1759,7 +1790,7 @@
       generateBoard, validateBoard, boardWarnings, newGame,
       validate, apply, applyUnchecked, actor, actionReveals, legalActions, targets, missing, bankRate,
       score, publicScore, longestFor, view, isOver, clone,
-      aiSeed, aiDecide, aiRespondTrade,
+      AI_STYLE_IDS, aiSeed, aiStyle, aiDecide, aiRespondTrade,
       migrate, encodeUrl, decodeUrl, encodeSave, decodeSave, saveFromGame,
       encodePrefs, decodePrefs, encodeBoardFile, decodeBoardFile, encodeBoardLibrary, decodeBoardLibrary,
       encodeCopy, decodeCopy, parseNetMessage,
