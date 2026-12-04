@@ -371,7 +371,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     <h3>Ejemplo de turno</h3>
     <p>Ana juega un Alguacil y pone a los bandoleros sobre el 6 de Beto, y le roba una oveja. Tira y sale un 8: cobra 2 de piedra por su ciudad. Cambia 4 maderas por 1 paja con el banco, construye una ciudad y termina el turno.</p>
     <p><b>Fichas de jugador:</b> ★ puntos visibles · 🂠 cartas de recursos en la mano · 📜 cartas de gremio sin jugar · ⚔ alguaciles jugados.</p>
-    <p><b>Teclas:</b> <kbd>D</kbd> tirar · <kbd>F</kbd> terminar turno · <kbd>1</kbd>–<kbd>7</kbd> acciones del panel · flechas y <kbd>Enter</kbd> para elegir sitio · <kbd>Z</kbd> deshacer · <kbd>Mayús</kbd>+<kbd>Z</kbd> rehacer · <kbd>Esc</kbd> cerrar.</p>
+    <p><b>Teclas:</b> <kbd>D</kbd> tirar · <kbd>C</kbd> camino · <kbd>P</kbd> poblado · <kbd>U</kbd> ciudad · <kbd>R</kbd> comprar carta · <kbd>G</kbd> cartas de gremio · <kbd>B</kbd> banco · <kbd>T</kbd> ofrecer trato · <kbd>F</kbd> terminar turno · flechas y <kbd>Enter</kbd> para elegir sitio · <kbd>Z</kbd> deshacer · <kbd>Mayús</kbd>+<kbd>Z</kbd> rehacer · <kbd>Esc</kbd> cerrar. En los diálogos, cada recurso tiene su letra: <kbd>M</kbd> madera · <kbd>A</kbd> arcilla · <kbd>E</kbd> piedra · <kbd>J</kbd> paja · <kbd>O</kbd> oveja.</p>
     <button class="backRules primary">Volver</button>
   </div>
 </section>
@@ -957,13 +957,13 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   // Panel de mano y acciones
   const BTN = [
     { id: 'roll', key: 'D', label: 'Tirar' },
-    { id: 'road', key: '1', label: 'Camino', cost: 'road' },
-    { id: 'settlement', key: '2', label: 'Poblado', cost: 'settlement' },
-    { id: 'city', key: '3', label: 'Ciudad', cost: 'city' },
-    { id: 'buy', key: '4', label: 'Comprar', cost: 'card' },
-    { id: 'cards', key: '5', label: 'Cartas' },
-    { id: 'bank', key: '6', label: 'Banco' },
-    { id: 'offer', key: '7', label: 'Ofrecer' },
+    { id: 'road', key: 'C', label: 'Camino', cost: 'road' },
+    { id: 'settlement', key: 'P', label: 'Poblado', cost: 'settlement' },
+    { id: 'city', key: 'U', label: 'Ciudad', cost: 'city' },
+    { id: 'buy', key: 'R', label: 'Comprar', cost: 'card' },
+    { id: 'cards', key: 'G', label: 'Cartas' },
+    { id: 'bank', key: 'B', label: 'Banco' },
+    { id: 'offer', key: 'T', label: 'Ofrecer' },
     { id: 'end', key: 'F', label: 'Terminar' },
     { id: 'undo', key: 'Z', label: 'Deshacer' },
     { id: 'redo', key: '⇧Z', label: 'Rehacer' },
@@ -1095,11 +1095,16 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   });
 
   // ------------------------------------------------------------ Diálogos del juego
-  const resKeys = (fn) => { const k = {}; C.RESOURCES.forEach((r, i) => { k[i + 1] = () => fn(r); }); return k; };
+  // Tecla de cada recurso en los diálogos (letras, para no confundirlas con las cantidades).
+  const RES_KEYS = { wood: 'M', brick: 'A', ore: 'E', wheat: 'J', sheep: 'O' };
+  const resKeys = (fn) => { const k = {}; C.RESOURCES.forEach((r) => { k[RES_KEYS[r]] = k[RES_KEYS[r].toLowerCase()] = () => fn(r); }); return k; };
+  const resKbd = (r) => '<kbd aria-hidden="true">' + RES_KEYS[r] + '</kbd>';
+  // Nombre del recurso con su tecla subrayada (pi<u>e</u>dra, pa<u>j</u>a).
+  const resKeyName = (r) => { const w = TEXTOS.res[r], i = w.toLowerCase().indexOf(RES_KEYS[r].toLowerCase()); return '<span>' + (i < 0 ? esc(w) : esc(w.slice(0, i)) + '<u>' + esc(w[i]) + '</u>' + esc(w.slice(i + 1))) + '</span>'; };
   function stepperRows(prefix, values, max, label) {
-    return C.RESOURCES.map((r, i) => '<div class="stepper"><span class="row" style="gap:6px"><span style="width:28px;display:inline-block">' + resIconSvg(r) + '</span>' + TEXTOS.res[r] + (label ? ' <small class="muted">' + esc(label(r)) + '</small>' : '') + '</span>' +
+    return C.RESOURCES.map((r, i) => '<div class="stepper"><span class="row" style="gap:6px"><span style="width:28px;display:inline-block">' + resIconSvg(r) + '</span>' + resKeyName(r) + (label ? ' <small class="muted">' + esc(label(r)) + '</small>' : '') + '</span>' +
       '<button data-' + prefix + '-dec="' + r + '" aria-label="Quitar ' + TEXTOS.res[r] + '">−</button><span class="n" data-' + prefix + '-n="' + r + '">' + (values[r] || 0) + '</span>' +
-      '<button data-' + prefix + '-inc="' + r + '" aria-label="Poner ' + TEXTOS.res[r] + '"' + ((values[r] || 0) >= max(r) ? ' disabled' : '') + '>' + (prefix === 'a' || prefix === 'd' ? '<kbd>' + (i + 1) + '</kbd>' : '') + '+</button></div>').join('');
+      '<button data-' + prefix + '-inc="' + r + '" aria-label="Poner ' + TEXTOS.res[r] + '"' + ((values[r] || 0) >= max(r) ? ' disabled' : '') + '>' + (prefix === 'a' || prefix === 'd' ? resKbd(r) : '') + '+</button></div>').join('');
   }
   function bindSteppers(d, prefix, values, max, onChange) {
     const upd = () => {
@@ -1152,7 +1157,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function resChooser(title, text, count, onDone) {
     const chosen = [];
     const st = S();
-    openDialog('res', '<h2 id="dlgTitle">' + esc(title) + '</h2><p>' + esc(text) + '</p><div class="choices">' + C.RESOURCES.map((r, i) => '<button data-r="' + r + '"' + (st.bank[r] < 1 && count > 1 ? ' disabled' : '') + '><kbd>' + (i + 1) + '</kbd>' + TEXTOS.res[r] + '</button>').join('') + '</div><p id="rcSel" aria-live="polite"></p><div class="row"><button id="rcBack">Volver</button></div>', (d) => {
+    openDialog('res', '<h2 id="dlgTitle">' + esc(title) + '</h2><p>' + esc(text) + '</p><div class="choices">' + C.RESOURCES.map((r, i) => '<button data-r="' + r + '"' + (st.bank[r] < 1 && count > 1 ? ' disabled' : '') + '>' + resKbd(r) + resKeyName(r) + '</button>').join('') + '</div><p id="rcSel" aria-live="polite"></p><div class="row"><button id="rcBack">Volver</button></div>', (d) => {
       const pickR = (r) => {
         chosen.push(r);
         $('#rcSel').textContent = 'Elegido: ' + chosen.map((x) => TEXTOS.res[x]).join(', ');
@@ -1204,7 +1209,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         C.RESOURCES.map((r, i) => {
           const rate = C.bankRate(st, me, r);
           const dis = give ? (r === give || st.bank[r] < 1) : hand[r] < rate;
-          return '<button data-r="' + r + '"' + (dis ? ' disabled' : '') + '><kbd>' + (i + 1) + '</kbd>' + TEXTOS.res[r] + ' <small>' + (give ? 'banco: ' + st.bank[r] : rate + ':1 · tienes ' + hand[r]) + '</small></button>';
+          return '<button data-r="' + r + '"' + (dis ? ' disabled' : '') + '>' + resKbd(r) + resKeyName(r) + ' <small>' + (give ? 'banco: ' + st.bank[r] : rate + ':1 · tienes ' + hand[r]) + '</small></button>';
         }).join('') + '</div><div class="row">' + (give ? '<button id="bBack">Cambiar lo que das</button>' : '') + '<button id="bClose">Cerrar</button></div>', (d) => {
         const choose = (r) => {
           const b = d.querySelector('[data-r="' + r + '"]');
@@ -1497,10 +1502,13 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       if (k === 'Escape' && !ui.pick.forced) { ev.preventDefault(); ui.pick = null; render(); return; }
     }
     if (k === 'Escape' && !$('#logDrawer').classList.contains('hidden')) { $('#logDrawer').classList.add('hidden'); return; }
-    const map = { d: 'roll', D: 'roll', f: 'end', F: 'end', 1: 'road', 2: 'settlement', 3: 'city', 4: 'buy', 5: 'cards', 6: 'bank', 7: 'offer' };
+    // Una letra por acción (las de los recursos, M A E J O, solo se usan dentro de los diálogos).
+    const map = {};
+    BTN.forEach((b) => { if (b.key.length === 1 && b.id !== 'undo') map[b.key.toLowerCase()] = b.id; });
+    const lk = k.length === 1 ? k.toLowerCase() : k;
     if (k === 'z' && !ev.shiftKey) { ev.preventDefault(); panelAction('undo'); return; }
     if ((k === 'Z' || k === 'z') && ev.shiftKey) { ev.preventDefault(); panelAction('redo'); return; }
-    if (map[k]) { ev.preventDefault(); panelAction(map[k]); }
+    if (map[lk] && !ev.shiftKey) { ev.preventDefault(); panelAction(map[lk]); }
   });
 
   // ------------------------------------------------------------ Inicio

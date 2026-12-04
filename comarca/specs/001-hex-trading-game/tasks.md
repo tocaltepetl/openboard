@@ -125,7 +125,7 @@ computadora; el juego aplica todas las reglas y declara al ganador correcto (qui
 - [X] T044 [US1] Diálogos de cartas de gremio: lista de jugables y nuevas (no jugables) con nombres de `TEXTOS`, elegir 2 recursos para «Buena cosecha», 1 recurso para «Acaparador» y flujo de 2 caminos gratis, en index.html
 - [X] T045 [US1] Pantalla «Pasa a X» que oculta la mano al pasar el turno hasta que el siguiente jugador confirma (FR-019), en index.html
 - [X] T046 [US1] Deshacer y rehacer local: pila de instantáneas de 300 como máximo que se vacía tras cualquier acción con `ACTION_REVEALS` verdadero o de otro asiento, con botones y teclas Z / Mayús+Z, desactivado en línea (FR-022, research R6), en index.html
-- [X] T047 [US1] Teclado (SC-005): flechas para recorrer los sitios válidos resaltados, Enter para confirmar, D tirar, F terminar turno, 1–5 elegir recurso en diálogos, Esc cerrar diálogo, con foco visible y el número de tecla visible junto a cada opción de los diálogos y del panel de mano (guía, «Interfaz»), en index.html
+- [X] T047 [US1] Teclado (SC-005): flechas para recorrer los sitios válidos resaltados, Enter para confirmar, una letra por acción (D tirar, C camino, P poblado, U ciudad, R comprar, G cartas, B banco, T ofrecer, F terminar) y otra por recurso en los diálogos (M madera, A arcilla, E piedra, J paja, O oveja), Esc cerrar diálogo, con foco visible y el número de tecla visible junto a cada opción de los diálogos y del panel de mano (guía, «Interfaz»), en index.html
 - [X] T048 [US1] Pantalla de fin: ganador y desglose de puntos de todos (US1-5) con botón de nueva partida, en index.html
 - [X] T049 [US1] Pantalla «Reglas» corta en español con un ejemplo de turno (FR-024), accesible desde Inicio y desde la partida, en index.html
 
