@@ -203,6 +203,9 @@ input[type=checkbox] { width: 22px; height: 22px; }
 .mc.out::after { content: ""; position: absolute; inset: 45% -2px auto; height: 2px; background: var(--danger); transform: rotate(-35deg); }
 .mc.empty { background: transparent; border: 1.5px dashed var(--muted); box-shadow: none; }
 .slots.full .mc { outline: 2px solid var(--ok); outline-offset: 1px; }
+.tradecols { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: start; }
+.tc-arrow { font-size: 1.3rem; align-self: center; color: var(--muted); }
+.mc.in { outline: 2px solid var(--ok); outline-offset: 1px; }
 .keyhelp { font-size: .78rem; margin: 4px 0; }
 .stepper { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 6px; margin: 4px 0; }
 .stepper .n { min-width: 2ch; text-align: center; font-weight: 700; }
@@ -892,8 +895,12 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     $('#dlgLayer').classList.remove('hidden');
     document.body.classList.add('dlg-open');
     if (mount) mount(d);
-    const first = d.querySelector('[autofocus]') || d.querySelector('button:not([disabled]), input, select');
-    if (first) first.focus();
+    // Foco: lo marcado con autofocus, si no el botón principal (Enter/Espacio lo confirman), si no el título.
+    const pb = d.querySelector('button.primary');
+    const title = d.querySelector('h2');
+    if (title && !title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
+    const first = d.querySelector('[autofocus]') || (pb && !pb.disabled ? pb : null) || title || d.querySelector('button:not([disabled]), input, select');
+    if (first) first.focus({ preventScroll: first === title });
   }
   function closeDialog(silent) {
     const cb = ui.dlg && ui.dlg.onClose;
@@ -1262,6 +1269,16 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   const resKeyName = (r) => { const w = TEXTOS.res[r], i = w.toLowerCase().indexOf(RES_KEYS[r].toLowerCase()); return '<span>' + (i < 0 ? esc(w) : esc(w.slice(0, i)) + '<u>' + esc(w[i]) + '</u>' + esc(w.slice(i + 1))) + '</span>'; };
   // Carta pequeña de un recurso (para ver la mano y lo que se devuelve).
   const miniCard = (r, cls) => '<span class="mc ' + (cls || '') + '" style="--c:' + TILE_COLORS[r] + '" title="' + TEXTOS.res[r] + '" aria-hidden="true">' + resIconSvg(r) + '</span>';
+  // Cartas del intercambio: tu mano (lo que das, tachado), lo que das y lo que recibes.
+  const tradeBox = (id, hand) => '<div class="cardsbox"><div class="cb-label">Tu mano <small>(' + total(hand) + ')</small></div><div id="' + id + 'H" class="minicards"></div>' +
+    '<div class="tradecols"><div><div class="cb-label">Das</div><div id="' + id + 'G" class="minicards"></div></div><div class="tc-arrow" aria-hidden="true">⇄</div><div><div class="cb-label">Recibes</div><div id="' + id + 'R" class="minicards"></div></div></div></div>';
+  function tradeBoxUpdate(id, hand, give, get) {
+    const list = (o, cls) => { let h = ''; C.RESOURCES.forEach((r) => { for (let k = 0; k < (o[r] || 0); k++) h += miniCard(r, cls); }); return h || '<span class="muted" style="font-size:.8rem">nada</span>'; };
+    const H = $('#' + id + 'H'); if (!H) return;
+    H.innerHTML = C.RESOURCES.map((r) => { let h = ''; for (let k = 0; k < hand[r]; k++) h += miniCard(r, k >= hand[r] - (give[r] || 0) ? 'out' : ''); return h; }).join('') || '<span class="muted" style="font-size:.8rem">sin cartas</span>';
+    $('#' + id + 'G').innerHTML = list(give, '');
+    $('#' + id + 'R').innerHTML = list(get, 'in');
+  }
   function stepperRows(prefix, values, max, label) {
     return C.RESOURCES.map((r, i) => '<div class="stepper"><span class="row" style="gap:6px"><span style="width:28px;display:inline-block">' + resIconSvg(r) + '</span>' + resKeyName(r) + (label ? ' <small class="muted">' + esc(label(r)) + '</small>' : '') + '</span>' +
       '<button data-' + prefix + '-dec="' + r + '" aria-label="Quitar ' + TEXTOS.res[r] + '">−</button><span class="n" data-' + prefix + '-n="' + r + '">' + (values[r] || 0) + '</span>' +
@@ -1309,6 +1326,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         $('#dSlots').classList.toggle('full', n === need);
         $('#dSum').textContent = 'Elegidas ' + n + ' de ' + need + '.';
         $('#dOk').disabled = n !== need;
+        $('#dOk').dataset.why = 'Elige ' + (need - n) + ' carta' + (need - n === 1 ? '' : 's') + ' más.';
       });
       ui.dlg.keys = resKeys(add);
       $('#dOk').onclick = () => { closeDialog(true); doAction({ type: 'discard', cards: nonZero(sel) }); };
@@ -1406,7 +1424,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const give = Object.assign({}, initial && initial.give), get = Object.assign({}, initial && initial.get);
     let to = 'all';
     const rivals = st.players.map((p, i) => i).filter((i) => i !== me);
-    openDialog('offer', '<h2 id="dlgTitle">Ofrecer un intercambio</h2><h3>Das</h3>' + stepperRows('a', give, (r) => hand[r], (r) => 'tienes ' + hand[r]) + '<h3>Pides</h3>' + stepperRows('b', get, () => 19, (r) => 'tienes ' + hand[r]) +
+    openDialog('offer', '<h2 id="dlgTitle">Ofrecer un intercambio</h2>' + tradeBox('oc', hand) + '<h3>Das</h3>' + stepperRows('a', give, (r) => hand[r], (r) => 'tienes ' + hand[r]) + '<h3>Pides</h3>' + stepperRows('b', get, () => 19, (r) => 'tienes ' + hand[r]) +
       '<p>A quién: <span class="row">' + ['all'].concat(rivals).map((t) => '<button data-to="' + t + '" aria-pressed="' + (t === 'all') + '">' + (t === 'all' ? 'Todos' : esc(pname(st, t))) + '</button>').join('') + '</span></p>' +
       '<p id="oErr" class="warn" aria-live="polite"></p><div class="row"><button class="primary" id="oSend">Ofrecer</button><button id="oClose">Cerrar</button></div>', (d) => {
       const check = () => {
@@ -1418,6 +1436,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         else if (total(g) + total(t) > 20) msg = 'Como mucho 20 cartas en total.';
         $('#oErr').textContent = msg;
         $('#oSend').disabled = !!msg;
+        tradeBoxUpdate('oc', hand, give, get);
       };
       const addA = bindSteppers(d, 'a', give, (r) => hand[r], check);
       bindSteppers(d, 'b', get, () => 19, check);
@@ -1431,17 +1450,18 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const st = S(), me = meSeat(), o = st.offer, hand = st.players[me].hand;
     const canAccept = C.RESOURCES.every((r) => (hand[r] || 0) >= (o.get[r] || 0));
     openDialog('respond', '<h2 id="dlgTitle">Oferta de ' + esc(pname(st, o.from)) + '</h2><p>' + esc(pname(st, o.from)) + ' te da <b>' + esc(resList(o.give)) + '</b> y te pide <b>' + esc(resList(o.get)) + '</b>.</p>' +
-      '<p class="muted">Tu mano: ' + esc(resList(hand)) + '</p><div class="row"><button class="primary" id="rA"' + (canAccept ? '' : ' disabled') + '><kbd>1</kbd>Aceptar</button><button id="rR"><kbd>2</kbd>Rechazar</button><button id="rC"><kbd>3</kbd>Contraoferta</button></div>', (d) => {
+      tradeBox('rc', hand) + (canAccept ? '' : '<p class="warn">No tienes lo que te pide.</p>') + '<div class="row"><button class="primary" id="rA"' + (canAccept ? '' : ' disabled data-why="No tienes lo que te pide."') + '><kbd>1</kbd>Aceptar</button><button id="rR"><kbd>2</kbd>Rechazar</button><button id="rC"><kbd>3</kbd>Contraoferta</button></div>', (d) => {
       $('#rA').onclick = () => { closeDialog(true); doAction({ type: 'respondTrade', offerId: o.id, answer: 'accept' }); };
       $('#rR').onclick = () => { closeDialog(true); doAction({ type: 'respondTrade', offerId: o.id, answer: 'reject' }); };
       $('#rC').onclick = () => counterDialog();
+      tradeBoxUpdate('rc', hand, o.get, o.give);
       ui.dlg.keys = { 1: () => $('#rA').click(), 2: () => $('#rR').click(), 3: () => $('#rC').click() };
     }, { closable: false });
   }
   function counterDialog() {
     const st = S(), me = meSeat(), o = st.offer, hand = st.players[me].hand;
     const youGet = Object.assign({}, o.give), youGive = Object.assign({}, o.get);
-    openDialog('counter', '<h2 id="dlgTitle">Contraoferta a ' + esc(pname(st, o.from)) + '</h2><h3>Tú das</h3>' + stepperRows('a', youGive, (r) => hand[r], (r) => 'tienes ' + hand[r]) + '<h3>Tú pides</h3>' + stepperRows('b', youGet, () => 19, (r) => 'tienes ' + hand[r]) +
+    openDialog('counter', '<h2 id="dlgTitle">Contraoferta a ' + esc(pname(st, o.from)) + '</h2>' + tradeBox('cc', hand) + '<h3>Tú das</h3>' + stepperRows('a', youGive, (r) => hand[r], (r) => 'tienes ' + hand[r]) + '<h3>Tú pides</h3>' + stepperRows('b', youGet, () => 19, (r) => 'tienes ' + hand[r]) +
       '<p id="cErr" class="warn"></p><div class="row"><button class="primary" id="cSend">Enviar</button><button id="cBack">Volver</button></div>', (d) => {
       const check = () => {
         const a = nonZero(youGive), b = nonZero(youGet);
@@ -1450,6 +1470,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         else if (Object.keys(a).some((r) => b[r])) msg = 'No puedes dar y pedir el mismo recurso.';
         else if (total(a) + total(b) > 20) msg = 'Como mucho 20 cartas en total.';
         $('#cErr').textContent = msg; $('#cSend').disabled = !!msg;
+        tradeBoxUpdate('cc', hand, youGive, youGet);
       };
       const addA = bindSteppers(d, 'a', youGive, (r) => hand[r], check);
       bindSteppers(d, 'b', youGet, () => 19, check);
@@ -1665,6 +1686,20 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const k = ev.key;
     if (ui.dlg) {
       if (k === 'Escape' && ui.dlg.closable) { ev.preventDefault(); closeDialog(); return; }
+      // Enter o Espacio confirman la acción principal del diálogo (salvo sobre otro botón con foco,
+      // que se activa como siempre; los − y + de las cantidades también confirman).
+      if ((k === 'Enter' || k === ' ') && !(ui.dlg.keys && ui.dlg.keys[k]) && ui.dlg.kind !== 'end') {
+        const t = ev.target, onBtn = t && t.tagName === 'BUTTON' && t.closest('#dlg');
+        if (!(onBtn && !t.closest('.stepper') && !t.classList.contains('primary'))) {
+          const pb = $('#dlg button.primary');
+          if (pb) {
+            ev.preventDefault();
+            if (!pb.disabled) pb.click();
+            else toast(pb.dataset.why || ($('#dlg .warn') && $('#dlg .warn').textContent) || 'Aún falta completar la elección.', 'err');
+            return;
+          }
+        }
+      }
       const dk = k.length === 1 ? (ev.shiftKey && /[a-z]/i.test(k) ? 'Shift+' + k.toUpperCase() : k.toLowerCase()) : k;
       const fnk = ui.dlg.keys && (ui.dlg.keys[dk] || ui.dlg.keys[k]);
       if (fnk && !(ev.target && ev.target.tagName === 'BUTTON' && k === 'Enter')) { ev.preventDefault(); fnk(); }
