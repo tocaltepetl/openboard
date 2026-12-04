@@ -72,9 +72,11 @@ test('URLs inválidas devuelven null', () => {
 
 test('preferencias con campos inválidos vuelven a su valor por defecto', () => {
   const d = C.decodePrefs('');
-  assert.deepEqual(d, { v: 1, theme: 'auto', reducedMotion: false, names: [], aiLevel: 'normal', lastMode: 'local' });
-  const r = C.decodePrefs(JSON.stringify({ v: 1, theme: 'neón', reducedMotion: 'sí', names: ['Ana', '', 5, 'x'.repeat(30)], aiLevel: 'dios', lastMode: 'local' }));
-  assert.deepEqual(r, { v: 1, theme: 'auto', reducedMotion: false, names: ['Ana'], aiLevel: 'normal', lastMode: 'local' });
+  assert.deepEqual(d, { v: 1, theme: 'auto', reducedMotion: false, names: [], aiLevel: 'normal', lastMode: 'local', logMode: 'table' });
+  const r = C.decodePrefs(JSON.stringify({ v: 1, theme: 'neón', reducedMotion: 'sí', names: ['Ana', '', 5, 'x'.repeat(30)], aiLevel: 'dios', lastMode: 'local', logMode: 'todo' }));
+  assert.deepEqual(r, { v: 1, theme: 'auto', reducedMotion: false, names: ['Ana'], aiLevel: 'normal', lastMode: 'local', logMode: 'table' });
+  // Preferencias guardadas antes de existir el modo de registro: quedan en «mesa».
+  assert.equal(C.decodePrefs('{"v":1,"theme":"dark"}').logMode, 'table');
   assert.deepEqual(C.decodePrefs('{"v":5,"theme":"dark"}'), d);
   assert.deepEqual(C.decodePrefs('{roto'), d);
 });

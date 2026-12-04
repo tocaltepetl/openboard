@@ -65,7 +65,7 @@ index.html#v=1&s=K7PQ3M&modo=diseñar    (opcional: abre el modo Diseñar)
 
 ## 4. Preferencias `localStorage["comarca-prefs-v1"]`
 
-`{ "v":1, "theme":"auto|light|dark", "names":[…], "aiLevel":"easy|normal", "lastMode":"local|ai|online" }`.
+`{ "v":1, "theme":"auto|light|dark", "names":[…], "aiLevel":"easy|normal", "lastMode":"local|ai|online", "logMode":"table|full|none" }`. `logMode` falta en preferencias anteriores y vale `table` por defecto (sin cambio de versión).
 Cada campo inválido se reemplaza por su valor por defecto. Lo hace `decodePrefs(text)`, en el
 núcleo, para poder probarlo en Node.
 

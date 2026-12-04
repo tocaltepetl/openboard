@@ -1532,7 +1532,7 @@
         return { ok: true, state, save, warnings, snapshotOk };
       } catch (e) { return { ok: false, error: 'bad-shape' }; }
     }
-    const PREFS_DEFAULT = { v: 1, theme: 'auto', reducedMotion: false, names: [], aiLevel: 'normal', lastMode: 'local' };
+    const PREFS_DEFAULT = { v: 1, theme: 'auto', reducedMotion: false, names: [], aiLevel: 'normal', lastMode: 'local', logMode: 'table' };
     function encodePrefs(p) {
       const d = decodePrefs(JSON.stringify(Object.assign({ v: 1 }, p || {})));
       return JSON.stringify(d);
@@ -1551,6 +1551,8 @@
         if (Array.isArray(o.names)) out.names = o.names.slice(0, 4).map(cleanName).filter(Boolean);
         if (o.aiLevel === 'easy' || o.aiLevel === 'normal') out.aiLevel = o.aiLevel;
         if (['local', 'ai', 'online'].indexOf(o.lastMode) >= 0) out.lastMode = o.lastMode;
+        // Registro: «table» (turno actual y anterior), «full» (todo) o «none» (solo avisos).
+        if (['table', 'full', 'none'].indexOf(o.logMode) >= 0) out.logMode = o.logMode;
       } catch (e) { /* valores por defecto */ }
       return out;
     }

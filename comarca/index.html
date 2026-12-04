@@ -149,7 +149,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
 #log, #logMobile { list-style: none; margin: 0; padding: 0 4px; }
 #logMobile { padding: 0 12px; }
 #log li, #logMobile li { padding: 2px 0; border-bottom: 1px dashed var(--line); }
-body.dlg-open #toasts { top: 8px; bottom: auto; }
+body.dlg-open #toasts, body.log-open #toasts { top: 8px; bottom: auto; }
 .tablewrap { overflow-x: auto; }
 label.row { min-height: 44px; }
 input[type=checkbox] { width: 22px; height: 22px; }
@@ -257,6 +257,10 @@ input[type=checkbox] { width: 22px; height: 22px; }
   #seats.n4 .seat { max-width: calc(33.3% - 8px); }
   #seats.n4 .pos-tl { left: 4px; } #seats.n4 .pos-tr { right: 4px; }
 }
+.loghead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px; }
+.logMode { min-height: 44px; padding: 4px 10px; font-size: .85rem; }
+#logDrawer header { gap: 8px; }
+#logDrawer header b { flex: 1; }
 .keyhelp { font-size: .78rem; margin: 4px 0; }
 .stepper { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 6px; margin: 4px 0; }
 .stepper .n { min-width: 2ch; text-align: center; font-weight: 700; }
@@ -338,6 +342,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
           <button type="button" id="lvEasy" aria-pressed="false">Fácil</button><button type="button" id="lvNormal" aria-pressed="true">Normal</button>
         </div>
       </div>
+      <div class="col" style="gap:2px"><div class="row"><span>Registro:</span>
+        <button type="button" data-log="table" aria-pressed="true">Mesa</button><button type="button" data-log="full" aria-pressed="false">Completo</button><button type="button" data-log="none" aria-pressed="false">Sin registro</button>
+      </div><small class="muted" id="logHelp"></small></div>
       <label class="col">Semilla del tablero y del azar
         <span class="row"><input id="seedIn" maxlength="8" style="text-transform:uppercase; width: 9em"> <button type="button" id="seedNew">Otra</button></span>
       </label>
@@ -391,7 +398,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     </div>
     <aside id="side">
       <div id="playersSide" class="col" style="padding: 0 8px"></div>
-      <h3 style="padding: 0 8px; margin: 4px 0">Registro</h3>
+      <div class="loghead"><h3 style="margin: 4px 0">Registro</h3><button type="button" class="logMode" aria-keyshortcuts="L" aria-label="Cambiar modo del registro"></button></div>
       <ol id="log" aria-live="polite" reversed></ol>
     </aside>
   </div>
@@ -404,7 +411,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     <div id="handBtns"></div>
   </div>
   <div id="logDrawer" class="hidden" role="dialog" aria-label="Registro">
-    <header><b>Registro</b><button id="logClose" aria-label="Cerrar registro">✕</button></header>
+    <header><b>Registro</b><button type="button" class="logMode" aria-keyshortcuts="L" aria-label="Cambiar modo del registro"></button><button id="logClose" aria-label="Cerrar registro">✕</button></header>
     <ol id="logMobile" reversed style="max-height: 50vh; overflow-y: auto"></ol>
   </div>
 </section>
@@ -477,7 +484,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     <h3>Ejemplo de turno</h3>
     <p>Ana juega un Alguacil y pone a los bandoleros sobre el 6 de Beto, y le roba una oveja. Tira y sale un 8: cobra 2 de piedra por su ciudad. Cambia 4 maderas por 1 paja con el banco, construye una ciudad y termina el turno.</p>
     <p><b>Fichas de jugador:</b> ★ puntos visibles · 🂠 cartas de recursos en la mano · 📜 cartas de gremio sin jugar · ⚔ alguaciles jugados.</p>
-    <p><b>Teclas:</b> <kbd>D</kbd> tirar · <kbd>C</kbd> camino · <kbd>P</kbd> poblado · <kbd>U</kbd> ciudad · <kbd>R</kbd> comprar carta · <kbd>G</kbd> cartas de gremio · <kbd>B</kbd> banco · <kbd>T</kbd> ofrecer trato · <kbd>F</kbd> terminar turno · flechas y <kbd>Enter</kbd> para elegir sitio · <kbd>Z</kbd> deshacer · <kbd>Mayús</kbd>+<kbd>Z</kbd> rehacer · <kbd>Esc</kbd> cerrar. En los diálogos, cada recurso tiene su letra: <kbd>M</kbd> madera · <kbd>A</kbd> arcilla · <kbd>E</kbd> piedra · <kbd>J</kbd> paja · <kbd>O</kbd> oveja (con <kbd>Mayús</kbd> quitas una).</p>
+    <p><b>Teclas:</b> <kbd>D</kbd> tirar · <kbd>C</kbd> camino · <kbd>P</kbd> poblado · <kbd>U</kbd> ciudad · <kbd>R</kbd> comprar carta · <kbd>G</kbd> cartas de gremio · <kbd>B</kbd> banco · <kbd>T</kbd> ofrecer trato · <kbd>F</kbd> terminar turno · <kbd>L</kbd> modo del registro · flechas y <kbd>Enter</kbd> para elegir sitio · <kbd>Z</kbd> deshacer · <kbd>Mayús</kbd>+<kbd>Z</kbd> rehacer · <kbd>Esc</kbd> cerrar. En los diálogos, cada recurso tiene su letra: <kbd>M</kbd> madera · <kbd>A</kbd> arcilla · <kbd>E</kbd> piedra · <kbd>J</kbd> paja · <kbd>O</kbd> oveja (con <kbd>Mayús</kbd> quitas una).</p>
     <p><b>En todos los diálogos:</b> <kbd>Enter</kbd> o <kbd>Espacio</kbd> confirman · <kbd>Esc</kbd> cierra o vuelve · <kbd>V</kbd> minimiza para ver el tablero · cada jugador se elige con su letra (<kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd>) · las demás opciones llevan su letra subrayada.</p>
     <button class="backRules primary">Volver</button>
   </div>
@@ -1195,10 +1202,33 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     renderLog(st);
     if (ui.fxFlights && ui.fxFlights.length) requestAnimationFrame(runFlights);
   }
+  // Modos del registro (preferencia del dispositivo, se cambia en cualquier momento).
+  const LOG_MODES = {
+    table: { label: 'Mesa', help: 'solo el turno actual y el anterior; lo demás, de memoria' },
+    full: { label: 'Completo', help: 'toda la partida' },
+    none: { label: 'Sin registro', help: 'solo los avisos del momento; todo de memoria' },
+  };
+  function setLogMode(mode, quiet) {
+    prefs.logMode = mode; savePrefs();
+    if (!quiet) toast('Registro: ' + LOG_MODES[mode].label + ' (' + LOG_MODES[mode].help + ').');
+    $$('.logMode').forEach((b) => { b.innerHTML = K('L') + LOG_MODES[mode].label; });
+    const st = S(); if (st && ui.screen === 'play') renderLog(st);
+  }
+  const cycleLogMode = () => setLogMode({ table: 'full', full: 'none', none: 'table' }[prefs.logMode]);
   function renderLog(st) {
     const viewer = isGuest() ? ui.guest.seat : (st.config.mode === 'local' ? null : humanSeat(st));
     const v = isGuest() ? st : C.view(st, viewer);
-    const items = v.log.slice(-80).reverse().map((e) => '<li>' + esc(describe(v, e)) + '</li>').join('');
+    let log = v.log;
+    if (prefs.logMode === 'table') {
+      // Desde el inicio del turno anterior.
+      let seen = 0, from = 0;
+      for (let i = log.length - 1; i >= 0; i--) if (log[i].kind === 'turn' && ++seen === 2) { from = i; break; }
+      log = log.slice(from);
+    }
+    $$('.logMode').forEach((b) => { b.innerHTML = K('L') + LOG_MODES[prefs.logMode].label; });
+    const items = prefs.logMode === 'none'
+      ? '<li class="muted">Sin registro: se juega de memoria. Cámbialo con <kbd>L</kbd> o en el menú.</li>'
+      : log.slice(-80).reverse().map((e) => '<li>' + esc(describe(v, e)) + '</li>').join('') + (prefs.logMode === 'table' && log.length < v.log.length ? '<li class="muted">Lo anterior queda a tu memoria (modo Mesa).</li>' : '');
     $('#log').innerHTML = items;
     $('#logMobile').innerHTML = items;
   }
@@ -1881,13 +1911,14 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       if (k === 'Enter' || k === ' ') { ev.preventDefault(); confirmPick(); return; }
       if (k === 'Escape' && !ui.pick.forced) { ev.preventDefault(); ui.pick = null; render(); return; }
     }
-    if (k === 'Escape' && !$('#logDrawer').classList.contains('hidden')) { $('#logDrawer').classList.add('hidden'); return; }
+    if (k === 'Escape' && !$('#logDrawer').classList.contains('hidden')) { $('#logDrawer').classList.add('hidden'); document.body.classList.remove('log-open'); return; }
     // Una letra por acción (las de los recursos, M A E J O, solo se usan dentro de los diálogos).
     const map = {};
     BTN.forEach((b) => { if (b.key.length === 1 && b.id !== 'undo') map[b.key.toLowerCase()] = b.id; });
     const lk = k.length === 1 ? k.toLowerCase() : k;
     if (k === 'z' && !ev.shiftKey) { ev.preventDefault(); panelAction('undo'); return; }
     if ((k === 'Z' || k === 'z') && ev.shiftKey) { ev.preventDefault(); panelAction('redo'); return; }
+    if (lk === 'l' && !ev.shiftKey) { ev.preventDefault(); cycleLogMode(); return; }
     if (map[lk] && !ev.shiftKey) { ev.preventDefault(); panelAction(map[lk]); }
   });
 
@@ -1956,10 +1987,13 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     $('#nameRows').innerHTML = rows.join('');
   }
   function pressed() {
+    $$('[data-log]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.log === prefs.logMode)));
+    $('#logHelp').textContent = 'Lo puedes cambiar durante la partida. ' + LOG_MODES[prefs.logMode].help[0].toUpperCase() + LOG_MODES[prefs.logMode].help.slice(1) + '.';
     $('#n3').setAttribute('aria-pressed', String(setupState.n === 3)); $('#n4').setAttribute('aria-pressed', String(setupState.n === 4));
     $('#r2').setAttribute('aria-pressed', String(setupState.rivals === 2)); $('#r3').setAttribute('aria-pressed', String(setupState.rivals === 3));
     $('#lvEasy').setAttribute('aria-pressed', String(setupState.level === 'easy')); $('#lvNormal').setAttribute('aria-pressed', String(setupState.level === 'normal'));
   }
+  $$('[data-log]').forEach((b) => { b.onclick = () => { setLogMode(b.dataset.log, true); pressed(); }; });
   $('#n3').onclick = () => { setupState.n = 3; drawNameRows(); pressed(); };
   $('#n4').onclick = () => { setupState.n = 4; drawNameRows(); pressed(); };
   $('#r2').onclick = () => { setupState.rivals = 2; pressed(); };
@@ -2016,21 +2050,23 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const online = st && st.config.mode === 'online';
     openDialog('menu', '<h2 id="dlgTitle">Menú</h2><div class="col">' +
       (!isGuest() && !ui.viewOnly ? optBtn('id="mLink"', 'E', 'Copiar enlace (solo la semilla)') + optBtn('id="mSave"', 'G', 'Guardar partida como archivo') : '') +
-      optBtn('id="mRules"', 'R', 'Reglas') + optBtn('id="mTheme"', 'T', 'Cambiar tema (' + ({ auto: 'automático', light: 'claro', dark: 'oscuro' }[prefs.theme]) + ')') +
+      optBtn('id="mRules"', 'R', 'Reglas') + optBtn('id="mLog"', 'L', 'Registro: ' + LOG_MODES[prefs.logMode].label + ' (cambiar)') + optBtn('id="mTheme"', 'T', 'Cambiar tema (' + ({ auto: 'automático', light: 'claro', dark: 'oscuro' }[prefs.theme]) + ')') +
       (ui.host ? optBtn('id="mClose" class="danger"', 'C', 'Cerrar la sala') : '') +
       optBtn('id="mHome"', 'S', 'Salir al inicio' + (online || ui.viewOnly ? '' : ' (queda guardada)')) + escBtn('id="mBack"', 'Volver al juego') + '</div>', () => {
       const on = (id, fn) => { const b = $(id); if (b) b.onclick = () => { closeDialog(true); fn(); }; };
       on('#mLink', copyLink); on('#mSave', saveFile);
       on('#mRules', () => { ui.rulesBack = 'play'; show('rules'); });
+      on('#mLog', () => { cycleLogMode(); afterChange(); });
       on('#mTheme', () => { prefs.theme = { auto: 'light', light: 'dark', dark: 'auto' }[prefs.theme]; savePrefs(); applyTheme(); });
       on('#mClose', () => { ui.host.close(); });
       on('#mHome', leaveGame);
       on('#mBack', () => afterChange());
-      ui.dlg.keys = letterKeys([['e', () => $('#mLink') && $('#mLink').click()], ['g', () => $('#mSave') && $('#mSave').click()], ['r', () => $('#mRules').click()], ['t', () => $('#mTheme').click()], ['c', () => $('#mClose') && $('#mClose').click()], ['s', () => $('#mHome').click()]]);
+      ui.dlg.keys = letterKeys([['e', () => $('#mLink') && $('#mLink').click()], ['g', () => $('#mSave') && $('#mSave').click()], ['r', () => $('#mRules').click()], ['l', () => $('#mLog').click()], ['t', () => $('#mTheme').click()], ['c', () => $('#mClose') && $('#mClose').click()], ['s', () => $('#mHome').click()]]);
     }, { onClose: () => afterChange() });
   };
-  $('#logBtn').onclick = () => { $('#logDrawer').classList.toggle('hidden'); $('#logClose').focus(); };
-  $('#logClose').onclick = () => $('#logDrawer').classList.add('hidden');
+  const logOpen = (on) => { $('#logDrawer').classList.toggle('hidden', !on); document.body.classList.toggle('log-open', on); if (on) $('#logClose').focus(); };
+  $('#logBtn').onclick = () => logOpen($('#logDrawer').classList.contains('hidden'));
+  $('#logClose').onclick = () => logOpen(false);
 
   function copyLink() {
     const st = S();
@@ -2711,6 +2747,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   applyTheme();
   window.addEventListener('resize', () => { if (ui.screen === 'play') render(); });
   $('#rollBtn').onclick = () => panelAction('roll');
+  $$('.logMode').forEach((b) => { b.onclick = cycleLogMode; });
   $('#tUndo').onclick = () => panelAction('undo');
   $('#tRedo').onclick = () => panelAction('redo');
   // Un enlace nuevo pegado en la misma pestaña solo cambia el #: se vuelve a cargar para tratarlo como al abrir.
