@@ -85,7 +85,7 @@ test('preferencias de ida y vuelta en cientos de valores al azar', () => {
   const rnd = (n) => { const r = C.next(x); x = r.rng; return Math.floor(r.value * n); };
   const pick = (arr) => arr[rnd(arr.length)];
   for (let i = 0; i < 300; i++) {
-    const p = { v: 1, theme: pick(['auto', 'light', 'dark']), reducedMotion: !!rnd(2), names: Array.from({ length: rnd(5) }, (_, k) => 'Nombre ' + k + rnd(99)), aiLevel: pick(['easy', 'normal']), lastMode: pick(['local', 'ai', 'online']), logMode: pick(['table', 'full', 'none']), hideStats: !!rnd(2), animSpeed: rnd(5) };
+    const p = { v: 1, theme: pick(['auto', 'light', 'dark']), reducedMotion: !!rnd(2), names: Array.from({ length: rnd(5) }, (_, k) => 'Nombre ' + k + rnd(99)), aiLevel: pick(['easy', 'normal']), lastMode: pick(['local', 'ai', 'online']), logMode: pick(['table', 'full', 'none']), hideStats: !!rnd(2), animSpeed: rnd(5), skin: pick(['comarca', 'fantasia', 'marte']) };
     assert.deepEqual(C.decodePrefs(C.encodePrefs(p)), p);
   }
 });

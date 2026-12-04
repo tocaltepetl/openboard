@@ -1611,7 +1611,7 @@
         return { ok: true, state, save, warnings, snapshotOk };
       } catch (e) { return { ok: false, error: 'bad-shape' }; }
     }
-    const PREFS_DEFAULT = { v: 1, theme: 'auto', reducedMotion: false, names: [], aiLevel: 'normal', lastMode: 'local', logMode: 'table', hideStats: false, animSpeed: 2 };
+    const PREFS_DEFAULT = { v: 1, theme: 'auto', reducedMotion: false, names: [], aiLevel: 'normal', lastMode: 'local', logMode: 'table', hideStats: false, animSpeed: 2, skin: 'comarca' };
     function encodePrefs(p) {
       const d = decodePrefs(JSON.stringify(Object.assign({ v: 1 }, p || {})));
       return JSON.stringify(d);
@@ -1636,6 +1636,8 @@
         if (typeof o.hideStats === 'boolean') out.hideStats = o.hideStats;
         // Velocidad de las animaciones y del ritmo de los bots: 0 (muy lenta) … 4 (rápida).
         if (Number.isInteger(o.animSpeed) && o.animSpeed >= 0 && o.animSpeed <= 4) out.animSpeed = o.animSpeed;
+        // Ambientación (solo aspecto): un id corto; la interfaz usa la de base si no la conoce.
+        if (typeof o.skin === 'string' && /^[a-z]{1,20}$/.test(o.skin)) out.skin = o.skin;
       } catch (e) { /* valores por defecto */ }
       return out;
     }
