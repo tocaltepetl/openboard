@@ -34,8 +34,21 @@ Resultado esperado:
 | `formats`, `badinput` | ida y vuelta de URL, `.json` y tableros. Datos truncados o manipulados no rompen nada (FR-029) |
 | `ai` | 1 000 partidas IA contra IA: todas con ganador, 0 jugadas ilegales y la misma semilla da el mismo registro (SC-003, US3-3). Tarda < 2 min. |
 | `smoke.sh` | `data-humo="ok"` y `data-errores="0"` |
+| `debug` | `applyUnchecked` salta las reglas sin tocar `apply`; los dados elegidos solo valen al forzar |
 
 Con `grep -n "Math.random" core.js` no debe aparecer nada (principio III).
+
+### Modo debug
+
+Abre `index.html?debug=1` y empieza o retoma una partida de este dispositivo (no funciona en línea). Aparece el botón 🐞 en el tablero (o la tecla <kbd>F2</kbd>). Desde ahí puedes:
+
+- forzar jugadas inválidas: los botones apagados funcionan, cualquier sitio del tablero vale y se ignoran turno, fase y costo;
+- actuar como cualquier jugador;
+- elegir la próxima tirada (por ejemplo, un 7);
+- cambiar a mano los recursos de cualquier jugador, darle cartas de gremio o dejarlo sin piezas;
+- cambiar el turno y la fase.
+
+En cuanto se fuerza o se toca algo, la partida deja de guardarse, así la partida guardada no se rompe. «Salir del modo debug» recarga la página sin `?debug=1`.
 
 ## 2. Escenarios manuales
 

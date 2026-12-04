@@ -549,11 +549,14 @@
         updateLongest(s, ev);
       },
     };
+    // Solo applyUnchecked (modo debug) lo activa: permite, p. ej., elegir los dados.
+    let forcing = false;
     H.roll = {
       phases: ['preRoll'],
       check() { return null; },
       run(s, a, ev) {
-        const d1 = 1 + Math.floor(draw(s) * 6), d2 = 1 + Math.floor(draw(s) * 6);
+        let d1 = 1 + Math.floor(draw(s) * 6), d2 = 1 + Math.floor(draw(s) * 6);
+        if (forcing && Array.isArray(a.dice) && a.dice.length === 2 && a.dice.every((x) => isInt(x) && x >= 1 && x <= 6)) [d1, d2] = a.dice;
         const sum = d1 + d2;
         s.dice = [d1, d2];
         s.rolled = true;
@@ -1017,6 +1020,23 @@
       if (H[a.type].hostOnly) a.seat = undefined;
       const events = [];
       runInto(s, a, events);
+      s.log = s.log.concat(events);
+      if (s.log.length > LOG_MAX) s.log = s.log.slice(s.log.length - LOG_MAX);
+      return { ok: true, state: s, events };
+    }
+    // Modo debug: aplica una acción sin revisar fase, turno ni reglas, para ver cómo reacciona la
+    // interfaz. Nunca se usa con acciones de la red. Si la acción revienta, vuelve como error.
+    function applyUnchecked(state, action) {
+      if (!isObj(action) || typeof action.type !== 'string' || !Object.prototype.hasOwnProperty.call(H, action.type)) return { ok: false, error: 'bad-action' };
+      const s = clone(state), a = clone(action);
+      if (H[a.type].hostOnly) a.seat = undefined;
+      else if (!isInt(a.seat) || a.seat < 0 || a.seat >= s.players.length) return { ok: false, error: 'bad-index' };
+      // Las reglas se saltan, pero los índices tienen que existir (si no, el estado queda roto).
+      const inRange = (k, n) => a[k] === undefined || (isInt(a[k]) && a[k] >= 0 && a[k] < n);
+      if (!inRange('vertex', GEOMETRY.vertices.length) || !inRange('edge', GEOMETRY.edges.length) || !inRange('tile', GEOMETRY.tiles.length)) return { ok: false, error: 'bad-index' };
+      const events = [];
+      forcing = true;
+      try { runInto(s, a, events); } catch (e) { return { ok: false, error: 'debug-crash', message: String(e && e.message || e) }; } finally { forcing = false; }
       s.log = s.log.concat(events);
       if (s.log.length > LOG_MAX) s.log = s.log.slice(s.log.length - LOG_MAX);
       return { ok: true, state: s, events };
@@ -1711,7 +1731,7 @@
       FORMAT_VERSION, PROTO, PIPS, ERROR_CODES, ACTION_REVEALS, ACTION_TYPES, GEOMETRY,
       CoreError, fnv1a, next, shuffle, newSeed, parseSeed,
       generateBoard, validateBoard, boardWarnings, newGame,
-      validate, apply, actor, actionReveals, legalActions, targets, missing, bankRate,
+      validate, apply, applyUnchecked, actor, actionReveals, legalActions, targets, missing, bankRate,
       score, publicScore, longestFor, view, isOver, clone,
       aiSeed, aiDecide, aiRespondTrade,
       migrate, encodeUrl, decodeUrl, encodeSave, decodeSave, saveFromGame,

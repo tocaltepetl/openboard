@@ -280,6 +280,9 @@ input[type=checkbox] { width: 22px; height: 22px; }
 .pos-tc { left: 50%; top: 8px; transform: translateX(-50%); }
 .pos-tr .seat-head { flex-direction: row-reverse; }
 #boardWrap { grid-row: 2; }
+#dbgBtn { position: absolute; left: 8px; top: calc(50% + 62px); z-index: 4; display: flex; flex-direction: column; align-items: center; padding: 2px 6px; background: #7a1f1f; color: #fff; border-color: #7a1f1f; }
+#dbgBtn kbd { font-size: .6rem; margin: 2px 0 0; color: inherit; border-color: currentColor; }
+body.dbg-force #boardWrap { outline: 3px dashed #c0392b; outline-offset: -3px; }
 @media (max-width: 899px) {
   #players { display: none; }
   /* Franjas para los asientos: el tablero queda entre ellas sin taparse. */
@@ -420,6 +423,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       <div id="boardWrap">
         <div id="rollBanner" class="hidden" aria-hidden="true"></div>
         <div id="seats"></div>
+        <button id="dbgBtn" class="hidden" aria-label="Modo debug" aria-keyshortcuts="F2">🐞<kbd>F2</kbd></button>
         <div id="boardTools" class="hidden"><button id="tUndo" aria-label="Deshacer" aria-keyshortcuts="Z"><span aria-hidden="true">↶</span><kbd>Z</kbd></button><button id="tRedo" aria-label="Rehacer" aria-keyshortcuts="Shift+Z"><span aria-hidden="true">↷</span><kbd>⇧Z</kbd></button></div>
         <button id="rollBtn" class="hidden" aria-keyshortcuts="D"><span class="rb-dice" aria-hidden="true"></span><span><kbd>D</kbd>Tirar</span></button>
         <svg id="board" role="application" aria-label="Tablero" tabindex="0"></svg>
@@ -532,6 +536,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   const $$ = (q, el) => Array.from((el || document).querySelectorAll(q));
   const params = new URLSearchParams(location.search);
   const HUMO = params.get('humo');
+  // Modo debug (?debug=1): forzar jugadas inválidas y tocar el estado para ver cómo reacciona la interfaz.
+  const DEBUG = params.get('debug') === '1';
   const NET_LOCAL = params.get('net') === 'local' || location.protocol === 'file:';
 
   // ------------------------------------------------------------ Humo: cuenta de errores
@@ -1047,6 +1053,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     if (!st) return null;
     if (isGuest()) return ui.guest.seat;
     if (ui.viewOnly) return st.viewer === undefined ? null : st.viewer;
+    if (dbgOn() && ui.dbg.seat !== null) return ui.dbg.seat;
     if (st.config.mode === 'local') return ui.atDevice;
     return humanSeat(st);
   }
@@ -1144,7 +1151,14 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       return true;
     }
     const prev = ui.game;
-    const r = C.apply(prev, a);
+    if (dbgOn() && a.type === 'roll' && ui.dbg.dice) { a.dice = ui.dbg.dice; ui.dbg.dice = null; }
+    let r = C.apply(prev, a);
+    if ((!r.ok || a.dice) && dbgOn() && ui.dbg.force) {
+      const why = r.ok ? 'dados elegidos' : errText(r.error);
+      r = C.applyUnchecked(prev, a);
+      if (r.ok) { dbgTaint(); toast('[debug] Forzada: ' + why.replace(/\.$/, '') + '.'); }
+      else { toast('[debug] Ni forzada: ' + (r.message || errText(r.error)), 'err'); return false; }
+    } else if (a.dice) delete a.dice;
     if (!r.ok) { toast(errText(r.error), 'err'); return false; }
     commit(prev, a, r);
     return true;
@@ -1210,7 +1224,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
 
   // ------------------------------------------------------------ Guardado automático
   function autosave() {
-    if (HUMO || !ui.game || isGuest()) return;
+    if (HUMO || !ui.game || isGuest() || (ui.dbg && ui.dbg.tainted)) return;
     if (!store.set(ui.slot, C.saveFromGame(ui.game, ui.actions, true))) {
       if (!ui.saveWarned) { ui.saveWarned = true; toast('No se pudo guardar en este navegador.', 'err'); }
     }
@@ -1241,6 +1255,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const st = S();
     if (!st || ui.screen !== 'play') return;
     const me = meSeat();
+    document.body.classList.toggle('dbg-force', dbgOn() && ui.dbg.force);
     fxDiff(st, me);
     document.documentElement.style.setProperty('--toastBottom', ($('#hand').offsetHeight + 8) + 'px');
     // Barra de estado (FR-020)
@@ -1336,6 +1351,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       case 'turn': return '— Turno de ' + pname(st, d.seat) + ' —';
       case 'title': return d.holder === null ? TEXTOS.title[d.kind] + ' queda sin dueño.' : TEXTOS.title[d.kind] + ': ' + pname(st, d.holder) + '.';
       case 'timeout': return 'Se saltó el turno de ' + pname(st, d.target) + ' por desconexión.';
+      case 'debug': return '[debug] ' + d.text;
       case 'win': return '¡' + pname(st, d.seat) + ' gana con ' + d.breakdown[d.seat].total + ' puntos!';
       default: return who + ': ' + e.kind;
     }
@@ -1450,7 +1466,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     if (!st || me === null || showVeil()) return;
     if (ui.dlg) { if (ui.dlgMin) toggleDlgMin(false); return; }
     const bs = buttonState(st, me);
-    if (bs[id] && !bs[id].on) {
+    if (bs[id] && !bs[id].on && !(dbgOn() && ui.dbg.force && !['undo', 'redo'].includes(id))) {
       const b = BTN.find((x) => x.id === id);
       if (bs[id].note || bs[id].tip) toast((b.long || b.label) + ': ' + (bs[id].note || bs[id].tip) + '.');
       return;
@@ -1472,7 +1488,12 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   // Elegir sitio en el tablero: los sitios válidos los da el núcleo.
   function startPick(kind, forced) {
     const st = S(), me = meSeat();
-    const list = C.targets(st, me, kind);
+    let list = C.targets(st, me, kind);
+    if (dbgOn() && ui.dbg.force) {
+      // Forzando: cualquier sitio vale, aunque esté ocupado o lejos.
+      const n = kind === 'road' ? G.edges.length : kind === 'robber' ? G.tiles.length : G.vertices.length;
+      list = Array.from({ length: n }, (_, i) => i);
+    }
     if (!list.length) { toast('No hay sitios válidos.', 'err'); return; }
     ui.pick = { kind, list, focus: 0, forced: !!forced };
     render();
@@ -2178,6 +2199,83 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     ui.game = null; ui.guestView = null; ui.pick = null; ui.viewOnly = false; ui.endSeen = false;
     closeDialog(true);
     show('home');
+  }
+
+  // ------------------------------------------------------------ Modo debug
+  // Solo con ?debug=1 y en partidas de este dispositivo (nunca en línea). Lo que se fuerza o se
+  // toca deja la partida «de depuración»: ya no se guarda, para no romper la partida real.
+  ui.dbg = { force: false, seat: null, dice: null, tainted: false, target: null };
+  function dbgOn() { const st = ui.game; return DEBUG && !!st && !isGuest() && !ui.host && st.config.mode !== 'online' && !ui.viewOnly; }
+  function dbgTaint() {
+    if (!ui.dbg.tainted) toast('[debug] Desde ahora esta partida no se guarda.');
+    ui.dbg.tainted = true; ui.undo = []; ui.redo = [];
+  }
+  // Cambia el estado a mano y deja una línea en el registro (así se ven las animaciones).
+  function dbgMutate(text, fn) {
+    const s = C.clone(ui.game);
+    fn(s);
+    s.log = s.log.concat([{ turn: s.turn, seat: null, kind: 'debug', data: { text } }]);
+    ui.game = s; dbgTaint(); render();
+  }
+  function debugDialog() {
+    if (!dbgOn()) return;
+    const st = S(), n = st.players.length;
+    const tgt = ui.dbg.target !== null ? ui.dbg.target : (meSeat() !== null ? meSeat() : st.current);
+    const p = st.players[tgt];
+    const seatBtns = (attr, cur, withAuto) => (withAuto ? '<button type="button" ' + attr + '="" aria-pressed="' + (cur === null) + '">Auto</button>' : '') +
+      st.players.map((q, i) => '<button type="button" ' + attr + '="' + i + '" aria-pressed="' + (cur === i) + '">' + badge(st, i) + ' ' + esc(q.name) + '</button>').join('');
+    const sums = [[1, 1], [1, 2], [2, 2], [2, 3], [3, 3], [3, 4], [4, 4], [4, 5], [5, 5], [5, 6], [6, 6]];
+    openDialog('debug', '<h2 id="dlgTitle">🐞 Modo debug</h2>' +
+      '<p class="muted">Para probar la interfaz. ' + (ui.dbg.tainted ? '<b>Esta partida ya no se guarda.</b>' : 'Al forzar o tocar algo, la partida deja de guardarse.') + '</p>' +
+      '<div class="col">' + optBtn('id="gForce" aria-pressed="' + ui.dbg.force + '"', 'F', 'Forzar jugadas inválidas: ' + (ui.dbg.force ? 'sí' : 'no')) + '</div>' +
+      '<p class="muted" style="margin:2px 0 8px">Con «forzar», los botones apagados funcionan, cualquier sitio del tablero vale y se ignoran turno, fase y costo.</p>' +
+      '<h3>Actuar como</h3><div class="row">' + seatBtns('data-as', ui.dbg.seat, true) + '</div>' +
+      '<h3>Próxima tirada <small class="muted">(se aplica con «forzar»)</small></h3><div class="row" style="gap:4px">' +
+      '<button type="button" data-sum="" aria-pressed="' + !ui.dbg.dice + '">Al azar</button>' +
+      sums.map((d) => '<button type="button" data-sum="' + d.join(',') + '" aria-pressed="' + (!!ui.dbg.dice && ui.dbg.dice.join() === d.join()) + '"' + (d[0] + d[1] === 7 ? ' class="danger"' : '') + '>' + (d[0] + d[1]) + '</button>').join('') + '</div>' +
+      '<h3>Tocar a</h3><div class="row">' + seatBtns('data-tg', tgt, false) + '</div>' +
+      stepperRows('g', p.hand, () => 99, (r) => 'banco ' + st.bank[r]) +
+      '<div class="row" style="margin-top:6px"><button type="button" id="gEmpty">Vaciar mano</button><button type="button" id="gFull">8 de cada uno</button></div>' +
+      '<h3>Cartas de gremio</h3><div class="row">' + C.CARD_TYPES.map((c) => '<button type="button" data-card="' + c + '">+ ' + esc(TEXTOS.card[c]) + ' <small class="muted">' + (p.cards[c] + p.newCards[c]) + '</small></button>').join('') + '</div>' +
+      '<h3>Piezas <small class="muted">(caminos ' + p.pieces.roads + ' · poblados ' + p.pieces.settlements + ' · ciudades ' + p.pieces.cities + ')</small></h3><div class="row">' +
+      '<button type="button" data-pz="roads">Sin caminos</button><button type="button" data-pz="settlements">Sin poblados</button><button type="button" data-pz="cities">Sin ciudades</button><button type="button" data-pz="reset">Restaurar</button></div>' +
+      '<h3>Turno</h3><div class="row">' + st.players.map((q, i) => '<button type="button" data-cur="' + i + '" aria-pressed="' + (st.current === i) + '">Turno de ' + LETTERS[q.color] + '</button>').join('') +
+      ['preRoll', 'main'].map((ph) => '<button type="button" data-ph="' + ph + '" aria-pressed="' + (st.phase === ph) + '">' + (ph === 'preRoll' ? 'Antes de tirar' : 'Comerciar y construir') + '</button>').join('') + '</div>' +
+      '<div class="row" style="margin-top:10px">' + escBtn('id="gClose"', 'Cerrar') + '<button type="button" id="gExit">Salir del modo debug</button></div>', (d) => {
+      const again = () => { closeDialog(true); debugDialog(); };
+      const q = (sel) => d.querySelector(sel);
+      q('#gForce').onclick = () => { ui.dbg.force = !ui.dbg.force; toast('[debug] Forzar: ' + (ui.dbg.force ? 'sí' : 'no') + '.'); again(); render(); };
+      d.querySelectorAll('[data-as]').forEach((b) => { b.onclick = () => { ui.dbg.seat = b.dataset.as === '' ? null : +b.dataset.as; ui.pick = null; render(); again(); }; });
+      d.querySelectorAll('[data-sum]').forEach((b) => { b.onclick = () => { ui.dbg.dice = b.dataset.sum ? b.dataset.sum.split(',').map(Number) : null; if (ui.dbg.dice) ui.dbg.force = true; again(); }; });
+      d.querySelectorAll('[data-tg]').forEach((b) => { b.onclick = () => { ui.dbg.target = +b.dataset.tg; again(); }; });
+      const setRes = (r, k) => dbgMutate(pname(st, tgt) + (k > 0 ? ' recibe ' : ' pierde ') + '1 ' + TEXTOS.res[r], (s) => { const h = s.players[tgt].hand; if (k < 0 && h[r] <= 0) return; h[r] += k; s.bank[r] -= k; });
+      C.RESOURCES.forEach((r) => {
+        q('[data-g-inc="' + r + '"]').onclick = () => { setRes(r, 1); again(); };
+        q('[data-g-dec="' + r + '"]').onclick = () => { setRes(r, -1); again(); };
+      });
+      q('#gEmpty').onclick = () => { dbgMutate('mano de ' + pname(st, tgt) + ' vaciada', (s) => { C.RESOURCES.forEach((r) => { s.bank[r] += s.players[tgt].hand[r]; s.players[tgt].hand[r] = 0; }); }); again(); };
+      q('#gFull').onclick = () => { dbgMutate(pname(st, tgt) + ' recibe 8 de cada recurso', (s) => { C.RESOURCES.forEach((r) => { s.bank[r] -= 8 - s.players[tgt].hand[r]; s.players[tgt].hand[r] = 8; }); }); again(); };
+      d.querySelectorAll('[data-card]').forEach((b) => { b.onclick = () => { const c = b.dataset.card; dbgMutate(pname(st, tgt) + ' recibe ' + TEXTOS.card[c], (s) => { s.players[tgt].cards[c]++; }); again(); }; });
+      d.querySelectorAll('[data-pz]').forEach((b) => { b.onclick = () => {
+        const k = b.dataset.pz;
+        dbgMutate(k === 'reset' ? 'piezas de ' + pname(st, tgt) + ' restauradas' : pname(st, tgt) + ' sin ' + ({ roads: 'caminos', settlements: 'poblados', cities: 'ciudades' })[k], (s) => {
+          const pc = s.players[tgt].pieces;
+          if (k === 'reset') { const used = (kind) => (kind === 'roads' ? s.roads : Object.values(s.buildings)).filter((x) => (kind === 'roads' ? x === tgt : x && x.owner === tgt && x.kind === ({ settlements: 'settlement', cities: 'city' })[kind])).length; ['roads', 'settlements', 'cities'].forEach((kk) => { pc[kk] = C.PIECES[kk] - used(kk); }); }
+          else pc[k] = 0;
+        });
+        again();
+      }; });
+      d.querySelectorAll('[data-cur]').forEach((b) => { b.onclick = () => { const i = +b.dataset.cur; dbgMutate('turno pasa a ' + pname(st, i), (s) => { s.current = i; }); ui.pick = null; if (st.config.mode === 'local') ui.atDevice = i; again(); }; });
+      d.querySelectorAll('[data-ph]').forEach((b) => { b.onclick = () => { const ph = b.dataset.ph; dbgMutate('fase: ' + b.textContent, (s) => { s.phase = ph; s.pendingDiscard = {}; s.rolled = ph === 'main'; }); ui.pick = null; again(); }; });
+      q('#gClose').onclick = () => { closeDialog(true); afterChange(); };
+      q('#gExit').onclick = () => { const u = new URL(location.href); u.searchParams.delete('debug'); location.href = u.toString(); };
+      ui.dlg.keys = letterKeys([['f', () => q('#gForce').click()]]);
+    }, { onClose: () => afterChange() });
+  }
+  if (DEBUG) {
+    $('#dbgBtn').classList.remove('hidden');
+    $('#dbgBtn').onclick = () => { if (dbgOn()) { if (ui.dlg) closeDialog(true); debugDialog(); } else toast('El modo debug solo funciona en partidas de este dispositivo.', 'err'); };
+    document.addEventListener('keydown', (ev) => { if (ev.key === 'F2' && ui.screen === 'play') { ev.preventDefault(); if (ui.dlg && ui.dlg.kind === 'debug') closeDialog(); else { if (ui.dlg) closeDialog(true); $('#dbgBtn').click(); } } });
   }
 
   // ------------------------------------------------------------ Menú de la partida
