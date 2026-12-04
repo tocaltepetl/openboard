@@ -298,12 +298,12 @@
       <div id="gameBtns">
         <button id="gameRetry" title="Devuelve los robots a donde estaban al empezar este objetivo">Reintentar</button>
         <button id="gameBack" title="Deshace el último movimiento (Z)">↶ Atrás</button>
-        <button id="gameShow" title="Vuelve al inicio del objetivo y reproduce la solución más corta">Ver solución</button>
-        <button id="gameExplore" title="Prueba otras rutas desde el inicio del objetivo; no cambia el resultado">Explorar otras</button>
-        <button id="gameReplay" title="Reproduce la solución óptima desde el inicio del objetivo; luego los robots vuelven a donde los dejaste">▶ Ver la óptima</button>
+        <button id="gameShow" title="Vuelve al inicio del objetivo y reproduce la solución más corta (B)">Ver solución</button>
+        <button id="gameExplore" title="Prueba otras rutas desde el inicio del objetivo; no cambia el resultado (E)">Explorar otras</button>
+        <button id="gameReplay" title="Reproduce la solución óptima desde el inicio del objetivo; luego los robots vuelven a donde los dejaste (B)">▶ Ver la óptima</button>
         <button id="bidDone" class="primary" title="Termina las apuestas sin esperar al reloj">¡A demostrar!</button>
         <button id="demoFail" title="El jugador que demuestra se rinde: pasa el turno al siguiente">No lo logré</button>
-        <button id="gameNext" class="primary">Siguiente</button>
+        <button id="gameNext" class="primary" title="Espacio, cuando ya está resuelto">Siguiente</button>
         <button id="gameEnd">Terminar</button>
       </div>
       <div id="bidBox"></div>
@@ -2000,12 +2000,22 @@
   $('#resetCenter').onclick = boardOp((b) => C.resetCenter(b));
   $('#undo').onclick = () => { if (undoStack.length) { redoStack.push(snap()); restore(undoStack.pop()); } };
   $('#redo').onclick = () => { if (redoStack.length) { undoStack.push(snap()); restore(redoStack.pop()); } };
+  // Atajos de la partida: espacio pasa al siguiente objetivo (sólo ya resuelto, para no saltar uno sin querer),
+  // B muestra la solución óptima y E entra o sale de explorar otras rutas. Sólo actúan si el botón está a la vista.
+  function gameKey(e, k) {
+    const press = (id) => { const b = $('#' + id); if (b.hidden || b.disabled || !b.offsetParent) return false; b.click(); return true; };
+    if (e.key === ' ') return ui.game.solved && !ui.game.explore && press('gameNext');
+    if (k === 'b') return press('gameShow') || press('gameReplay');
+    if (k === 'e') return press('gameExplore');
+    return false;
+  }
   document.addEventListener('keydown', (e) => {
     if (e.target.matches('input, select') || document.querySelector('dialog[open]')) return;
     const k = e.key.toLowerCase();
     if (ui.game && (e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) { e.preventDefault(); return; }
     if ((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey) { e.preventDefault(); $('#undo').click(); }
     else if ((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); $('#redo').click(); }
+    else if (ui.game && !e.ctrlKey && !e.metaKey && !e.altKey && gameKey(e, k)) e.preventDefault();
     else if ((ui.game && ui.game.playing) || ui.mode === 'print') return;
     else if (k === 'z' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); undoMove(); }
     else if (ui.tool === 'robot' && e.key.startsWith('Arrow')) { e.preventDefault(); moveRobot(e.key.slice(5).toLowerCase()); }
