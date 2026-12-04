@@ -7,3 +7,7 @@ Thumbs.db
 *.swp
 .vscode/
 .idea/
+
+# Perfiles y capturas temporales de las pruebas con Chromium
+.prof-*/
+.shot.png

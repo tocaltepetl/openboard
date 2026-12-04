@@ -101,6 +101,37 @@ spec lo sustituye por «contra la computadora»). Huecos cubiertos con tareas: r
 probada de forma automática (T092a) y número de tecla visible junto a cada opción (T047).
 T097 repite la revisión sobre lo implementado.
 
+### Revisión de lo implementado contra la checklist de la guía (T097, 2026-12-03)
+
+| Casilla | Estado | Evidencia |
+|---|---|---|
+| Spec sin repetir las guías | Cumple | spec.md sin cambios de alcance |
+| `core.js` sin DOM, cargable en Node, con pruebas | Cumple | 84 pruebas en `node --test`; `purity.test.js` |
+| Azar solo desde la semilla | Cumple | `grep -n "Math.random" core.js` vacío; pruebas de determinismo en board, ai y formats |
+| Estado versionado, URL sola, botón de copiar | Cumple con la desviación ya anotada | `#v=1&s=…` (solo semilla, FR-027); «Copiar enlace» en el menú |
+| `localStorage` con versión, migración y `try` | Cumple | `migrate`, `fixtures/partida-v1.json`, envoltorio `store` |
+| Deshacer y rehacer | Cumple | Z y Mayús+Z; se bloquea tras revelar información (`undo.test.js`) |
+| Solitario, un dispositivo y en línea | Cumple con la desviación ya anotada | Contra la computadora, pantalla de paso, anfitrión e invitados |
+| En línea: el anfitrión valida; reconexión probada | Cumple | `?humo=red` (reconexión y salto por tiempo); prueba con 3 pestañas reales por BroadcastChannel: intención fuera de turno rechazada, reconexión con token en ~160 ms |
+| Ratón, toque y teclado; 360 px | Cumple, con reserva | Recorridos automatizados por CDP a 360×740 y 1280×800, en los dos temas: sin desbordes, objetivos ≥ 44 px, contraste AA. El toque se simuló con eventos de ratón; falta probar en un teléfono real |
+| Humo en Chromium sin errores | Cumple | `bash tests/smoke.sh`: `?humo=1` y `?humo=red`, 0 errores |
+| Nombre, arte y textos propios | Cumple | «Comarca», piezas y casillas dibujadas en SVG, textos propios |
+
+Desviaciones nuevas:
+
+- Las fichas de jugador usan símbolos (★ puntos, 🂠 recursos, 📜 gremio, ⚔ alguaciles) para caber
+  a 360 px. La leyenda está en Reglas y cada ficha tiene un `aria-label` con el texto completo.
+- Hay un `package.json` mínimo, solo con scripts (`check`, `test`, `smoke`) y sin dependencias,
+  como permite la decisión de estructura.
+- Los escenarios manuales del quickstart (§2.1–§2.9) se recorrieron con Chromium sin interfaz
+  manejado por CDP (teclas, clics, toques simulados y capturas), no por una persona. Quedan sin
+  probar: PeerJS entre dispositivos reales (requiere red y la CDN), la sala de claude.ai, un
+  teléfono táctil real, los selectores de archivo del sistema (se probó la decodificación del
+  `.json`, no el diálogo) y el cambio 2:1 con el banco desde la interfaz (cubierto en
+  `trade.test.js`).
+- Orden TDD: `core.js` se escribió antes que buena parte de sus pruebas. Las pruebas cubren lo
+  pedido en tasks.md, pero no se vieron fallar primero.
+
 **Resultado del gate (antes de Fase 0): PASA**, sin violaciones.
 
 **Re-evaluación después de la Fase 1: PASA.** El modelo de datos y los contratos mantienen el

@@ -275,11 +275,11 @@ el mismo tablero en otro navegador (quickstart §2.8).
 - [X] T092 Modo `?humo=1` en la UI: partida de 3 IA fáciles con semilla fija, sin animación, hasta terminar o 400 acciones; `window.onerror` y `console.error` envuelto cuentan errores; escribe `data-humo="ok|fallo"` y `data-errores="N"` en `<body>` (research R12), en index.html
 - [X] T092a Modo `?humo=red`: transporte `memoria` en la capa `net` (anfitrión y 2 invitados IA en la misma página); a mitad de partida desconecta un invitado 3 s, lo reconecta con su token y comprueba que recupera su puesto y su mano en < 10 s (SC-007), que se aplica `timeoutSkip` si pasa de 60 s de tiempo virtual y que la partida termina sin errores (guía, checklist «reconexión probada»), en index.html
 - [X] T093 [P] Script de humo que ejecuta `chromium --headless --virtual-time-budget=20000 --dump-dom "file://…/index.html?humo=1"` y falla si no encuentra `data-humo="ok"` y `data-errores="0"`; repite la comprobación con `?humo=red`, en tests/smoke.sh
-- [ ] T094 Revisión de accesibilidad: `aria-label` en botones de solo icono, `aria-live` en toasts y registro, contraste AA en los dos temas, jugadores distinguibles en escala de grises (letra y forma), sin dependencias de hover (principio VI), en index.html
-- [ ] T095 Revisión a 360 px en vertical y en escritorio: objetivos ≥ 44 px, panel de mano, cajón del registro y diálogos sin desbordes (SC-005), en index.html
+- [X] T094 Revisión de accesibilidad: `aria-label` en botones de solo icono, `aria-live` en toasts y registro, contraste AA en los dos temas, jugadores distinguibles en escala de grises (letra y forma), sin dependencias de hover (principio VI), en index.html
+- [X] T095 Revisión a 360 px en vertical y en escritorio: objetivos ≥ 44 px, panel de mano, cajón del registro y diálogos sin desbordes (SC-005), en index.html
 - [X] T096 [P] Prueba de rendimiento: 1 acción `apply` + `legalActions` < 5 ms de media; volver a jugar una partida de ~800 acciones con `decodeSave` < 100 ms; `aiDecide` < 20 ms de media (plan «Performance Goals»), en tests/perf.test.js
-- [ ] T097 Repetir la revisión contra la checklist de `../guias-juegos-de-mesa.md` sobre lo implementado (la revisión previa a implementar está en plan.md, «Revisión de tareas contra la checklist de la guía») y anotar en plan.md cualquier desviación nueva
-- [ ] T098 Ejecutar quickstart.md completo: `node --check core.js`, `node --test`, `bash tests/smoke.sh`, `grep -n "Math.random" core.js` vacío, y los escenarios manuales §2.1–§2.9
+- [X] T097 Repetir la revisión contra la checklist de `../guias-juegos-de-mesa.md` sobre lo implementado (la revisión previa a implementar está en plan.md, «Revisión de tareas contra la checklist de la guía») y anotar en plan.md cualquier desviación nueva
+- [X] T098 Ejecutar quickstart.md completo: `node --check core.js`, `node --test`, `bash tests/smoke.sh`, `grep -n "Math.random" core.js` vacío, y los escenarios manuales §2.1–§2.9
 
 ---
 

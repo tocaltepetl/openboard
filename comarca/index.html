@@ -63,20 +63,20 @@ kbd, .key {
 @media (min-width: 560px) { #home .menu { grid-template-columns: 1fr 1fr; } }
 
 /* Jugar */
-#play { display: grid; grid-template-rows: auto 1fr auto; height: 100vh; height: 100dvh; }
+#play { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; height: 100vh; height: 100dvh; }
 #topbar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
 #topbar .status { flex: 1; min-width: 0; font-size: .95rem; }
 #topbar .status b { white-space: nowrap; }
 #dice { display: inline-flex; gap: 4px; vertical-align: middle; }
 .die { width: 26px; height: 26px; border-radius: 6px; border: 1.5px solid var(--ink); display: inline-grid; place-items: center; font-weight: 700; font-size: .9rem; background: var(--panel); }
-#main { display: grid; grid-template-columns: 1fr; min-height: 0; overflow: hidden; }
-#boardWrap { background: var(--sea); position: relative; min-height: 0; display: grid; place-items: center; overflow: hidden; touch-action: manipulation; }
+#main { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: hidden; }
+#boardWrap { background: var(--sea); position: relative; min-height: 0; min-width: 0; display: grid; place-items: center; overflow: hidden; touch-action: manipulation; }
 #board { width: 100%; height: 100%; max-height: 100%; display: block; user-select: none; -webkit-user-select: none; }
 #side { display: none; }
 #players { display: flex; gap: 4px; overflow-x: auto; padding: 4px 6px; }
 #players .pl { flex: 1 1 0; min-width: 0; }
 #players .pl .stats { min-width: 0; }
-#players .pl .stats span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#players .pl .stats span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.02em; }
 .pl { flex: 0 0 auto; display: flex; gap: 4px; align-items: center; padding: 2px 6px; border-radius: 10px; border: 2px solid transparent; background: var(--panel); font-size: .75rem; }
 .pl .stats b { display: block; max-width: 7.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #playersSide .pl { font-size: .9rem; }
@@ -99,7 +99,8 @@ button.primary kbd { color: inherit; border-color: currentColor; }
 #hint { font-size: .85rem; color: var(--muted); min-height: 1.2em; margin: 2px 0 6px; }
 #veil { position: absolute; inset: 0; display: grid; place-items: center; background: var(--panel); z-index: 5; text-align: center; padding: 16px; }
 #log { font-size: .85rem; max-height: 40vh; overflow-y: auto; padding: 0 8px; }
-#log, #logMobile { list-style: none; margin: 0; }
+#log, #logMobile { list-style: none; margin: 0; padding: 0 4px; }
+#logMobile { padding: 0 12px; }
 #log li, #logMobile li { padding: 2px 0; border-bottom: 1px dashed var(--line); }
 body.dlg-open #toasts { top: 8px; bottom: auto; }
 .tablewrap { overflow-x: auto; }
@@ -108,7 +109,7 @@ input[type=checkbox] { width: 22px; height: 22px; }
 #logDrawer { position: fixed; left: 0; right: 0; bottom: 0; max-height: 60vh; background: var(--panel); border-top: 2px solid var(--line); z-index: 30; box-shadow: var(--shadow); padding-bottom: env(safe-area-inset-bottom); }
 #logDrawer header { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px; }
 @media (min-width: 900px) {
-  #main { grid-template-columns: 1fr 360px; }
+  #main { grid-template-columns: minmax(0, 1fr) 360px; }
   #side { display: flex; flex-direction: column; gap: 8px; min-height: 0; border-left: 1px solid var(--line); background: var(--panel); padding: 8px 0; }
   #side #log { flex: 1; max-height: none; }
   #play { grid-template-rows: auto 1fr auto; }
@@ -138,8 +139,9 @@ input[type=checkbox] { width: 22px; height: 22px; }
 .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .choices button { text-align: left; }
 .choices button[aria-pressed="true"] { outline: 3px solid var(--accent); }
-table.score { border-collapse: collapse; width: 100%; font-size: .85rem; }
-table.score th, table.score td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: center; }
+table.score { border-collapse: collapse; width: 100%; font-size: .8rem; }
+table.score th, table.score td { border-bottom: 1px solid var(--line); padding: 4px 3px; text-align: center; }
+table.score td:first-child { overflow-wrap: anywhere; }
 table.score td:first-child, table.score th:first-child { text-align: left; }
 
 /* Toasts tipo chat, abajo a la izquierda */
@@ -343,6 +345,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     <p><b>Camino más largo</b>: 5 o más tramos seguidos. <b>Mayor guardia</b>: 3 o más alguaciles jugados. Para quitárselo a alguien hay que superarlo.</p>
     <h3>Ejemplo de turno</h3>
     <p>Ana juega un Alguacil y pone a los bandoleros sobre el 6 de Beto, y le roba una oveja. Tira y sale un 8: cobra 2 de piedra por su ciudad. Cambia 4 maderas por 1 paja con el banco, construye una ciudad y termina el turno.</p>
+    <p><b>Fichas de jugador:</b> ★ puntos visibles · 🂠 cartas de recursos en la mano · 📜 cartas de gremio sin jugar · ⚔ alguaciles jugados.</p>
     <p><b>Teclas:</b> <kbd>D</kbd> tirar · <kbd>F</kbd> terminar turno · <kbd>1</kbd>–<kbd>7</kbd> acciones del panel · flechas y <kbd>Enter</kbd> para elegir sitio · <kbd>Z</kbd> deshacer · <kbd>Mayús</kbd>+<kbd>Z</kbd> rehacer · <kbd>Esc</kbd> cerrar.</p>
     <button class="backRules primary">Volver</button>
   </div>
@@ -403,6 +406,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     warn: { 'adjacent-6-8': 'Hay casillas de 6 u 8 juntas: el reparto queda desequilibrado.', nonstandard: 'El reparto de casillas, números o puertos no es el estándar.', 'missing-resource': 'Falta algún recurso en el tablero.' },
   };
   const PLAYER_COLORS = ['#c0392b', '#2a62b8', '#efe6cf', '#e07b12'];
+  // Letra sobre el color del jugador con contraste AA (≥ 4,5:1).
+  const BADGE_INK = ['#fff', '#fff', '#111', '#111'];
   const PLAYER_NAMES_COLORS = ['rojo', 'azul', 'crema', 'naranja'];
   const LETTERS = ['A', 'B', 'C', 'D'];
   const TILE_COLORS = { wood: '#3d7a37', brick: '#b8582f', ore: '#7f8792', wheat: '#e2bb44', sheep: '#93c95c', desert: '#e3d1a1' };
@@ -634,7 +639,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   const pname = (st, i) => (st && st.players[i] ? st.players[i].name : '?');
   const badge = (st, i) => {
     const c = st.players[i].color;
-    return '<span class="badge" style="background:' + PLAYER_COLORS[c] + '" aria-hidden="true">' + LETTERS[c] + '</span>';
+    return '<span class="badge" style="background:' + PLAYER_COLORS[c] + ';color:' + BADGE_INK[c] + '" aria-hidden="true">' + LETTERS[c] + '</span>';
   };
   const showVeil = () => !!ui.veilFor || ui.veilFor === 0;
 
@@ -805,8 +810,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       if (st.longest.holder === i) t.push('🛤️');
       if (st.army.holder === i) t.push('🛡️');
       const off = ui.host && ui.host.offline(i) ? '<span class="off">desconectado</span>' : (ui.guest && ui.guest.presence && ui.guest.presence[i] && !ui.guest.presence[i].connected ? '<span class="off">desconectado</span>' : '');
-      return '<div class="pl' + (i === cur && st.phase !== 'ended' ? ' turn' : '') + '" aria-label="' + esc(p.name + ', ' + sc.total + ' puntos, ' + handN + ' cartas de recursos, ' + cardN + ' de gremio') + '">' + badge(st, i) +
-        '<div class="stats"><b>' + esc(p.name) + (i === me ? ' (tú)' : '') + '</b><span><b style="display:inline">' + sc.total + '</b>pts 🂠' + handN + ' 📜' + cardN + (p.played.knight ? ' ⚔' + p.played.knight : '') + t.join('') + '</span>' + off + '</div></div>';
+      return '<div class="pl' + (i === cur && st.phase !== 'ended' ? ' turn' : '') + '" role="group" aria-label="' + esc(p.name + ', ' + sc.total + ' puntos, ' + handN + ' cartas de recursos, ' + cardN + ' de gremio') + '">' + badge(st, i) +
+        '<div class="stats"><b>' + esc(p.name) + (i === me ? ' (tú)' : '') + '</b><span><b style="display:inline">' + sc.total + '</b>★ ' + handN + '🂠 ' + cardN + '📜' + (p.played.knight ? ' ⚔' + p.played.knight : '') + t.join('') + '</span>' + off + '</div></div>';
     }).join('');
     $('#players').innerHTML = plHtml;
     $('#playersSide').innerHTML = plHtml;
@@ -899,6 +904,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     out.end.on = has('endTurn');
     const local = st.config.mode !== 'online';
     out.undo.on = local && ui.undo.length > 0;
+    if (!out.undo.on && local && ui.actions.length) out.undo.tip = 'no se puede deshacer lo que reveló información (dados, cartas o robos)';
     out.redo.on = local && ui.redo.length > 0;
     return out;
   }
@@ -939,7 +945,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const bs = buttonState(st, me);
     if (bs[id] && !bs[id].on) {
       const b = BTN.find((x) => x.id === id);
-      if (bs[id].note) toast(b.label + ': ' + bs[id].note + '.');
+      if (bs[id].note || bs[id].tip) toast(b.label + ': ' + (bs[id].note || bs[id].tip) + '.');
       return;
     }
     switch (id) {
@@ -1198,14 +1204,15 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       $('#sCancel').onclick = () => { closeDialog(true); doAction({ type: 'cancelTrade', offerId: o.id }); };
       $('#sLater').onclick = () => { ui.offerSeen = o.id + ':' + JSON.stringify(o.responses); closeDialog(); };
       ui.dlg.keys = keys;
+      ui.dlg.offerKey = o.id + ':' + JSON.stringify(o.responses);
     });
   }
   function endDialog() {
     const st = S();
     const win = st.log.slice().reverse().find((e) => e.kind === 'win');
     const bd = win ? win.data.breakdown : st.players.map((p, i) => C.score(st, i));
-    const rows = st.players.map((p, i) => '<tr><td>' + badge(st, i) + ' ' + esc(p.name) + (i === st.winner ? ' 🏆' : '') + '</td><td>' + bd[i].settlements + '</td><td>' + bd[i].cities + '</td><td>' + bd[i].vp + '</td><td>' + bd[i].longest + '</td><td>' + bd[i].army + '</td><td><b>' + bd[i].total + '</b></td></tr>').join('');
-    openDialog('end', '<h2 id="dlgTitle">¡Ganó ' + esc(pname(st, st.winner)) + '!</h2><div class="tablewrap"><table class="score"><thead><tr><th>Jugador</th><th><abbr title="Poblados">Pobl.</abbr></th><th><abbr title="Ciudades">Ciud.</abbr></th><th><abbr title="Escrituras">Escr.</abbr></th><th><abbr title="Camino más largo">Cam.</abbr></th><th><abbr title="Mayor guardia">Guar.</abbr></th><th>Total</th></tr></thead><tbody>' + rows + '</tbody></table></div><p class="muted">Poblados y ciudades se cuentan en piezas; el total ya suma 2 por cada ciudad y título.</p>' +
+    const rows = st.players.map((p, i) => '<tr><td>' + badge(st, i) + ' ' + esc(p.name) + (i === st.winner ? ' 🏆' : '') + '</td><td><b>' + bd[i].total + '</b></td><td>' + bd[i].settlements + '</td><td>' + bd[i].cities + '</td><td>' + bd[i].vp + '</td><td>' + bd[i].longest + '</td><td>' + bd[i].army + '</td></tr>').join('');
+    openDialog('end', '<h2 id="dlgTitle">¡Ganó ' + esc(pname(st, st.winner)) + '!</h2><div class="tablewrap"><table class="score"><thead><tr><th>Jugador</th><th>Total</th><th><abbr title="Poblados">Pobl.</abbr></th><th><abbr title="Ciudades">Ciud.</abbr></th><th><abbr title="Escrituras">Escr.</abbr></th><th><abbr title="Camino más largo">Cam.</abbr></th><th><abbr title="Mayor guardia">Guar.</abbr></th></tr></thead><tbody>' + rows + '</tbody></table></div><p class="muted">Poblados y ciudades se cuentan en piezas; el total ya suma 2 por cada ciudad y título.</p>' +
       '<div class="row" style="margin-top:12px"><button class="primary" id="eNew">Nueva partida</button><button id="eSee">Ver el tablero</button></div>', () => {
       $('#eNew').onclick = () => { closeDialog(true); leaveGame(); };
       $('#eSee').onclick = () => { ui.endSeen = true; closeDialog(); };
@@ -1272,6 +1279,12 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       return;
     }
     if (ui.pick && ui.pick.forced) { ui.pick = null; render(); }
+    if (ui.dlg && ui.dlg.kind === 'status') {
+      // El estado de la oferta se redibuja al llegar cada respuesta, y se cierra si la oferta ya no existe.
+      if (!(myTurn && st.phase === 'main' && st.offer)) closeDialog(true);
+      else if (ui.dlg.offerKey !== st.offer.id + ':' + JSON.stringify(st.offer.responses)) offerStatusDialog();
+      return;
+    }
     if (ui.dlg) return;
     if (st.phase === 'discard' && st.pendingDiscard[me]) return discardDialog();
     if (myTurn && st.phase === 'steal') return stealDialog();
@@ -1389,8 +1402,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     }
     if (k === 'Escape' && !$('#logDrawer').classList.contains('hidden')) { $('#logDrawer').classList.add('hidden'); return; }
     const map = { d: 'roll', D: 'roll', f: 'end', F: 'end', 1: 'road', 2: 'settlement', 3: 'city', 4: 'buy', 5: 'cards', 6: 'bank', 7: 'offer' };
-    if (k === 'z' && !ev.shiftKey) { ev.preventDefault(); undo(); return; }
-    if ((k === 'Z' || k === 'z') && ev.shiftKey) { ev.preventDefault(); redo(); return; }
+    if (k === 'z' && !ev.shiftKey) { ev.preventDefault(); panelAction('undo'); return; }
+    if ((k === 'Z' || k === 'z') && ev.shiftKey) { ev.preventDefault(); panelAction('redo'); return; }
     if (map[k]) { ev.preventDefault(); panelAction(map[k]); }
   });
 
