@@ -20,7 +20,7 @@ Todos son objetos JSON con `{ t, proto: 1, ... }`. Tamaño máximo aceptado: 64 
 | `hello` | `name` (1–20), `token` (16 a 32 caracteres `[A-Za-z0-9]`), `version` (versión del juego) | Si el `token` coincide con un puesto, se reconecta. Si no, ocupa un puesto libre en el lobby. Si la partida ya empezó y no hay puesto, entra como espectador. |
 | `intent` | `seq` (int, crece), `action` (Action del núcleo, **sin** `seat`) | El anfitrión pone `seat` = el puesto de quien envía (nunca lo toma del mensaje), valida con `validate` y aplica. Si es inválida, contesta `reject`. |
 | `ping` | — | Mantiene `lastSeen`. |
-| `bye` | — | Marca desconectado. |
+| `bye` | — | Marca desconectado. A mitad de partida, un bot sigue por ese puesto y el puesto queda libre para quien entre. |
 
 ### Anfitrión → invitado
 
@@ -39,16 +39,24 @@ Todos son objetos JSON con `{ t, proto: 1, ... }`. Tamaño máximo aceptado: 64 
 1. Que sea un objeto con `t` conocido, `proto === 1`, tamaño ≤ 64 KB y campos de los tipos y
    rangos de la tabla.
 2. Que el remitente esté asociado a un puesto (por id de conexión, tras `hello`).
-3. `intent.action.type` debe estar en la lista de acciones del núcleo, sin `timeoutSkip` (solo la
-   emite el anfitrión).
+3. `intent.action.type` debe estar en la lista de acciones del núcleo, sin las acciones que solo emite el
+   anfitrión (`timeoutSkip`, `setSeatKind`).
 4. `validate(state, {...action, seat})` debe dar `null`.
 5. Si cualquier paso falla, se ignora (y se contesta `reject`/`error`) y el estado no cambia.
 
 ## Tiempos y reconexión
 
 - El invitado manda `ping` cada 3 s y cuenta como desconectado tras 10 s sin mensajes.
-- Si el puesto **en turno** sigue desconectado 60 s, el anfitrión aplica
-  `timeoutSkip{target}`, que termina el turno. Si ese puesto debe **descartar**, descarta
+- Si un puesto sigue desconectado 20 s (10 s sin señal + 20 s), el anfitrión aplica
+  `setSeatKind{target, kind:'ai'}`: un bot juega por él y el puesto queda **reservado** para su
+  `token`. Al volver con el mismo `token`, el anfitrión aplica `setSeatKind{kind:'remote'}` y la
+  persona sigue donde iba.
+- Quien entra a mitad de partida sin puesto toma el primer puesto de bot **no reservado** (bots de
+  la sala o de quien salió con `bye`), con su nombre (`setSeatKind{kind:'remote', name}`). Si no
+  hay, entra como espectador; desde el menú puede pedir de nuevo un puesto («Jugar en el lugar de
+  un bot»), que reenvía `hello`.
+- Modo anterior, usado por la prueba de humo en red (`awayMode: 'skip'`): si el puesto **en turno**
+  sigue desconectado 60 s, el anfitrión aplica `timeoutSkip{target}`, que termina el turno. Si ese puesto debe **descartar**, descarta
   automáticamente de forma determinista (de los recursos de los que más tiene, sin consumir
   `rng`). Si tiene una **oferta** pendiente, cuenta como rechazo.
 - Al reconectar con el mismo `token`, recibe `welcome` y un `state` completo de inmediato

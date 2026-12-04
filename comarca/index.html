@@ -739,6 +739,19 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function isOffline(i) {
     return !!((ui.host && ui.host.offline(i)) || (ui.guest && ui.guest.presence && ui.guest.presence[i] && !ui.guest.presence[i].connected));
   }
+  // Partida local (pasar el dispositivo): una persona deja la mesa y un bot sigue por ella, o vuelve.
+  function canSwapSeat(st, i) {
+    if (isGuest() || ui.host || ui.viewOnly || st.config.mode !== 'local' || st.phase === 'ended') return false;
+    if (st.players[i].kind === 'ai') return true;
+    return st.players.some((q, k) => k !== i && q.kind === 'human');
+  }
+  function localSetSeat(i, kind) {
+    const st = S();
+    if (!dispatch({ type: 'setSeatKind', target: i, kind, aiLevel: kind === 'ai' ? 'normal' : undefined })) return;
+    if (kind === 'ai' && ui.atDevice === i) ui.atDevice = ui.game.players.findIndex((q) => q.kind === 'human');
+    toast(kind === 'ai' ? 'Un bot juega por ' + pname(st, i) + '.' : pname(st, i) + ' vuelve a jugar.');
+    afterChange();
+  }
   function playerDialog(i) {
     const st = S(); if (!st) return;
     if (ui.dlg && ui.dlg.kind !== 'player') { if (ui.dlgMin) toggleDlgMin(false); return; }
@@ -763,7 +776,14 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       row('Camino más largo', pl(road, 'tramo', 'tramos') + (x.longest ? '' : ' (el título pide ' + C.LONGEST_MIN + '+)')) +
       row('Piezas libres', pl(p.pieces.roads, 'camino', 'caminos') + ', ' + pl(p.pieces.settlements, 'poblado', 'poblados') + ', ' + pl(p.pieces.cities, 'ciudad', 'ciudades')) +
       '</table>' + (isOffline(i) ? '<p class="warn">Desconectado.</p>' : '') +
-      '<div class="row" style="margin-top:12px">' + escBtn('id="plClose"', 'Cerrar') + '</div>', () => { $('#plClose').onclick = () => closeDialog(); });
+      (canSwapSeat(st, i) ? '<p class="muted" style="margin:10px 0 4px">' + (p.kind === 'ai' ? 'Lo juega un bot.' : '¿Se fue de la mesa?') + '</p><div class="row">' + (p.kind === 'ai' ? optBtn('id="plHuman"', 'P', 'Vuelve a jugar una persona') : optBtn('id="plBot"', 'B', 'Que lo juegue un bot')) + '</div>' : '') +
+      '<div class="row" style="margin-top:12px">' + escBtn('id="plClose"', 'Cerrar') + '</div>', () => {
+      $('#plClose').onclick = () => closeDialog();
+      const swap = (kind) => { closeDialog(true); localSetSeat(i, kind); };
+      if ($('#plBot')) $('#plBot').onclick = () => swap('ai');
+      if ($('#plHuman')) $('#plHuman').onclick = () => swap('human');
+      ui.dlg.keys = letterKeys([['b', () => $('#plBot') && $('#plBot').click()], ['p', () => $('#plHuman') && $('#plHuman').click()]]);
+    });
   }
   // ------------------------------------------------------------ Animaciones (comparando con el estado anterior)
   // ui.fx[clave] = { t: inicio, ... }. Cada render vuelve a dibujar todo; el retraso negativo
@@ -1187,7 +1207,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       const k = Object.keys(g.offer.responses).map(Number).filter((i) => g.offer.responses[i] === 'pending' && g.players[i].kind === 'human').sort((a, b) => a - b);
       if (k.length) return k[0];
     }
-    return g.current;
+    // Si juega un bot, el dispositivo se queda con quien lo tenía.
+    return g.players[g.current].kind === 'human' ? g.current : ui.atDevice;
   }
   const pname = (st, i) => (st && st.players[i] ? st.players[i].name : '?');
   const badge = (st, i) => {
@@ -1473,6 +1494,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       case 'title': return d.holder === null ? TEXTOS.title[d.kind] + ' queda sin dueño.' : TEXTOS.title[d.kind] + ': ' + pname(st, d.holder) + '.';
       case 'timeout': return 'Se saltó el turno de ' + pname(st, d.target) + ' por desconexión.';
       case 'debug': return '[debug] ' + d.text;
+      case 'seat': return d.kind === 'ai' ? '🤖 Un bot juega en el lugar ' + LETTERS[st.players[d.target].color] + '.' : (d.name ? d.name + ' entra a jugar en el lugar ' + LETTERS[st.players[d.target].color] + '.' : pname(st, d.target) + ' vuelve a jugar.');
       case 'win': return '¡' + pname(st, d.seat) + ' gana con ' + d.breakdown[d.seat].total + ' puntos!';
       default: return who + ': ' + e.kind;
     }
@@ -2407,7 +2429,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       (!isGuest() && !ui.viewOnly ? optBtn('id="mLink"', 'E', 'Copiar enlace (solo la semilla)') + optBtn('id="mSave"', 'G', 'Guardar partida como archivo') : '') +
       optBtn('id="mRules"', 'R', 'Reglas') + optBtn('id="mLog"', 'L', 'Registro: ' + LOG_MODES[prefs.logMode].label + ' (cambiar)') + optBtn('id="mTheme"', 'T', 'Cambiar tema (' + ({ auto: 'automático', light: 'claro', dark: 'oscuro' }[prefs.theme]) + ')') +
       (ui.host ? optBtn('id="mClose" class="danger"', 'C', 'Cerrar la sala') : '') +
-      optBtn('id="mHome"', 'S', 'Salir al inicio' + (online || ui.viewOnly ? '' : ' (queda guardada)')) + escBtn('id="mBack"', 'Volver al juego') + '</div>', () => {
+      (isGuest() && ui.guest.seat === null && st && st.players.some((q, k) => k > 0 && q.kind === 'ai') && st.phase !== 'ended' ? optBtn('id="mJoin" class="primary"', 'J', 'Jugar en el lugar de un bot') : '') +
+      optBtn('id="mHome"', 'S', 'Salir al inicio' + (isGuest() && ui.guest.seat !== null && st.phase !== 'ended' ? ' (un bot sigue por ti)' : online || ui.viewOnly ? '' : ' (queda guardada)')) + escBtn('id="mBack"', 'Volver al juego') + '</div>', () => {
       const on = (id, fn) => { const b = $(id); if (b) b.onclick = () => { closeDialog(true); fn(); }; };
       on('#mLink', copyLink); on('#mSave', saveFile);
       on('#mRules', () => { ui.rulesBack = 'play'; show('rules'); });
@@ -2415,8 +2438,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       on('#mTheme', () => { prefs.theme = { auto: 'light', light: 'dark', dark: 'auto' }[prefs.theme]; savePrefs(); applyTheme(); });
       on('#mClose', () => { ui.host.close(); });
       on('#mHome', leaveGame);
+      on('#mJoin', () => { ui.guest.rejoin(); toast('Pidiendo un lugar al anfitrión…'); });
       on('#mBack', () => afterChange());
-      ui.dlg.keys = letterKeys([['e', () => $('#mLink') && $('#mLink').click()], ['g', () => $('#mSave') && $('#mSave').click()], ['r', () => $('#mRules').click()], ['l', () => $('#mLog').click()], ['t', () => $('#mTheme').click()], ['c', () => $('#mClose') && $('#mClose').click()], ['s', () => $('#mHome').click()]]);
+      ui.dlg.keys = letterKeys([['e', () => $('#mLink') && $('#mLink').click()], ['g', () => $('#mSave') && $('#mSave').click()], ['r', () => $('#mRules').click()], ['l', () => $('#mLog').click()], ['t', () => $('#mTheme').click()], ['c', () => $('#mClose') && $('#mClose').click()], ['s', () => $('#mHome').click()], ['j', () => $('#mJoin') && $('#mJoin').click()]]);
     }, { onClose: () => afterChange() });
   };
   const logOpen = (on) => { $('#logDrawer').classList.toggle('hidden', !on); document.body.classList.toggle('log-open', on); if (on) $('#logClose').focus(); };
@@ -2759,8 +2783,23 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       peerSeat: new Map(), spectators: new Set(), onLobby: opts.onLobby || (() => {}),
     };
     const send = (peer, m) => net.sendTo(peer, msg(m));
-    const publicPlayers = () => h.seats.map((s) => ({ name: s.name, connected: s.connected, bot: !!s.bot }));
-    h.offline = (i) => h.started && h.seats[i] && !h.seats[i].host && !h.seats[i].bot && !h.seats[i].connected;
+    const publicPlayers = () => h.seats.map((s, i) => ({ name: s.name, connected: s.connected, bot: botSeat(i) }));
+    // ¿Lo juega un bot? Antes de empezar, los bots de la sala; después, lo que diga la partida.
+    const botSeat = (i) => (h.started && ui.game ? !!ui.game.players[i] && ui.game.players[i].kind === 'ai' : !!(h.seats[i] && h.seats[i].bot));
+    h.botSeat = botSeat;
+    h.offline = (i) => h.started && h.seats[i] && !h.seats[i].host && !botSeat(i) && !h.seats[i].connected;
+    // Cambia quién juega un lugar (bot o persona) con una acción de la partida, para que quede en
+    // el registro y se repita igual al cargar.
+    function setSeat(i, kind, name) {
+      const a = { type: 'setSeatKind', target: i, kind };
+      if (kind === 'ai') a.aiLevel = (h.seats[i] && h.seats[i].level) || 'normal';
+      if (name) a.name = name;
+      const r = C.apply(ui.game, a);
+      if (!r.ok) return false;
+      if (name) h.seats[i].name = r.state.players[i].name;
+      commit(ui.game, a, r);
+      return true;
+    }
     // Bots: los juega la IA en el navegador del anfitrión (no tienen conexión propia).
     const BOT_NAMES = ['Robota Ana', 'Robot Beto', 'Robota Cleo'];
     h.addBot = (level) => {
@@ -2802,6 +2841,13 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       if (m.t === 'hello') {
         let seat = h.seats.findIndex((s) => !s.host && !s.bot && s.token === m.token);
         if (seat < 0 && h.started) seat = h.seats.findIndex((s) => !s.host && !s.bot && !s.token && s.name === m.name);
+        // A mitad de partida, alguien nuevo toma el lugar de un bot que esté libre (no el de alguien
+        // que solo se desconectó y puede volver).
+        let joinsBot = false;
+        if (seat < 0 && h.started && ui.game && ui.game.phase !== 'ended') {
+          seat = h.seats.findIndex((s, i) => i > 0 && botSeat(i) && !s.reserved);
+          joinsBot = seat >= 0;
+        }
         if (seat < 0 && !h.started) {
           if (h.seats.length >= 4) { send(from, { t: 'error', code: 'full' }); return; }
           h.seats.push({ name: m.name, token: m.token, peer: from, connected: true, lastSeen: Date.now(), host: false, awaySince: 0 });
@@ -2812,6 +2858,11 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
           if (s.peer && s.peer !== from) h.peerSeat.delete(s.peer);
           s.token = m.token; s.peer = from; s.connected = true; s.lastSeen = Date.now(); s.awaySince = 0;
           h.peerSeat.set(from, seat);
+          if (h.started && botSeat(seat)) {
+            const was = s.name;
+            s.bot = false; s.reserved = false;
+            if (setSeat(seat, 'remote', joinsBot ? m.name : undefined)) toast(joinsBot ? m.name + ' entra a jugar en lugar de ' + was + '.' : s.name + ' volvió: deja de jugar el bot.');
+          }
           send(from, { t: 'welcome', seat, room: code, players: publicPlayers().map((p) => ({ name: p.name })) });
           if (h.started) { net.sendTo(from, stateFor(seat)); presence(); render(); }
           else h.lobby();
@@ -2823,7 +2874,19 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         return;
       }
       if (known === undefined) return; // sin hello no se acepta nada
-      if (m.t === 'bye') { if (known !== null) { h.seats[known].connected = false; presence(); render(); } h.spectators.delete(from); return; }
+      if (m.t === 'bye') {
+        if (known !== null) {
+          const s = h.seats[known];
+          s.connected = false;
+          // Se fue a propósito: un bot sigue por él y el lugar queda libre para quien entre.
+          if (h.started && opts.awayMode !== 'skip' && ui.game && ui.game.phase !== 'ended' && !botSeat(known)) {
+            s.reserved = false; s.token = null;
+            if (setSeat(known, 'ai')) toast(s.name + ' salió: un bot juega por ' + s.name + '.');
+          }
+          presence(); render();
+        }
+        h.spectators.delete(from); return;
+      }
       if (m.t === 'intent') {
         if (known === null || !h.started) { send(from, { t: 'reject', seq: m.seq, code: 'not-your-turn' }); return; }
         const action = Object.assign({}, m.action, { seat: known });
@@ -2837,13 +2900,23 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       if (h.closed) return;
       const now = Date.now();
       let changed = false;
-      h.seats.forEach((s) => { if (!s.host && !s.bot && s.connected && now - s.lastSeen > T(10000)) { s.connected = false; changed = true; } });
+      h.seats.forEach((s, i) => { if (!s.host && !botSeat(i) && s.connected && now - s.lastSeen > T(10000)) { s.connected = false; changed = true; } });
       if (changed) { presence(); render(); }
       if (h.started && ui.game && ui.game.phase !== 'ended') {
         const g = ui.game;
         h.seats.forEach((s, i) => {
+          if (opts.awayMode !== 'skip') {
+            // Desconectado más de 20 s: un bot juega por él hasta que vuelva (su lugar queda reservado).
+            if (s.host || botSeat(i) || s.connected) { s.awaySince = 0; return; }
+            if (!s.awaySince) s.awaySince = now;
+            if (now - s.awaySince > T(20000)) {
+              s.awaySince = 0; s.reserved = true;
+              if (setSeat(i, 'ai')) toast(s.name + ' se desconectó: un bot juega por ' + s.name + ' hasta que vuelva.');
+            }
+            return;
+          }
           const owes = i === g.current || g.pendingDiscard[i] || (g.offer && g.offer.responses[i] === 'pending');
-          if (s.host || s.bot || s.connected || !owes) { s.awaySince = 0; return; }
+          if (s.host || botSeat(i) || s.connected || !owes) { s.awaySince = 0; return; }
           if (!s.awaySince) s.awaySince = now;
           if (now - s.awaySince > T(60000)) {
             s.awaySince = now;
@@ -2911,6 +2984,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     g.intent = (action) => { const a = Object.assign({}, action); delete a.seat; g.seq++; toHost({ t: 'intent', seq: g.seq, action: a }); return g.seq; };
     g.leave = () => { if (!g.closed) toHost({ t: 'bye' }); g.closed = true; stop(); setTimeout(() => net.leave(), 200); };
     g.stop = stop;
+    g.rejoin = hello;
     return g;
   }
 
@@ -3013,7 +3087,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const net = await openNet(code, 'host');
     if (!net || net.error) { toast((net && net.error) || 'No se pudo reabrir la sala.', 'err'); return; }
     const h = makeHost(net, code, { name: g.players[0].name });
-    h.seats = g.players.map((p, i) => ({ name: p.name, token: null, peer: null, connected: i === 0 || p.kind === 'ai', lastSeen: Date.now(), host: i === 0, bot: i > 0 && p.kind === 'ai', level: p.aiLevel, awaySince: 0 }));
+    h.seats = g.players.map((p, i) => ({ name: p.name, token: null, peer: null, connected: i === 0 || p.kind === 'ai', lastSeen: Date.now(), host: i === 0, bot: false, reserved: false, level: p.aiLevel, awaySince: 0 }));
     h.started = true;
     ui.host = h;
     toast('Sala ' + code + ' reabierta: los invitados pueden volver a entrar con el mismo código.');
@@ -3056,7 +3130,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const code = roomCode(seed);
     const facts = { recon: false, skip: false, reconMs: null };
     ui.netSeed = seed;
-    ui.host = makeHost(hub.endpoint('host'), code, { name: 'Anfitrión IA', hostKind: 'ai' });
+    ui.host = makeHost(hub.endpoint('host'), code, { name: 'Anfitrión IA', hostKind: 'ai', awayMode: 'skip' });
     const tokens = ['tokenInvitadoUno1', 'tokenInvitadoDos2'];
     const guests = [];
     function botGuest(k, epId) {

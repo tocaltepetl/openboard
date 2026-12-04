@@ -52,6 +52,7 @@ Todas llevan `seat` (quién la hace). `r` = un recurso de `RESOURCES` y `Res` = 
 | `cancelTrade` | `offerId` | main | no |
 | `endTurn` | — | main (en `roadBuilding` no: se deshace `playRoads`) | **sí** |
 | `timeoutSkip` | `target: seat` | cualquiera salvo ended (solo lo emite el anfitrión) | **sí** |
+| `setSeatKind` | `target: seat, kind, aiLevel?, name?` | cualquiera salvo ended (solo el anfitrión o el dispositivo). En línea `kind` es `remote` o `ai` y no vale para el puesto 0; en local, `human` o `ai`. Cambia quién juega el puesto (y el nombre si llega); el evento `seat` solo lleva lo que trae la acción, para que repetir la partida dé el mismo registro. | **sí** |
 
 `ACTION_REVEALS` exporta esta tabla. La UI permite deshacer solo hasta la última acción que
 revela algo y solo en modo local (FR-022).

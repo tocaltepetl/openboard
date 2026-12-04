@@ -40,7 +40,7 @@
       steal: true, buildRoad: false, buildSettlement: false, buildCity: false, buyCard: true,
       playKnight: false, playRoads: false, playPlenty: false, playMonopoly: true, bankTrade: false,
       offerTrade: false, respondTrade: false, confirmTrade: true, cancelTrade: false,
-      endTurn: true, timeoutSkip: true,
+      endTurn: true, timeoutSkip: true, setSeatKind: true,
     };
 
     function CoreError(code, detail) {
@@ -919,6 +919,32 @@
     };
     // Salto por tiempo (solo lo emite el anfitrión en línea). Resuelve lo pendiente del puesto con
     // jugadas por defecto deterministas y termina su turno.
+    // Quién juega un lugar: un bot toma el lugar de quien se fue, o una persona (la misma u otra)
+    // se lo quita. Lo decide el anfitrión (o el dispositivo en partidas locales). No cambia reglas:
+    // solo «kind», «aiLevel» y, si llega, el nombre de quien entra.
+    H.setSeatKind = {
+      phases: ['setup', 'preRoll', 'discard', 'moveRobber', 'steal', 'main', 'roadBuilding'], hostOnly: true,
+      check(s, a) {
+        const t = a.target;
+        if (!isInt(t) || t < 0 || t >= nPlayers(s)) return 'bad-index';
+        const online = s.config.mode === 'online';
+        if (online && t === 0) return 'bad-action';
+        const person = online ? 'remote' : 'human';
+        if (a.kind !== 'ai' && a.kind !== person) return 'bad-action';
+        if (a.kind === 'ai' && a.aiLevel !== 'easy' && a.aiLevel !== 'normal') return 'bad-action';
+        if (a.name !== undefined && !cleanName(a.name)) return 'bad-action';
+        return null;
+      },
+      run(s, a, ev) {
+        const p = s.players[a.target];
+        p.kind = a.kind;
+        p.aiLevel = a.kind === 'ai' ? a.aiLevel : null;
+        // El evento solo lleva lo que trae la acción (así repetir la partida da el mismo registro).
+        const d = { target: a.target, kind: a.kind };
+        if (a.name !== undefined) { p.name = cleanName(a.name); d.name = p.name; }
+        ev.push(['seat', d]);
+      },
+    };
     H.timeoutSkip = {
       phases: ['setup', 'preRoll', 'discard', 'moveRobber', 'steal', 'main', 'roadBuilding'], hostOnly: true,
       check(s, a) {
@@ -1688,7 +1714,7 @@
           case 'intent': {
             if (!isInt(m.seq) || m.seq < 0) return bad;
             const a = m.action;
-            if (!isObj(a) || typeof a.type !== 'string' || ACTION_TYPES.indexOf(a.type) < 0 || a.type === 'timeoutSkip') return bad;
+            if (!isObj(a) || typeof a.type !== 'string' || ACTION_TYPES.indexOf(a.type) < 0 || H[a.type].hostOnly) return bad;
             if ('seat' in a) return bad;
             return ok({ t: 'intent', proto: PROTO, seq: m.seq, action: clone(a) });
           }
