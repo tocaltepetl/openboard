@@ -123,6 +123,7 @@ Game {
   phase:      Phase                   // véase abajo
   setup:      { step: 0..2N-1, need: "settlement"|"road", lastVertex: v|null } | null
   dice:       [d1, d2] | null         // última tirada
+  rolled:     bool                    // ya tiró este turno; decide a qué fase se vuelve
   pendingDiscard: { [seat]: int }     // cuánto debe descartar cada uno (fase discard)
   cardPlayedThisTurn: bool
   freeRoads:  0..2                    // fase roadBuilding
@@ -144,6 +145,8 @@ Game {
 ```text
 setup ──(2N poblados+caminos en serpiente)──► preRoll
 preRoll ──playCard(knight)──► moveRobber ──► steal? ──► preRoll (ya con carta jugada)
+preRoll ──playCard(roads)──► roadBuilding ──(2 caminos o sin opciones)──► preRoll
+preRoll ──playCard(plenty|monopoly)──► preRoll
 preRoll ──roll≠7──► (producción) ──► main
 preRoll ──roll=7──► discard? ──(todos descartaron)──► moveRobber ──► steal? ──► main
 main ──build/trade/bank/buyCard/playCard(…)──► main
@@ -156,6 +159,9 @@ cualquiera ──(jugador en turno con ≥ 10 PV)──► ended
 - `discard` se omite si nadie tiene más de 7 cartas.
 - `steal` se omite si no hay rivales con construcción junto a la casilla. Si hay uno solo, el robo
   es automático.
+- Después de `moveRobber`/`steal` y de `roadBuilding` se vuelve a `rolled ? main : preRoll`.
+  En `roadBuilding` no se puede terminar el turno: para desistir de la carta se deshace
+  (`playRoads` no revela nada).
 - La victoria solo se comprueba para el jugador en turno, después de cada acción suya (FR-017).
   Las cartas de punto ocultas cuentan.
 
@@ -181,7 +187,13 @@ localStorage["comarca-partida-v1"]  = SaveFile (partida propia en curso)
 localStorage["comarca-ajena-v1"]    = SaveFile (partida empezada desde un enlace ajeno, aparte)
 localStorage["comarca-tableros-v1"] = { v:1, boards: [{ name, board, updated }] }
 localStorage["comarca-prefs-v1"]    = { v:1, theme, reducedMotion, names, aiLevel, lastMode }
+localStorage["comarca-token-v1"]    = { v:1, token }    // 24 símbolos [A-Za-z0-9], crypto.getRandomValues
+localStorage["comarca-copia-v1"]    = { v:1, format:"comarca-copia", room, view }   // solo para ver
 ```
+
+Con `?net=local` el token va en `sessionStorage`, para que cada pestaña sea un jugador distinto.
+La copia del invitado **solo se puede ver** (tablero final y registro); no se retoma, porque la
+partida verdadera la guarda el anfitrión y la `View` no lleva semilla ni registro de acciones.
 
 El formato `SaveFile` está en [contracts/formats.md](./contracts/formats.md).
 

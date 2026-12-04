@@ -38,8 +38,8 @@ Firefox y Safari de los últimos 2 años) y Node ≥ 20 para las pruebas (local:
 1.5.x por CDN (unpkg), cargado bajo demanda. Sin PeerJS el juego funciona entero y el modo en
 línea cae a la sala de claude.ai o a `BroadcastChannel` (pruebas locales).
 
-**Storage**: `localStorage` con claves versionadas (`comarca-partida-v1`, `comarca-tableros-v1`,
-`comarca-prefs-v1`), siempre envuelto en `try`. Archivos `.json` con el mismo serializador. La
+**Storage**: `localStorage` con claves versionadas (`comarca-partida-v1`, `comarca-ajena-v1`,
+`comarca-tableros-v1`, `comarca-prefs-v1`, `comarca-token-v1`, `comarca-copia-v1`), siempre envuelto en `try`. Archivos `.json` con el mismo serializador. La
 URL lleva solo la semilla (`#v=1&s=K7PQ3M`).
 
 **Testing**: `node --test` (corredor de pruebas que trae Node, sin dependencias) en `tests/`.
@@ -93,6 +93,14 @@ información oculta, IA, red, prueba de humo) se resuelven en [research.md](./re
 **solo la semilla** para no revelar manos. La constitución no exige el estado en la URL y la
 guía cede ante la spec. La URL sí lleva versión (`v=1`).
 
+### Revisión de tareas contra la checklist de la guía (2026-12-03)
+
+Hecha antes de implementar (constitución, «Flujo de trabajo y calidad»). 9 de 11 casillas
+cumplen; 2 con desviación justificada (URL solo con semilla, FR-027; sin solitario puro, la
+spec lo sustituye por «contra la computadora»). Huecos cubiertos con tareas: reconexión
+probada de forma automática (T092a) y número de tecla visible junto a cada opción (T047).
+T097 repite la revisión sobre lo implementado.
+
 **Resultado del gate (antes de Fase 0): PASA**, sin violaciones.
 
 **Re-evaluación después de la Fase 1: PASA.** El modelo de datos y los contratos mantienen el
@@ -140,6 +148,10 @@ tests/
 ├── view.test.js        # Redacción: manos ajenas, mazo y generador ocultos
 ├── formats.test.js     # Ida y vuelta URL/.json/localStorage y migraciones
 ├── badinput.test.js    # Datos truncados, JSON roto y acciones fuera de rango
+├── purity.test.js      # core.js sin Math.random, Date, DOM, localStorage ni fetch
+├── perf.test.js        # Tiempos de apply, legalActions, decodeSave y aiDecide
+├── check-inline.js     # node --check del <script> dentro de index.html
+├── fixtures/           # Archivos de versiones anteriores para las migraciones
 ├── ai.test.js          # IA: solo jugadas legales; 1 000 partidas con ganador; determinismo
 └── smoke.sh            # chromium --headless --dump-dom 'index.html?humo=1'
 ```

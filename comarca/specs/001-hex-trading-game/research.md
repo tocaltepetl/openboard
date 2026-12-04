@@ -155,7 +155,7 @@ Alternativas.
   (3) `BroadcastChannel` con `?net=local` o en `file://` (pruebas en pestañas). Código de sala de
   4 caracteres del alfabeto sin ambiguos. Protocolo `proto: 1` (véase
   [contracts/net-protocol.md](./contracts/net-protocol.md)): los invitados mandan `hello`
-  (con un token de puesto guardado en `sessionStorage`/`localStorage`) e `intent` (una acción).
+  (con un token de puesto guardado en `localStorage["comarca-token-v1"]`, o en `sessionStorage` con `?net=local`) e `intent` (una acción).
   El anfitrión valida y aplica con el núcleo y manda `state` con la vista redactada de cada
   puesto cuando cambia (agrupado, ≤ 5/s) y cada 5 s como latido. Para reconectar, quien vuelve
   con el mismo token recupera su puesto y su mano (SC-007 < 10 s). Si un puesto lleva 60 s

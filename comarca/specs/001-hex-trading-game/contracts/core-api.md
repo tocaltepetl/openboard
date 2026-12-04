@@ -50,7 +50,7 @@ Todas llevan `seat` (quién la hace). `r` = un recurso de `RESOURCES` y `Res` = 
 | `respondTrade` | `offerId, answer: "accept"\|"reject"\|{counter:{give,get}}` | main (asiento ≠ en turno) | no |
 | `confirmTrade` | `offerId, with: seat` | main | **sí** |
 | `cancelTrade` | `offerId` | main | no |
-| `endTurn` | — | main, roadBuilding (renuncia a los caminos restantes) | **sí** |
+| `endTurn` | — | main (en `roadBuilding` no: se deshace `playRoads`) | **sí** |
 | `timeoutSkip` | `target: seat` | cualquiera salvo ended (solo lo emite el anfitrión) | **sí** |
 
 `ACTION_REVEALS` exporta esta tabla. La UI permite deshacer solo hasta la última acción que
@@ -94,4 +94,7 @@ pruebas y el protocolo de red.
 
 `encodeSave(saveObj) → string`, `decodeSave(text) → {ok, state, save, warnings} | {ok:false, error}`,
 `encodeUrl(seed) → "#v=1&s=K7PQ3M"`, `decodeUrl(hash) → {seed} | null`,
-`encodeBoardFile(board, name)`, `decodeBoardFile(text)`, `migrate(obj) → obj`.
+`encodeBoardFile(board, name)`, `decodeBoardFile(text)`, `encodeBoardLibrary(lib)`,
+`decodeBoardLibrary(text)`, `encodePrefs(prefs)`, `decodePrefs(text)`, `encodeCopy(view, room)`,
+`decodeCopy(text)`, `migrate(obj, format) → obj`. Tras `moveRobber`, `steal` y `roadBuilding`
+se vuelve a `state.rolled ? "main" : "preRoll"`.

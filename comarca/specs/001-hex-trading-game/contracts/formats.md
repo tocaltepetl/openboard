@@ -66,14 +66,31 @@ index.html#v=1&s=K7PQ3M&modo=diseñar    (opcional: abre el modo Diseñar)
 ## 4. Preferencias `localStorage["comarca-prefs-v1"]`
 
 `{ "v":1, "theme":"auto|light|dark", "names":[…], "aiLevel":"easy|normal", "lastMode":"local|ai|online" }`.
-Cada campo inválido se reemplaza por su valor por defecto.
+Cada campo inválido se reemplaza por su valor por defecto. Lo hace `decodePrefs(text)`, en el
+núcleo, para poder probarlo en Node.
 
 ## 5. Migraciones
 
-`migrations = { 1: null }` al inicio. Cada versión nueva `n` agrega `migrations[n-1] = obj → obj`
-y una prueba con un archivo de muestra de la versión anterior en `tests/fixtures/`.
+`migrate(obj, format)` mantiene una cadena por formato: `comarca-partida`, `comarca-tablero`,
+`comarca-tableros`, `comarca-prefs` y `comarca-copia`, cada una `{ 1: null }` al inicio. Todo
+`decode*` la llama antes de validar. Cada versión nueva `n` de un formato agrega
+`migrations[format][n-1] = obj → obj` y una prueba con un archivo de muestra de la versión
+anterior en `tests/fixtures/`.
+
+## 6. Datos del invitado en línea
+
+- `localStorage["comarca-token-v1"] = { "v":1, "token":"…" }`: 24 símbolos `[A-Za-z0-9]` hechos
+  con `crypto.getRandomValues`. Con `?net=local` va en `sessionStorage` (un jugador por pestaña).
+  Si falta o es inválido, se genera uno nuevo.
+- `localStorage["comarca-copia-v1"] = { "v":1, "format":"comarca-copia", "room":"K7PQ", "view":View }`:
+  la última vista que recibió el invitado cuando el anfitrión cerró la sala. **Solo se puede
+  ver** (tablero final y registro); no se retoma. `decodeCopy(text)` valida la forma
+  (`migrate`, `validateBoard` no estricto, rangos de la `View`) y nunca lanza.
 
 ## Propiedades que deben probarse
+
+- `decodePrefs(encodePrefs(p))` y `decodeBoardLibrary(encodeBoardLibrary(lib))` para cientos de
+  valores al azar; un campo o una entrada inválida no tumba el resto.
 
 - `decodeUrl(encodeUrl(s)).seed === s` para cientos de semillas al azar.
 - `decodeSave(encodeSave(x))` reproduce un estado idéntico (`JSON.stringify` igual) para cientos
