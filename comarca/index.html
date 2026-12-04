@@ -271,6 +271,8 @@ input[type=checkbox] { width: 22px; height: 22px; }
 .fan .mc:first-child { margin-left: 0; }
 .mc.guild, .fly-card.guild { background: radial-gradient(circle at 50% 50%, #e2b13c 0 22%, transparent 24%), linear-gradient(135deg, #1d3a6b, #2f5aa0); border-color: #0d1d3a; }
 .fly-card { position: fixed; z-index: 60; width: 22px; height: 31px; border-radius: 4px; border: 1.5px solid rgba(0,0,0,.6); pointer-events: none; box-shadow: 0 3px 8px rgba(0,0,0,.35); }
+.fly-card.face { width: 26px; height: 36px; background: var(--c); border-color: rgba(0,0,0,.55); display: grid; place-items: center; }
+.fly-card.face svg { width: 20px; height: 20px; }
 .fly-card.back { background: repeating-linear-gradient(45deg, #6b4f2a 0 4px, #7d5d33 4px 8px); }
 .pos-bl { left: 8px; bottom: 8px; }
 .pos-tl { left: 8px; top: 8px; }
@@ -776,6 +778,14 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     for (let k = prev.log; k < st.log.length; k++) {
       const e = st.log[k], d = e.data || {};
       if (e.kind === 'steal') { go(d.from, e.seat, 1, 'res'); left[d.from] += 1; left[e.seat] -= 1; }
+      // Compras: las cartas pagadas salen boca arriba (el costo es público) hacia lo construido o al banco.
+      if ((e.kind === 'build' || e.kind === 'buy') && d.paid) {
+        const res = [];
+        C.RESOURCES.forEach((r) => { for (let q = 0; q < (d.paid[r] || 0); q++) res.push(r); });
+        const to = e.kind === 'buy' ? 'bank' : { pt: d.kind === 'road' ? G.edges[d.at] : G.vertices[d.at] };
+        fl.push({ from: e.seat, to, n: res.length, kind: 'face', res, mine: e.seat === cur.me && !!cur.my });
+        left[e.seat] += res.length;
+      }
       if (e.kind === 'trade') { const a = total(d.give), b = total(d.get); go(e.seat, d.with, a, 'res'); go(d.with, e.seat, b, 'res'); left[e.seat] += a - b; left[d.with] += b - a; }
     }
     cur.guild.forEach((n, i) => { const dd = n - prev.guild[i]; if (dd > 0) go('bank', i, dd, 'guild'); if (dd < 0) go(i, 'board', -dd, 'guild'); });
@@ -791,12 +801,17 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     if (!list || !list.length) return;
     const wrap = $('#boardWrap'), wr = wrap.getBoundingClientRect();
     const at = (who) => {
-      if (who === 'bank' || who === 'board') return { x: wr.left + wr.width / 2, y: wr.top + wr.height / 2 };
+      if (who && who.pt) {
+        const svg = $('#board'), m = svg && svg.getScreenCTM();
+        if (m) { const p = svg.createSVGPoint(); p.x = who.pt.x; p.y = who.pt.y; const q = p.matrixTransform(m); return { x: q.x, y: q.y }; }
+      }
+      if (who === 'bank' || who === 'board' || (who && who.pt)) return { x: wr.left + wr.width / 2, y: wr.top + wr.height / 2 };
       const el = $('#seats .seat[data-pl="' + who + '"] .seat-cards');
       if (!el) return { x: wr.left + wr.width / 2, y: wr.top + wr.height / 2 };
       const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     };
     list.forEach((f, j) => {
+      if (f.kind === 'face') return flyFace(f, at(f.to), j);
       const a = at(f.from), b = at(f.to);
       for (let k = 0; k < Math.min(f.n, 6); k++) {
         const c = document.createElement('span');
@@ -811,6 +826,34 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         anim.onfinish = () => c.remove();
         setTimeout(() => c.remove(), 2500);
       }
+    });
+  }
+  // Cartas pagadas, boca arriba: aparecen en fila junto a quien paga (o salen de tus pilas), se
+  // quedan un momento para leerlas y vuelan a lo construido.
+  function flyFace(f, b, j) {
+    const seatEl = $('#seats .seat[data-pl="' + f.from + '"] .seat-cards');
+    const sr = seatEl ? seatEl.getBoundingClientRect() : $('#boardWrap').getBoundingClientRect();
+    const n = f.res.length, w = 30;
+    f.res.forEach((r, k) => {
+      const pile = f.mine && $('#handRes .res[data-r="' + r + '"]');
+      let a;
+      if (pile) { const pr = pile.getBoundingClientRect(); a = { x: pr.left + 16, y: pr.top + pr.height / 2 }; }
+      else a = { x: Math.min(Math.max(sr.left + sr.width / 2 + (k - (n - 1) / 2) * w, 20), innerWidth - 20), y: sr.top + sr.height / 2 + (sr.top < innerHeight / 2 ? 40 : -40) };
+      const c = document.createElement('span');
+      c.className = 'fly-card face';
+      c.style.cssText = 'left:' + a.x + 'px;top:' + a.y + 'px;--c:' + TILE_COLORS[r];
+      c.innerHTML = resIconSvg(r);
+      document.body.appendChild(c);
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const anim = c.animate([
+        { transform: 'translate(-50%, -50%) scale(.6)', opacity: 0 },
+        { transform: 'translate(-50%, -50%) scale(1.25)', opacity: 1, offset: .15 },
+        { transform: 'translate(-50%, -50%) scale(1.25)', opacity: 1, offset: .5 },
+        { transform: 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px)) scale(.55)', opacity: .9, offset: .92 },
+        { transform: 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px)) scale(.4)', opacity: 0 },
+      ], { duration: 1300, delay: j * 90 + k * 90, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+      anim.onfinish = () => c.remove();
+      setTimeout(() => c.remove(), 3500);
     });
   }
   // Cara de dado con puntos.
@@ -1362,7 +1405,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     } else veil.classList.add('hidden');
     const p = me !== null && me !== undefined ? st.players[me] : null;
     const hand = p && p.hand && !showVeil() ? p.hand : null;
-    $('#handRes').innerHTML = C.RESOURCES.map((r) => '<div class="res"' + (hand && ui.fx['my' + r] && ui.fx['my' + r].d > 0 ? fxAttr('my' + r, 700, 'fx-bump', true) : '') + ' style="background:' + TILE_COLORS[r] + '33">' + pileSvg(r, hand ? hand[r] : 0) + '<b>' + (hand ? hand[r] : '–') + '</b><span>' + TEXTOS.res[r] + '</span>' + (hand ? deltaBadge('my' + r) : '') + '</div>').join('');
+    $('#handRes').innerHTML = C.RESOURCES.map((r) => '<div class="res" data-r="' + r + '"' + (hand && ui.fx['my' + r] && ui.fx['my' + r].d > 0 ? fxAttr('my' + r, 700, 'fx-bump', true) : '') + ' style="background:' + TILE_COLORS[r] + '33">' + pileSvg(r, hand ? hand[r] : 0) + '<b>' + (hand ? hand[r] : '–') + '</b><span>' + TEXTOS.res[r] + '</span>' + (hand ? deltaBadge('my' + r) : '') + '</div>').join('');
     const bs = buttonState(st, me);
     const btnHtml = (id) => {
       const b = BTN.find((x) => x.id === id), s = bs[id];

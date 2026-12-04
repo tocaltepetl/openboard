@@ -84,3 +84,19 @@ test('missing() dice qué falta para la ciudad (US1-4) y targets() por tipo', ()
   assert.equal(C.targets(s, 0, 'robber').length, 18);
   assert.ok(!C.targets(s, 0, 'robber').includes(s.robber));
 });
+
+test('el registro dice qué se pagó al construir o comprar (y nada en lo gratis)', () => {
+  let s = withHand(mainState(3), 0, ALL);
+  put(s, 0, 'settlement', 20);
+  const last = (st) => st.log[st.log.length - 1];
+  s = play(s, { type: 'buildRoad', seat: 0, edge: G.vertices[20].edges[0] });
+  assert.deepEqual(s.log.filter((e) => e.kind === 'build').pop().data.paid, C.COSTS.road);
+  s = play(s, { type: 'buildCity', seat: 0, vertex: 20 });
+  assert.deepEqual(s.log.filter((e) => e.kind === 'build').pop().data.paid, C.COSTS.city);
+  s = play(s, { type: 'buyCard', seat: 0 });
+  assert.deepEqual(last(s).data.paid, C.COSTS.card);
+  // Colocación inicial: gratis, sin «paid».
+  const g = C.newGame({ seed: 'K7PQ3M', players: [0, 1, 2].map((i) => ({ name: 'J' + i, color: i, kind: 'human', aiLevel: null })), mode: 'local' });
+  const t = play(g, { type: 'placeSettlement', seat: 0, vertex: C.targets(g, 0, 'settlement')[0] });
+  assert.equal(t.log.filter((e) => e.kind === 'build').pop().data.paid, undefined);
+});

@@ -57,6 +57,7 @@ test('cuadrilla de caminos: 2 caminos gratis, o sin opciones; en preRoll vuelve 
   const e1 = G.vertices[20].edges[0];
   s = play(s, { type: 'buildRoad', seat: 0, edge: e1 });
   assert.equal(s.phase, 'roadBuilding');
+  assert.equal(s.log.filter((e) => e.kind === 'build').pop().data.paid, undefined);
   s = play(s, { type: 'buildRoad', seat: 0, edge: C.targets(s, 0, 'road')[0] });
   assert.equal(s.phase, 'preRoll');
   assert.equal(s.players[0].pieces.roads, 13);

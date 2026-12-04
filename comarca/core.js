@@ -665,11 +665,13 @@
         return null;
       },
       run(s, a, ev) {
-        if (s.phase === 'main') { pay(s, a.seat, COSTS.road); s.offer = null; }
+        const paid = s.phase === 'main';
+        if (paid) { pay(s, a.seat, COSTS.road); s.offer = null; }
         else s.freeRoads--;
         s.roads[a.edge] = a.seat;
         s.players[a.seat].pieces.roads--;
-        ev.push(['build', { kind: 'road', at: a.edge }]);
+        // «paid»: lo que se pagó (es público: el costo es fijo); falta en los caminos gratis.
+        ev.push(['build', paid ? { kind: 'road', at: a.edge, paid: clone(COSTS.road) } : { kind: 'road', at: a.edge }]);
         updateLongest(s, ev);
         if (s.phase === 'roadBuilding') finishRoadBuilding(s);
       },
@@ -691,7 +693,7 @@
         s.buildings[a.vertex] = { owner: a.seat, kind: 'settlement' };
         s.players[a.seat].pieces.settlements--;
         updatePorts(s, a.seat);
-        ev.push(['build', { kind: 'settlement', at: a.vertex }]);
+        ev.push(['build', { kind: 'settlement', at: a.vertex, paid: clone(COSTS.settlement) }]);
         updateLongest(s, ev);
       },
     };
@@ -711,7 +713,7 @@
         s.buildings[a.vertex] = { owner: a.seat, kind: 'city' };
         s.players[a.seat].pieces.cities--;
         s.players[a.seat].pieces.settlements++;
-        ev.push(['build', { kind: 'city', at: a.vertex }]);
+        ev.push(['build', { kind: 'city', at: a.vertex, paid: clone(COSTS.city) }]);
       },
     };
     H.buyCard = {
@@ -726,7 +728,7 @@
         s.offer = null;
         const c = s.deck.pop();
         s.players[a.seat].newCards[c]++;
-        ev.push(['buy', {}]);
+        ev.push(['buy', { paid: clone(COSTS.card) }]);
       },
     };
     function cardCheck(s, a, type) {
