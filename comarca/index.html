@@ -180,6 +180,17 @@ input[type=checkbox] { width: 22px; height: 22px; }
 #dlg { background: var(--panel); color: var(--ink); width: min(560px, 100%); max-height: 88vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px; box-shadow: var(--shadow); }
 @media (min-width: 600px) { #dlg { border-radius: 16px; } }
 #dlg h2 { margin-top: 0; font-size: 1.25rem; }
+.cardsbox { background: color-mix(in srgb, var(--ink) 6%, var(--panel)); border-radius: 10px; padding: 8px; margin: 6px 0 10px; }
+.cb-label { font-size: .8rem; font-weight: 700; margin: 2px 0 4px; }
+.cb-label small { font-weight: 400; color: var(--muted); }
+.minicards { display: flex; flex-wrap: wrap; gap: 3px; min-height: 34px; margin-bottom: 6px; }
+.mc { width: 22px; height: 31px; border-radius: 4px; background: var(--c); border: 1.5px solid rgba(0,0,0,.55); display: grid; place-items: center; box-shadow: 0 1px 2px rgba(0,0,0,.25); position: relative; }
+.mc svg { width: 16px; height: 16px; }
+.mc.out { opacity: .3; }
+.mc.out::after { content: ""; position: absolute; inset: 45% -2px auto; height: 2px; background: var(--danger); transform: rotate(-35deg); }
+.mc.empty { background: transparent; border: 1.5px dashed var(--muted); box-shadow: none; }
+.slots.full .mc { outline: 2px solid var(--ok); outline-offset: 1px; }
+.keyhelp { font-size: .78rem; margin: 4px 0; }
 .stepper { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 6px; margin: 4px 0; }
 .stepper .n { min-width: 2ch; text-align: center; font-weight: 700; }
 .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
@@ -1167,10 +1178,13 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   // ------------------------------------------------------------ Diálogos del juego
   // Tecla de cada recurso en los diálogos (letras, para no confundirlas con las cantidades).
   const RES_KEYS = { wood: 'M', brick: 'A', ore: 'E', wheat: 'J', sheep: 'O' };
-  const resKeys = (fn) => { const k = {}; C.RESOURCES.forEach((r) => { k[RES_KEYS[r]] = k[RES_KEYS[r].toLowerCase()] = () => fn(r); }); return k; };
+  // Letra: poner uno; Mayús+letra: quitar uno (si el diálogo lo permite).
+  const resKeys = (fn) => { const k = {}; C.RESOURCES.forEach((r) => { k[RES_KEYS[r].toLowerCase()] = () => fn(r); if (fn.dec) k['Shift+' + RES_KEYS[r]] = () => fn.dec(r); }); return k; };
   const resKbd = (r) => '<kbd aria-hidden="true">' + RES_KEYS[r] + '</kbd>';
   // Nombre del recurso con su tecla subrayada (pi<u>e</u>dra, pa<u>j</u>a).
   const resKeyName = (r) => { const w = TEXTOS.res[r], i = w.toLowerCase().indexOf(RES_KEYS[r].toLowerCase()); return '<span>' + (i < 0 ? esc(w) : esc(w.slice(0, i)) + '<u>' + esc(w[i]) + '</u>' + esc(w.slice(i + 1))) + '</span>'; };
+  // Carta pequeña de un recurso (para ver la mano y lo que se devuelve).
+  const miniCard = (r, cls) => '<span class="mc ' + (cls || '') + '" style="--c:' + TILE_COLORS[r] + '" title="' + TEXTOS.res[r] + '" aria-hidden="true">' + resIconSvg(r) + '</span>';
   function stepperRows(prefix, values, max, label) {
     return C.RESOURCES.map((r, i) => '<div class="stepper"><span class="row" style="gap:6px"><span style="width:28px;display:inline-block">' + resIconSvg(r) + '</span>' + resKeyName(r) + (label ? ' <small class="muted">' + esc(label(r)) + '</small>' : '') + '</span>' +
       '<button data-' + prefix + '-dec="' + r + '" aria-label="Quitar ' + TEXTOS.res[r] + '">−</button><span class="n" data-' + prefix + '-n="' + r + '">' + (values[r] || 0) + '</span>' +
@@ -1190,7 +1204,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       d.querySelector('[data-' + prefix + '-dec="' + r + '"]').onclick = () => { if (values[r] > 0) { values[r]--; upd(); } };
     });
     upd();
-    return (r) => { if ((values[r] || 0) < max(r)) { values[r] = (values[r] || 0) + 1; upd(); } };
+    const add = (r) => { if ((values[r] || 0) < max(r)) { values[r] = (values[r] || 0) + 1; upd(); } };
+    add.dec = (r) => { if (values[r] > 0) { values[r]--; upd(); } };
+    return add;
   }
   const nonZero = (o) => { const r = {}; for (const k in o) if (o[k] > 0) r[k] = o[k]; return r; };
   const total = (o) => Object.values(o).reduce((a, b) => a + (b || 0), 0);
@@ -1198,11 +1214,24 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function discardDialog() {
     const st = S(), me = meSeat();
     const need = st.pendingDiscard[me], hand = st.players[me].hand, sel = {};
-    openDialog('discard', '<h2 id="dlgTitle">Salió un 7: descarta ' + need + '</h2><p>' + esc(pname(st, me)) + ', tienes más de 7 cartas. Elige ' + need + ' para devolver al banco.</p>' + stepperRows('d', sel, (r) => hand[r], (r) => 'tienes ' + hand[r]) +
-      '<p id="dSum" aria-live="polite"></p><div class="row"><button class="primary" id="dOk" disabled>Descartar</button></div>', (d) => {
+    const have = total(hand);
+    openDialog('discard', '<h2 id="dlgTitle">Salió un 7: descarta ' + need + '</h2><p>' + esc(pname(st, me)) + ', tienes ' + have + ' cartas (más de 7). Elige ' + need + ' para devolver al banco.</p>' +
+      '<div class="cardsbox"><div class="cb-label">Tu mano <small>(' + have + ')</small></div><div id="dHand" class="minicards"></div>' +
+      '<div class="cb-label">A devolver <small id="dCount"></small></div><div id="dSlots" class="minicards slots"></div></div>' +
+      stepperRows('d', sel, (r) => hand[r], (r) => 'tienes ' + hand[r]) +
+      '<p class="muted keyhelp"><kbd>M</kbd> <kbd>A</kbd> <kbd>E</kbd> <kbd>J</kbd> <kbd>O</kbd> ponen una carta · <kbd>Mayús</kbd>+letra la quita</p>' +
+      '<p id="dSum" aria-live="polite" class="sr"></p><div class="row"><button class="primary" id="dOk" disabled>Descartar</button></div>', (d) => {
       const add = bindSteppers(d, 'd', sel, (r) => Math.min(hand[r], need - total(sel) + (sel[r] || 0)), () => {
-        $('#dSum').textContent = 'Elegidas ' + total(sel) + ' de ' + need + '.';
-        $('#dOk').disabled = total(sel) !== need;
+        const n = total(sel);
+        // Mano: las elegidas quedan tachadas; huecos de «a devolver» que se llenan como una barra.
+        $('#dHand').innerHTML = C.RESOURCES.map((r) => { let h = ''; for (let k = 0; k < hand[r]; k++) h += miniCard(r, k >= hand[r] - (sel[r] || 0) ? 'out' : ''); return h; }).join('');
+        const chosen = []; C.RESOURCES.forEach((r) => { for (let k = 0; k < (sel[r] || 0); k++) chosen.push(r); });
+        let slots = ''; for (let k = 0; k < need; k++) slots += k < chosen.length ? miniCard(chosen[k], 'in') : '<span class="mc empty" aria-hidden="true"></span>';
+        $('#dSlots').innerHTML = slots;
+        $('#dCount').textContent = '(' + n + ' de ' + need + ')';
+        $('#dSlots').classList.toggle('full', n === need);
+        $('#dSum').textContent = 'Elegidas ' + n + ' de ' + need + '.';
+        $('#dOk').disabled = n !== need;
       });
       ui.dlg.keys = resKeys(add);
       $('#dOk').onclick = () => { closeDialog(true); doAction({ type: 'discard', cards: nonZero(sel) }); };
@@ -1559,7 +1588,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const k = ev.key;
     if (ui.dlg) {
       if (k === 'Escape' && ui.dlg.closable) { ev.preventDefault(); closeDialog(); return; }
-      if (ui.dlg.keys && ui.dlg.keys[k] && !(ev.target && ev.target.tagName === 'BUTTON' && k === 'Enter')) { ev.preventDefault(); ui.dlg.keys[k](); }
+      const dk = k.length === 1 ? (ev.shiftKey && /[a-z]/i.test(k) ? 'Shift+' + k.toUpperCase() : k.toLowerCase()) : k;
+      const fnk = ui.dlg.keys && (ui.dlg.keys[dk] || ui.dlg.keys[k]);
+      if (fnk && !(ev.target && ev.target.tagName === 'BUTTON' && k === 'Enter')) { ev.preventDefault(); fnk(); }
       return;
     }
     if (ui.screen === 'home') { const b = { 1: '#btnLocal', 2: '#btnAi', 3: '#btnOnline', 4: '#btnDesign', 5: '#btnRules', 6: '#btnOpen' }[k]; if (b) { ev.preventDefault(); $(b).click(); } return; }
