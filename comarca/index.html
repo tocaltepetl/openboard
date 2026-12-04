@@ -182,8 +182,8 @@ input[type=checkbox] { width: 22px; height: 22px; }
 .dlg-min { float: right; margin: -4px -4px 6px 8px; min-height: 36px; padding: 4px 10px; font-size: .85rem; display: inline-flex; align-items: center; gap: 4px; }
 .dlg-min .dm-on, #dlgLayer.min .dlg-min .dm-off { display: none; }
 #dlgLayer.min .dlg-min .dm-on { display: inline; }
-#dlgLayer.min { background: transparent; pointer-events: none; }
-#dlgLayer.min #dlg { pointer-events: auto; max-height: none; overflow: hidden; padding: 8px 12px; box-shadow: 0 -4px 16px rgba(0,0,0,.3); border: 2px solid var(--focus); border-bottom: 0; }
+#dlgLayer.min { background: transparent; pointer-events: none; place-items: end center; }
+#dlgLayer.min #dlg { pointer-events: auto; max-height: none; overflow: hidden; padding: 8px 12px; width: auto; max-width: min(560px, 100%); border-radius: 16px 16px 0 0; box-shadow: 0 -4px 16px rgba(0,0,0,.3); border: 2px solid var(--focus); border-bottom: 0; }
 #dlgLayer.min #dlg > :not(h2):not(.dlg-min) { display: none; }
 #dlgLayer.min #dlg h2 { font-size: 1rem; margin: 6px 0; }
 #dlg { background: var(--panel); color: var(--ink); width: min(560px, 100%); max-height: 88vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px; box-shadow: var(--shadow); }
@@ -1582,30 +1582,65 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       ui.dlg.keys = keys;
     });
   }
+  // Banco con el mismo diseño que las ofertas: cada + de «Das» suma un lote según tu tasa
+  // (4:1, 3:1 o 2:1) y en «Recibes» eliges una carta por lote. Varios lotes = varios cambios.
   function bankDialog() {
     const st = S(), me = meSeat(), hand = st.players[me].hand;
-    let give = null, get = null;
-    const draw = () => {
-      openDialog('bank', '<h2 id="dlgTitle">Cambiar con el banco</h2>' + tradeBox('bk', hand) + '<p>' + (give ? 'Das ' + C.bankRate(st, me, give) + ' de ' + TEXTOS.res[give] + '. ¿Qué recibes?' : '¿Qué das? (se muestra tu tasa)') + '</p><div class="choices">' +
-        C.RESOURCES.map((r, i) => {
-          const rate = C.bankRate(st, me, r);
-          const dis = give ? (r === give || st.bank[r] < 1) : hand[r] < rate;
-          return '<button data-r="' + r + '"' + (dis ? ' disabled' : '') + '>' + resKbd(r) + resKeyName(r) + ' <small>' + (give ? 'banco: ' + st.bank[r] : rate + ':1 · tienes ' + hand[r]) + '</small></button>';
-        }).join('') + '</div><div class="row">' + (give ? '<button id="bBack" aria-keyshortcuts="Backspace">' + K('⌫') + 'Volver a elegir lo que das</button>' : '') + escBtn('id="bClose"', 'Cerrar') + '</div>', (d) => {
-        tradeBoxUpdate('bk', hand, give ? { [give]: C.bankRate(st, me, give) } : {}, {});
-        const choose = (r) => {
-          const b = d.querySelector('[data-r="' + r + '"]');
-          if (!b || b.disabled) return;
-          if (!give) { give = r; draw(); }
-          else { get = r; closeDialog(true); doAction({ type: 'bankTrade', give, get }); }
-        };
-        $$('[data-r]', d).forEach((b) => { b.onclick = () => choose(b.dataset.r); });
-        if ($('#bBack')) $('#bBack').onclick = () => { give = null; draw(); };
-        $('#bClose').onclick = () => closeDialog();
-        ui.dlg.keys = Object.assign(resKeys(choose), give ? { Backspace: () => $('#bBack').click() } : {});
+    const rate = (r) => C.bankRate(st, me, r);
+    const give = {}, get = {};
+    const lots = () => C.RESOURCES.reduce((a, r) => a + (give[r] || 0) / rate(r), 0);
+    openDialog('bank', '<h2 id="dlgTitle">Cambiar con el banco</h2>' + tradeBox('bk', hand) +
+      '<h3>Das <small class="muted">(cada + es un lote según tu tasa)</small></h3>' + stepperRows('a', give, (r) => hand[r] - rate(r) + 1, (r) => 'tienes ' + hand[r] + ' · ' + rate(r) + ':1') +
+      '<h3>Recibes <small class="muted">(1 por lote)</small></h3>' + stepperRows('b', get, () => 0, (r) => 'banco ' + st.bank[r]) +
+      '<p class="muted keyhelp"><kbd>M</kbd> <kbd>A</kbd> <kbd>E</kbd> <kbd>J</kbd> <kbd>O</kbd> suman un lote de lo que das · <kbd>Mayús</kbd>+letra lo quita</p>' +
+      '<p id="bErr" class="warn" aria-live="polite"></p><div class="row">' + okBtn('id="bOk"', 'Cambiar') + escBtn('id="bClose"', 'Cerrar') + '</div>', (d) => {
+      const q = (sel) => d.querySelector(sel);
+      const refresh = () => {
+        const n = lots(), got = total(get);
+        C.RESOURCES.forEach((r) => {
+          q('[data-a-n="' + r + '"]').textContent = give[r] || 0;
+          q('[data-a-inc="' + r + '"]').disabled = hand[r] - (give[r] || 0) < rate(r) || (get[r] || 0) > 0;
+          q('[data-a-dec="' + r + '"]').disabled = !(give[r] > 0);
+          q('[data-b-n="' + r + '"]').textContent = get[r] || 0;
+          q('[data-b-inc="' + r + '"]').disabled = got >= n || (get[r] || 0) >= st.bank[r] || (give[r] || 0) > 0;
+          q('[data-b-dec="' + r + '"]').disabled = !(get[r] > 0);
+        });
+        let msg = '';
+        if (!n) msg = 'Elige qué das (un lote es tu tasa: 4, 3 o 2 cartas).';
+        else if (got < n) msg = 'Elige ' + (n - got) + ' carta' + (n - got === 1 ? '' : 's') + ' más para recibir.';
+        $('#bErr').textContent = msg;
+        $('#bOk').disabled = !!msg;
+        $('#bOk').dataset.why = msg;
+        tradeBoxUpdate('bk', hand, give, get);
+      };
+      const addGive = (r) => { if (hand[r] - (give[r] || 0) >= rate(r) && !(get[r] > 0)) { give[r] = (give[r] || 0) + rate(r); refresh(); } };
+      addGive.dec = (r) => {
+        if (!(give[r] > 0)) return;
+        give[r] -= rate(r);
+        // Si sobran cartas por recibir, se quita la última elegida.
+        while (total(get) > lots()) { const last = C.RESOURCES.slice().reverse().find((x) => get[x] > 0); get[last]--; }
+        refresh();
+      };
+      C.RESOURCES.forEach((r) => {
+        q('[data-a-inc="' + r + '"]').onclick = () => addGive(r);
+        q('[data-a-dec="' + r + '"]').onclick = () => addGive.dec(r);
+        q('[data-b-inc="' + r + '"]').onclick = () => { if (total(get) < lots() && (get[r] || 0) < st.bank[r] && !(give[r] > 0)) { get[r] = (get[r] || 0) + 1; refresh(); } };
+        q('[data-b-dec="' + r + '"]').onclick = () => { if (get[r] > 0) { get[r]--; refresh(); } };
       });
-    };
-    draw();
+      $('#bOk').onclick = () => {
+        // Un cambio por lote: cada lote de lo que das por una carta de lo que recibes.
+        const gives = [], gets = [];
+        C.RESOURCES.forEach((r) => { for (let k = 0; k < (give[r] || 0) / rate(r); k++) gives.push(r); for (let k = 0; k < (get[r] || 0); k++) gets.push(r); });
+        closeDialog(true);
+        const acts = gives.map((g, k) => ({ type: 'bankTrade', give: g, get: gets[k] }));
+        // En línea el invitado manda una intención a la vez: el resto espera al estado nuevo.
+        if (isGuest()) { ui.guestQueue = acts.slice(1); doAction(acts[0]); return; }
+        for (const a of acts) if (!doAction(a)) break;
+      };
+      $('#bClose').onclick = () => closeDialog();
+      ui.dlg.keys = resKeys(addGive);
+      refresh();
+    });
   }
   function offerDialog(initial) {
     const st = S(), me = meSeat(), hand = st.players[me].hand;
@@ -2606,11 +2641,12 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       onLobby: (m) => renderLobby(m.players, false),
       onState: (v) => {
         ui.guestPending = 0;
+        if (ui.guestQueue && ui.guestQueue.length) { const next = ui.guestQueue.shift(); setTimeout(() => doAction(next), 0); }
         ui.guestView = v;
         if (ui.screen !== 'play') { ui.pick = null; ui.endSeen = false; show('play'); }
         render(); afterChange();
       },
-      onReject: (code) => { ui.guestPending = 0; toast(errText(code), 'err'); },
+      onReject: (code) => { ui.guestPending = 0; ui.guestQueue = []; toast(errText(code), 'err'); },
       onPresence: () => render(),
       onError: (code) => { toast(errText(code), 'err'); },
       onLost: () => { toast('Se perdió la conexión con el anfitrión. Reintentando…', 'err'); saveCopy(); },
