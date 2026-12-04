@@ -93,6 +93,16 @@ kbd, .key {
 #playersSide .pl { font-size: .9rem; }
 #playersSide .pl .stats b { max-width: none; }
 .pl.turn { border-color: var(--focus); }
+button.pl { font: inherit; font-size: .75rem; color: inherit; text-align: left; min-height: 44px; padding: 2px 6px; border: 2px solid transparent; border-radius: 10px; background: var(--panel); cursor: pointer; }
+button.pl.turn { border-color: var(--focus); }
+#playersSide button.pl { font-size: .9rem; }
+#playersSide button.pl { width: 100%; padding: 6px 8px; }
+#playersSide .pl .stats span { font-size: .85rem; }
+table.facts { border-collapse: collapse; width: 100%; font-size: .9rem; }
+table.facts th { text-align: left; font-weight: 600; padding: 4px 8px 4px 0; vertical-align: top; width: 38%; }
+#dlg h2[tabindex] { outline: none; }
+table.facts td { padding: 4px 0; }
+table.facts tr + tr { border-top: 1px dashed var(--line); }
 .badge { display: inline-grid; vertical-align: middle; flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; place-items: center; font-weight: 800; border: 2px solid #222; color: #111; }
 .pl .stats { display: flex; flex-direction: column; line-height: 1.15; }
 .pl .off { color: var(--danger); font-size: .75rem; }
@@ -514,6 +524,43 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     out += '<text x="' + X + '" y="' + f(y + (kind === 'city' ? .1 : .08)) + '" text-anchor="middle" font-size="' + (kind === 'city' ? .28 : .22) + '" font-weight="800" fill="#111">' + LETTERS[colorIdx] + '</text>';
     return '<g aria-label="' + esc(TEXTOS.build[kind]) + ' de ' + LETTERS[colorIdx] + '">' + out + '</g>';
   }
+  // Datos públicos de un jugador (y los ocultos solo si es quien mira el dispositivo).
+  function playerFacts(st, i, me) {
+    const p = st.players[i];
+    const mine = me === i && !!p.hand && !showVeil();
+    const sc = mine ? C.score(st, i) : C.publicScore(st, i);
+    const hand = p.hand ? Object.values(p.hand).reduce((a, b) => a + b, 0) : p.handCount;
+    const cards = p.cards ? C.CARD_TYPES.reduce((a, c) => a + p.cards[c] + p.newCards[c], 0) : (p.cardCount || 0);
+    return { mine, sc, points: sc.total, hand, cards, knights: p.played.knight, longest: st.longest.holder === i, army: st.army.holder === i };
+  }
+  function isOffline(i) {
+    return !!((ui.host && ui.host.offline(i)) || (ui.guest && ui.guest.presence && ui.guest.presence[i] && !ui.guest.presence[i].connected));
+  }
+  function playerDialog(i) {
+    const st = S(); if (!st) return;
+    const me = meSeat(), p = st.players[i], x = playerFacts(st, i, me), sc = x.sc;
+    const pl = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+    const row = (k, v) => '<tr><th scope="row">' + k + '</th><td>' + v + '</td></tr>';
+    let pts = row('Poblados', pl(sc.settlements, 'poblado', 'poblados') + ' → ' + sc.settlements) +
+      row('Ciudades', pl(sc.cities, 'ciudad', 'ciudades') + ' → ' + (2 * sc.cities)) +
+      row('🛤️ Título camino', x.longest ? 'sí → 2' : 'no') +
+      row('🛡️ Título guardia', x.army ? 'sí → 2' : 'no') +
+      row('Cartas de punto', x.mine ? pl(sc.vp, 'carta', 'cartas') + ' → ' + sc.vp + ' (solo tú las ves)' : 'escondidas hasta el final');
+    let hand = x.mine ? (x.hand ? resList(p.hand) : 'ninguna') : pl(x.hand, 'carta', 'cartas') + ' (ocultas)';
+    let cards = x.mine && p.cards ? C.CARD_TYPES.filter((c) => p.cards[c] + p.newCards[c] > 0).map((c) => TEXTOS.card[c] + ' ×' + (p.cards[c] + p.newCards[c])).join(', ') || 'ninguna' : pl(x.cards, 'carta', 'cartas') + ' sin jugar';
+    const road = C.longestFor(st, i);
+    openDialog('player', '<h2 id="dlgTitle" tabindex="-1" autofocus>' + badge(st, i) + ' ' + esc(p.name) + (i === me ? ' (tú)' : '') + '</h2>' +
+      '<p><b>' + pl(x.points, 'punto', 'puntos') + '</b>' + (x.mine ? '' : ' a la vista') + ' de ' + C.VP_TO_WIN + ' para ganar.</p>' +
+      '<table class="facts">' + pts + '</table><h3>Cartas</h3><table class="facts">' +
+      row('🂠 Recursos', esc(hand) + (x.hand > 7 ? ' · <span class="warn">si sale 7, descarta ' + Math.floor(x.hand / 2) + '</span>' : '')) +
+      row('📜 Gremio', esc(cards)) +
+      row('⚔ Alguaciles', String(x.knights) + (x.army ? '' : ' (el título pide ' + C.ARMY_MIN + '+)')) +
+      '</table><h3>Tablero</h3><table class="facts">' +
+      row('Camino más largo', pl(road, 'tramo', 'tramos') + (x.longest ? '' : ' (el título pide ' + C.LONGEST_MIN + '+)')) +
+      row('Piezas libres', pl(p.pieces.roads, 'camino', 'caminos') + ', ' + pl(p.pieces.settlements, 'poblado', 'poblados') + ', ' + pl(p.pieces.cities, 'ciudad', 'ciudades')) +
+      '</table>' + (isOffline(i) ? '<p class="warn">Desconectado.</p>' : '') +
+      '<div class="row" style="margin-top:12px"><button id="plClose" class="primary">Cerrar</button></div>', () => { $('#plClose').onclick = () => closeDialog(); });
+  }
   // Cara de dado con puntos.
   const DIE_PIPS = { 1: [[2, 2]], 2: [[1, 1], [3, 3]], 3: [[1, 1], [2, 2], [3, 3]], 4: [[1, 1], [3, 1], [1, 3], [3, 3]], 5: [[1, 1], [3, 1], [2, 2], [1, 3], [3, 3]], 6: [[1, 1], [3, 1], [1, 2], [3, 2], [1, 3], [3, 3]] };
   function dieSvg(n) {
@@ -850,20 +897,20 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     diceEl.innerHTML = fresh ? st.dice.map(dieSvg).join('') + '<span class="sum" aria-hidden="true">= ' + dsum + '</span>' : '';
     diceEl.setAttribute('aria-label', fresh ? 'Dados: ' + st.dice[0] + ' y ' + st.dice[1] + ', suma ' + dsum : 'Aún no se tiran los dados este turno');
     // Jugadores
-    const plHtml = st.players.map((p, i) => {
-      const known = !!p.hand;
-      const sc = (me === i && known && !showVeil()) ? C.score(st, i) : C.publicScore(st, i);
-      const handN = known ? Object.values(p.hand).reduce((a, b) => a + b, 0) : p.handCount;
-      const cardN = known && p.cards ? C.CARD_TYPES.reduce((a, c) => a + p.cards[c] + p.newCards[c], 0) : (p.cardCount || 0);
-      const t = [];
-      if (st.longest.holder === i) t.push('🛤️');
-      if (st.army.holder === i) t.push('🛡️');
-      const off = ui.host && ui.host.offline(i) ? '<span class="off">desconectado</span>' : (ui.guest && ui.guest.presence && ui.guest.presence[i] && !ui.guest.presence[i].connected ? '<span class="off">desconectado</span>' : '');
-      return '<div class="pl' + (i === cur && st.phase !== 'ended' ? ' turn' : '') + '" role="group" aria-label="' + esc(p.name + ', ' + sc.total + ' puntos, ' + handN + ' cartas de recursos, ' + cardN + ' de gremio') + '">' + badge(st, i) +
-        '<div class="stats"><b>' + esc(p.name) + (i === me ? ' (tú)' : '') + '</b><span><b style="display:inline">' + sc.total + '</b>★ ' + handN + '🂠 ' + cardN + '📜' + (p.played.knight ? ' ⚔' + p.played.knight : '') + t.join('') + '</span>' + off + '</div></div>';
-    }).join('');
-    $('#players').innerHTML = plHtml;
-    $('#playersSide').innerHTML = plHtml;
+    const chip = (i, long) => {
+      const p = st.players[i], x = playerFacts(st, i, me);
+      const off = isOffline(i) ? '<span class="off">desconectado</span>' : '';
+      const titles = (x.longest ? '🛤️' : '') + (x.army ? '🛡️' : '');
+      const line = long
+        ? '<span>' + x.points + ' punto' + (x.points === 1 ? '' : 's') + ' · ' + x.hand + ' carta' + (x.hand === 1 ? '' : 's') + ' de recursos · ' + x.cards + ' de gremio</span>' +
+          ((x.knights || x.longest || x.army) ? '<span>' + [x.knights ? x.knights + ' alguacil' + (x.knights === 1 ? '' : 'es') + ' jugado' + (x.knights === 1 ? '' : 's') : '', x.longest ? '🛤️ Camino más largo' : '', x.army ? '🛡️ Mayor guardia' : ''].filter(Boolean).join(' · ') + '</span>' : '')
+        : '<span><b style="display:inline">' + x.points + '</b>★ ' + x.hand + '🂠 ' + x.cards + '📜' + (x.knights ? ' ⚔' + x.knights : '') + titles + '</span>';
+      return '<button type="button" class="pl' + (i === cur && st.phase !== 'ended' ? ' turn' : '') + '" data-pl="' + i + '" aria-label="' + esc(p.name + ': ' + x.points + ' puntos, ' + x.hand + ' cartas de recursos, ' + x.cards + ' de gremio. Ver detalle') + '">' + badge(st, i) +
+        '<span class="stats"><b>' + esc(p.name) + (i === me ? ' (tú)' : '') + '</b>' + line + off + '</span></button>';
+    };
+    $('#players').innerHTML = st.players.map((p, i) => chip(i, false)).join('');
+    $('#playersSide').innerHTML = st.players.map((p, i) => chip(i, true)).join('');
+    $$('#players [data-pl], #playersSide [data-pl]').forEach((b) => { b.onclick = () => playerDialog(+b.dataset.pl); });
     // Tablero
     let targets = null;
     if (ui.pick && !showVeil()) targets = { kind: ui.pick.kind, list: ui.pick.list, focus: ui.pick.focus };
