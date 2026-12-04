@@ -621,6 +621,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   let prefs = C.decodePrefs(HUMO ? '' : store.get(KEYS.prefs) || '');
   function savePrefs() { if (!HUMO) store.set(KEYS.prefs, C.encodePrefs(prefs)); }
   function applyTheme() {
+    // En <html> también: si no, al desplazar más allá de una pantalla se ve el fondo claro de la raíz.
+    document.documentElement.dataset.theme = prefs.theme;
     document.body.dataset.theme = prefs.theme;
     document.documentElement.classList.toggle('reduce-motion', !!prefs.reducedMotion);
   }
