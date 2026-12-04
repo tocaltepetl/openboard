@@ -1699,7 +1699,7 @@
           }
           case 'lobby': {
             if (!Array.isArray(m.players) || m.players.length > 4) return bad;
-            const players = m.players.map((p) => ({ name: (isObj(p) && cleanName(p.name)) || '?', connected: !!(isObj(p) && p.connected) }));
+            const players = m.players.map((p) => ({ name: (isObj(p) && cleanName(p.name)) || '?', connected: !!(isObj(p) && p.connected), bot: isObj(p) && p.bot === true }));
             return ok({ t: 'lobby', proto: PROTO, players, config: isObj(m.config) ? m.config : {} });
           }
           case 'state': {

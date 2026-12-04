@@ -282,6 +282,10 @@ input[type=checkbox] { width: 22px; height: 22px; }
 .pos-tc { left: 50%; top: 8px; transform: translateX(-50%); }
 .pos-tr .seat-head { flex-direction: row-reverse; }
 #boardWrap { grid-row: 2; }
+#lobbyList { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 4px; }
+#lobbyList li { display: flex !important; flex-wrap: nowrap !important; align-items: center; gap: 6px; min-height: 44px; }
+#lobbyList li [data-unbot] { margin-left: auto; padding: 4px 10px; }
+#lobbyBots { align-items: center; gap: 6px; }
 #dbgBtn { position: absolute; left: 8px; top: calc(50% + 62px); z-index: 4; display: flex; flex-direction: column; align-items: center; padding: 2px 6px; background: #7a1f1f; color: #fff; border-color: #7a1f1f; }
 #dbgBtn kbd { font-size: .6rem; margin: 2px 0 0; color: inherit; border-color: currentColor; }
 body.dbg-force #boardWrap { outline: 3px dashed #c0392b; outline-offset: -3px; }
@@ -404,6 +408,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       <h3>Sala <span id="lobbyCode"></span></h3>
       <ul id="lobbyList"></ul>
       <p id="lobbyInfo" class="muted"></p>
+      <div id="lobbyBots" class="row hidden"><span>Agregar bot:</span><button type="button" id="botEasy">🤖 Fácil</button><button type="button" id="botNormal">🤖 Normal</button></div>
       <div class="row"><button id="btnStartNet" class="primary hidden">Empezar partida</button><button id="btnLeaveNet">Salir</button></div>
     </div>
     <p id="netInfo" class="muted" role="status"></p>
@@ -2703,8 +2708,19 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       peerSeat: new Map(), spectators: new Set(), onLobby: opts.onLobby || (() => {}),
     };
     const send = (peer, m) => net.sendTo(peer, msg(m));
-    const publicPlayers = () => h.seats.map((s) => ({ name: s.name, connected: s.connected }));
-    h.offline = (i) => h.started && h.seats[i] && !h.seats[i].host && !h.seats[i].connected;
+    const publicPlayers = () => h.seats.map((s) => ({ name: s.name, connected: s.connected, bot: !!s.bot }));
+    h.offline = (i) => h.started && h.seats[i] && !h.seats[i].host && !h.seats[i].bot && !h.seats[i].connected;
+    // Bots: los juega la IA en el navegador del anfitrión (no tienen conexión propia).
+    const BOT_NAMES = ['Robota Ana', 'Robot Beto', 'Robota Cleo'];
+    h.addBot = (level) => {
+      if (h.started || h.seats.length >= 4) return false;
+      const used = new Set(h.seats.map((x) => x.name));
+      const name = BOT_NAMES.find((n) => !used.has(n)) || ('Robot ' + h.seats.length);
+      h.seats.push({ name, token: null, peer: null, connected: true, lastSeen: Date.now(), host: false, bot: true, level: level === 'easy' ? 'easy' : 'normal', awaySince: 0 });
+      h.lobby();
+      return true;
+    };
+    h.removeBot = (i) => { if (h.started || !h.seats[i] || !h.seats[i].bot) return; h.seats.splice(i, 1); h.lobby(); };
     function stateFor(seat) { return msg({ t: 'state', rev: h.rev, view: C.view(ui.game, seat), last: [] }); }
     function pushState(force) {
       if (!h.started || !ui.game) return;
@@ -2733,8 +2749,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         if (!was) { presence(); render(); }
       }
       if (m.t === 'hello') {
-        let seat = h.seats.findIndex((s) => !s.host && s.token === m.token);
-        if (seat < 0 && h.started) seat = h.seats.findIndex((s) => !s.host && !s.token && s.name === m.name);
+        let seat = h.seats.findIndex((s) => !s.host && !s.bot && s.token === m.token);
+        if (seat < 0 && h.started) seat = h.seats.findIndex((s) => !s.host && !s.bot && !s.token && s.name === m.name);
         if (seat < 0 && !h.started) {
           if (h.seats.length >= 4) { send(from, { t: 'error', code: 'full' }); return; }
           h.seats.push({ name: m.name, token: m.token, peer: from, connected: true, lastSeen: Date.now(), host: false, awaySince: 0 });
@@ -2770,13 +2786,13 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       if (h.closed) return;
       const now = Date.now();
       let changed = false;
-      h.seats.forEach((s) => { if (!s.host && s.connected && now - s.lastSeen > T(10000)) { s.connected = false; changed = true; } });
+      h.seats.forEach((s) => { if (!s.host && !s.bot && s.connected && now - s.lastSeen > T(10000)) { s.connected = false; changed = true; } });
       if (changed) { presence(); render(); }
       if (h.started && ui.game && ui.game.phase !== 'ended') {
         const g = ui.game;
         h.seats.forEach((s, i) => {
           const owes = i === g.current || g.pendingDiscard[i] || (g.offer && g.offer.responses[i] === 'pending');
-          if (s.host || s.connected || !owes) { s.awaySince = 0; return; }
+          if (s.host || s.bot || s.connected || !owes) { s.awaySince = 0; return; }
           if (!s.awaySince) s.awaySince = now;
           if (now - s.awaySince > T(60000)) {
             s.awaySince = now;
@@ -2788,7 +2804,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     }, T(1000));
     h.beat = setInterval(() => { if (!h.closed) { if (h.started) { pushState(true); presence(); } else h.lobby(); } }, T(5000));
     h.start = (seed) => {
-      const players = h.seats.map((s, i) => ({ name: s.name, color: i, kind: s.host ? (opts.hostKind || 'human') : 'remote', aiLevel: s.host && opts.hostKind === 'ai' ? 'easy' : null }));
+      const players = h.seats.map((s, i) => ({ name: s.name, color: i, kind: s.host ? (opts.hostKind || 'human') : s.bot ? 'ai' : 'remote', aiLevel: s.host && opts.hostKind === 'ai' ? 'easy' : s.bot ? s.level : null }));
       const g = C.newGame({ seed, players, mode: 'online' });
       h.started = true;
       beginGame(g, HUMO ? KEYS.game : KEYS.game);
@@ -2863,10 +2879,14 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function renderLobby(players, isHost) {
     $('#onlineStart').classList.add('hidden');
     $('#lobby').classList.remove('hidden');
-    $('#lobbyList').innerHTML = players.map((p, i) => '<li>' + LETTERS[i] + ' · ' + esc(p.name) + (i === 0 ? ' (anfitrión)' : '') + (p.connected === false ? ' <span class="warn">desconectado</span>' : '') + '</li>').join('');
+    $('#lobbyList').innerHTML = players.map((p, i) => '<li class="row" style="gap:6px">' + LETTERS[i] + ' · ' + esc(p.name) + (i === 0 ? ' (anfitrión)' : '') +
+      (p.bot ? ' <small class="muted">🤖 bot' + (isHost && ui.host.seats[i] ? ' ' + (ui.host.seats[i].level === 'easy' ? 'fácil' : 'normal') : '') + '</small>' + (isHost ? '<button type="button" data-unbot="' + i + '" aria-label="Quitar a ' + esc(p.name) + '">Quitar</button>' : '') : '') +
+      (p.connected === false ? ' <span class="warn">desconectado</span>' : '') + '</li>').join('');
+    $('#lobbyBots').classList.toggle('hidden', !isHost || players.length >= 4);
+    $$('[data-unbot]').forEach((b) => { b.onclick = () => ui.host.removeBot(+b.dataset.unbot); });
     $('#btnStartNet').classList.toggle('hidden', !isHost);
     $('#btnStartNet').disabled = players.length < 3;
-    $('#lobbyInfo').textContent = isHost ? (players.length < 3 ? 'Comparte el código. Hacen falta de 3 a 4 jugadores.' : 'Listos para empezar.') : 'Esperando a que el anfitrión empiece.';
+    $('#lobbyInfo').textContent = isHost ? (players.length < 3 ? 'Comparte el código o agrega bots. Hacen falta de 3 a 4 jugadores.' : 'Listos para empezar.') : 'Esperando a que el anfitrión empiece.';
   }
   $('#btnHost').onclick = async () => {
     const name = netName();
@@ -2882,6 +2902,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     $('#netInfo').textContent = 'Sala abierta' + (net.kind === 'local' ? ' (prueba local en este navegador)' : '') + '.';
     renderLobby(ui.host.seats, true);
   };
+  $('#botEasy').onclick = () => { if (ui.host) ui.host.addBot('easy'); };
+  $('#botNormal').onclick = () => { if (ui.host) ui.host.addBot('normal'); };
   $('#btnStartNet').onclick = () => {
     if (!ui.host || ui.host.seats.length < 3) return;
     const go = () => ui.host.start(ui.netSeed);
@@ -2940,7 +2962,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const net = await openNet(code, 'host');
     if (!net || net.error) { toast((net && net.error) || 'No se pudo reabrir la sala.', 'err'); return; }
     const h = makeHost(net, code, { name: g.players[0].name });
-    h.seats = g.players.map((p, i) => ({ name: p.name, token: null, peer: null, connected: i === 0, lastSeen: Date.now(), host: i === 0, awaySince: 0 }));
+    h.seats = g.players.map((p, i) => ({ name: p.name, token: null, peer: null, connected: i === 0 || p.kind === 'ai', lastSeen: Date.now(), host: i === 0, bot: i > 0 && p.kind === 'ai', level: p.aiLevel, awaySince: 0 }));
     h.started = true;
     ui.host = h;
     toast('Sala ' + code + ' reabierta: los invitados pueden volver a entrar con el mismo código.');

@@ -96,6 +96,9 @@ test('parseNetMessage rechaza lo que no cumple el protocolo y nunca lanza', () =
   assert.ok(ok({ t: 'hello', name: 'Ana', token }).ok);
   assert.ok(ok({ t: 'intent', seq: 3, action: { type: 'roll' } }).ok);
   assert.ok(ok({ t: 'ping' }).ok);
+  // Sala: «bot» llega como booleano estricto (cualquier otra cosa es false).
+  const lob = ok({ t: 'lobby', players: [{ name: 'Ana', connected: true }, { name: 'Robot', connected: true, bot: true }, { name: 'Raro', connected: true, bot: 'sí' }], config: {} });
+  assert.deepEqual(lob.msg.players.map((p) => p.bot), [false, true, false]);
   assert.equal(C.parseNetMessage({ t: 'ping', proto: 2 }).error, 'proto');
   for (const m of [
     { t: 'nada' }, { t: 'hello', name: '', token }, { t: 'hello', name: 'x'.repeat(21), token },

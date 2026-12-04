@@ -27,7 +27,7 @@ Todos son objetos JSON con `{ t, proto: 1, ... }`. Tamaño máximo aceptado: 64 
 | `t` | Campos | Notas |
 |---|---|---|
 | `welcome` | `seat` (o `null` para espectador), `room`, `players` (lista pública) | |
-| `lobby` | `players`, `config` | Antes de empezar. |
+| `lobby` | `players` (`name`, `connected`, `bot`), `config` | Antes de empezar. `bot: true` marca un puesto que juega la IA en el navegador del anfitrión. |
 | `state` | `rev` (int, crece), `view` (`view(state, seat)`), `last` (eventos nuevos redactados) | Solo cuando cambia, agrupado a ≤ 5/s, y además cada 5 s como latido. El invitado descarta `rev` ≤ el último recibido. **No** incluye la semilla ni `rng` hasta `ended`. |
 | `reject` | `seq`, `code` (ErrorCode) | El invitado muestra un toast. Su vista no cambia. |
 | `presence` | `seats: [{connected, name}]` | |
