@@ -182,8 +182,9 @@ input[type=checkbox] { width: 22px; height: 22px; }
 .dlg-min { float: right; margin: -4px -4px 6px 8px; min-height: 36px; padding: 4px 10px; font-size: .85rem; display: inline-flex; align-items: center; gap: 4px; }
 .dlg-min .dm-on, #dlgLayer.min .dlg-min .dm-off { display: none; }
 #dlgLayer.min .dlg-min .dm-on { display: inline; }
-#dlgLayer.min { background: transparent; pointer-events: none; place-items: end center; }
-#dlgLayer.min #dlg { pointer-events: auto; max-height: none; overflow: hidden; padding: 8px 12px; width: auto; max-width: min(560px, 100%); border-radius: 16px 16px 0 0; box-shadow: 0 -4px 16px rgba(0,0,0,.3); border: 2px solid var(--focus); border-bottom: 0; }
+#dlgLayer.min { background: transparent; pointer-events: none; place-items: end center; z-index: 30; }
+#dlgLayer.min #dlg { pointer-events: auto; max-height: none; overflow: hidden; padding: 8px 12px; width: auto; max-width: min(560px, calc(100% - 16px)); border-radius: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.35); border: 2px solid var(--focus); margin-bottom: 8px; }
+@media (max-width: 899px) { #dlgLayer.min #dlg { margin-bottom: 60px; } }
 #dlgLayer.min #dlg > :not(h2):not(.dlg-min) { display: none; }
 #dlgLayer.min #dlg h2 { font-size: 1rem; margin: 6px 0; }
 #dlg { background: var(--panel); color: var(--ink); width: min(560px, 100%); max-height: 88vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px; box-shadow: var(--shadow); }
@@ -224,12 +225,23 @@ input[type=checkbox] { width: 22px; height: 22px; }
 .pile.empty svg { opacity: .45; }
 [data-fx="fx-bump"] { animation: fxBump .7s cubic-bezier(.2,1.6,.4,1); }
 @keyframes fxBump { 30% { transform: scale(1.15); } }
-.art { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 2px; }
+/* Botón de acción: el dibujo a la izquierda ocupa dos filas (nombre arriba, costo o nota abajo), como en los recursos. */
+#handBtns button { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 3px; padding-left: 2px; padding-right: 2px; align-items: center; align-content: center; justify-items: start; text-align: left; }
+#handBtns button > * { grid-column: 2; }
+#handBtns button > .ico { grid-column: 1; grid-row: 1 / span 3; position: relative; display: block; padding: 5px 0 0 3px; }
+#handBtns .ico .act-ico { display: block; }
+/* La tecla va como insignia en la esquina del dibujo, para dejar el ancho al nombre. */
+#handBtns .ico kbd { position: absolute; left: -2px; top: -1px; margin: 0; min-width: 1.3em; padding: 0 .2em; font-size: .58rem; line-height: 1.35; background: var(--panel); }
+#handBtns button.primary .ico kbd { background: transparent; }
+#handBtns .bt { max-width: 100%; font-size: .76rem; letter-spacing: -.015em; }
+#handBtns button.primary .bt { font-size: .72rem; font-weight: 700; letter-spacing: -.03em; }
+#handBtns .cost { justify-content: flex-start; margin: 2px 0 0; }
 .act-ico { width: 22px; height: 22px; flex: none; filter: drop-shadow(0 1px 0 rgba(0,0,0,.15)); }
 #handBtns button.off .act-ico { opacity: .45; filter: grayscale(.6); }
 @media (max-width: 599px) {
-  .art { gap: 2px; }
-  .act-ico { width: 18px; height: 18px; }
+  #handBtns button { column-gap: 2px; padding: 2px 2px 2px 1px; }
+  #handBtns button > .ico { padding: 5px 0 0 3px; }
+  .act-ico { width: 20px; height: 20px; }
   #handBtns .cost { gap: 1px; }
   #handBtns .cost .mc { width: 9px; height: 13px; }
 }
@@ -1024,7 +1036,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const canPeek = ui.screen === 'play' && !['veil', 'menu', 'link', 'text', 'closed'].includes(kind);
     d.innerHTML = (canPeek ? '<button class="dlg-min" aria-keyshortcuts="V" aria-label="Minimizar y ver el tablero">' + K('V') + '<span class="dm-off">👁 Ver tablero</span><span class="dm-on">Volver al diálogo</span></button>' : '') + html;
     ui.dlgMin = false;
-    $('#dlgLayer').classList.remove('hidden', 'min');
+    $('#dlgLayer').classList.remove('hidden', 'min'); $('#dlgLayer').style.cssText = '';
     if (canPeek) d.querySelector('.dlg-min').onclick = () => toggleDlgMin();
     document.body.classList.add('dlg-open');
     if (mount) mount(d);
@@ -1035,9 +1047,17 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const first = d.querySelector('[autofocus]') || (pb && !pb.disabled ? pb : null) || title || d.querySelector('button:not([disabled]), input, select');
     if (first) first.focus({ preventScroll: first === title });
   }
+  // Minimizado, el diálogo queda dentro del tablero (abajo al centro), no sobre el panel.
+  function placeMinDlg() {
+    const L = $('#dlgLayer'), w = $('#boardWrap');
+    if (!ui.dlgMin || !w || ui.screen !== 'play') { L.style.cssText = ''; return; }
+    const r = w.getBoundingClientRect();
+    L.style.cssText = 'inset:auto;top:' + r.top + 'px;left:' + r.left + 'px;width:' + r.width + 'px;height:' + r.height + 'px;';
+  }
   function toggleDlgMin(force) {
     ui.dlgMin = force !== undefined ? force : !ui.dlgMin;
     $('#dlgLayer').classList.toggle('min', ui.dlgMin);
+    placeMinDlg();
     const b = $('#dlg .dlg-min');
     if (b) { b.setAttribute('aria-label', ui.dlgMin ? 'Volver al diálogo' : 'Minimizar y ver el tablero'); b.focus(); }
   }
@@ -1045,7 +1065,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const cb = ui.dlg && ui.dlg.onClose;
     ui.dlg = null;
     ui.dlgMin = false;
-    $('#dlgLayer').classList.remove('min');
+    $('#dlgLayer').classList.remove('min'); $('#dlgLayer').style.cssText = '';
     $('#dlgLayer').classList.add('hidden');
     document.body.classList.remove('dlg-open');
     $('#dlg').innerHTML = '';
@@ -1341,9 +1361,10 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       const b = BTN.find((x) => x.id === id), s = bs[id];
       const primary = id === 'end' && s.on && !bs.roll.on;
       const cls = ((primary ? 'primary' : '') + (s.on ? '' : ' off')).trim();
-      const cost = '<span class="art">' + actIcon(id, me !== null && me !== undefined ? PLAYER_COLORS[st.players[me].color] : '#999') + (b.cost && hand && st.phase !== 'roadBuilding' ? costCards(b.cost, hand) : '') + '</span>';
+      const icon = actIcon(id, me !== null && me !== undefined ? PLAYER_COLORS[st.players[me].color] : '#999');
+      const cost = b.cost && hand && st.phase !== 'roadBuilding' ? costCards(b.cost, hand) : '';
       const label = b.cost ? b.label + ': cuesta ' + resList(C.COSTS[b.cost]) + (s.note ? '; ' + s.note : '') : b.label + (s.note ? ': ' + s.note : '');
-      return '<button data-act="' + b.id + '"' + (s.on ? '' : ' aria-disabled="true"') + (cls ? ' class="' + cls + '"' : '') + ' aria-keyshortcuts="' + b.key + '" aria-label="' + esc(label) + '"><kbd>' + b.key + '</kbd>' + b.label + cost + (s.note ? '<small>' + esc(s.note) + '</small>' : '') + '</button>';
+      return '<button data-act="' + b.id + '"' + (s.on ? '' : ' aria-disabled="true"') + (cls ? ' class="' + cls + '"' : '') + ' aria-keyshortcuts="' + b.key + '" aria-label="' + esc(label) + '"><span class="ico">' + icon + '<kbd>' + b.key + '</kbd></span><span class="bt">' + b.label + '</span>' + cost + (s.note ? '<small>' + esc(s.note) + '</small>' : '') + '</button>';
     };
     $('#handBtns').innerHTML = BTN_GROUPS.map((g) => '<div class="grp" role="group" aria-label="' + g.label + '" style="--n:' + g.ids.length + '"><h4 aria-hidden="true">' + g.label + '</h4>' + g.ids.map(btnHtml).join('') + '</div>').join('');
     $$('#handBtns button').forEach((btn) => { btn.onclick = () => panelAction(btn.dataset.act); });
@@ -2805,7 +2826,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
 
   // ------------------------------------------------------------ Arranque
   applyTheme();
-  window.addEventListener('resize', () => { if (ui.screen === 'play') render(); });
+  window.addEventListener('resize', () => { if (ui.screen === 'play') render(); placeMinDlg(); });
   $('#rollBtn').onclick = () => panelAction('roll');
   $$('.logMode').forEach((b) => { b.onclick = cycleLogMode; });
   $('#tUndo').onclick = () => panelAction('undo');
