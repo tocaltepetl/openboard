@@ -62,6 +62,9 @@
   h2:first-child { margin-top: 0; }
   button { font: inherit; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 7px; padding: 6px 10px; cursor: pointer; }
   button:hover { border-color: var(--hover); }
+  /* Tecla de atajo dentro del botón; con CSS para que sobreviva a los cambios de texto del botón. */
+  button[data-key]::after { content: attr(data-key); margin-left: 6px; padding: 0 4px; border: 1px solid currentColor; border-radius: 4px; font-size: .78em; opacity: .6; }
+  @media (hover: none) { button[data-key]::after { display: none; } }
   button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   button:disabled { opacity: .45; cursor: default; }
   button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
@@ -297,10 +300,10 @@
       <div><span id="gameClock" title="Tiempo pensando la solución" hidden></span><div id="gameTitle"></div><div id="gameSub"></div></div>
       <div id="gameBtns">
         <button id="gameRetry" title="Devuelve los robots a donde estaban al empezar este objetivo">Reintentar</button>
-        <button id="gameBack" title="Deshace el último movimiento (Z)">↶ Atrás</button>
-        <button id="gameShow" title="Vuelve al inicio del objetivo y reproduce la solución más corta (B)">Ver solución</button>
-        <button id="gameExplore" title="Prueba otras rutas desde el inicio del objetivo; no cambia el resultado (E)">Explorar otras</button>
-        <button id="gameReplay" title="Reproduce la solución óptima desde el inicio del objetivo; luego los robots vuelven a donde los dejaste (B)">▶ Ver la óptima</button>
+        <button id="gameBack" data-key="Z" title="Deshace el último movimiento (Z)">↶ Atrás</button>
+        <button id="gameShow" data-key="B" title="Vuelve al inicio del objetivo y reproduce la solución más corta (B)">Ver solución</button>
+        <button id="gameExplore" data-key="E" title="Prueba otras rutas desde el inicio del objetivo; no cambia el resultado (E)">Explorar otras</button>
+        <button id="gameReplay" data-key="B" title="Reproduce la solución óptima desde el inicio del objetivo; luego los robots vuelven a donde los dejaste (B)">▶ Ver la óptima</button>
         <button id="bidDone" class="primary" title="Termina las apuestas sin esperar al reloj">¡A demostrar!</button>
         <button id="demoFail" title="El jugador que demuestra se rinde: pasa el turno al siguiente">No lo logré</button>
         <button id="gameNext" class="primary" title="Espacio, cuando ya está resuelto">Siguiente</button>
@@ -1720,6 +1723,7 @@
     const showSol = (g.revealed || g.solved) && opt != null;
     $('#gameSol').classList.toggle('on', showSol);
     if (showSol) $('#gameSol').innerHTML = 'Solución óptima: ' + s.moves.map((m) => `<span style="color:${C.ROBOTS[m.robot].hex};font-weight:700">●${DIR_ARROW[m.dir]}</span>`).join(' ');
+    if (g.solved && !ex) $('#gameNext').dataset.key = 'Espacio'; else delete $('#gameNext').dataset.key; // espacio sólo avanza ya resuelto
     $('#gameNext').textContent = g.solved ? (g.i + 1 < g.deck.length ? 'Siguiente objetivo' : 'Ver resultado') : g.multi ? 'Nadie lo ve' : 'Saltar';
     $('#gameEnd').textContent = 'Terminar';
     gameAlerts(); syncArrows();
