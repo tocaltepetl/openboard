@@ -1611,7 +1611,7 @@
         return { ok: true, state, save, warnings, snapshotOk };
       } catch (e) { return { ok: false, error: 'bad-shape' }; }
     }
-    const PREFS_DEFAULT = { v: 1, theme: 'auto', reducedMotion: false, names: [], aiLevel: 'normal', lastMode: 'local', logMode: 'table' };
+    const PREFS_DEFAULT = { v: 1, theme: 'auto', reducedMotion: false, names: [], aiLevel: 'normal', lastMode: 'local', logMode: 'table', hideStats: false };
     function encodePrefs(p) {
       const d = decodePrefs(JSON.stringify(Object.assign({ v: 1 }, p || {})));
       return JSON.stringify(d);
@@ -1632,6 +1632,8 @@
         if (['local', 'ai', 'online'].indexOf(o.lastMode) >= 0) out.lastMode = o.lastMode;
         // Registro: «table» (turno actual y anterior), «full» (todo) o «none» (solo avisos).
         if (['table', 'full', 'none'].indexOf(o.logMode) >= 0) out.logMode = o.logMode;
+        // Rivales «de memoria»: la interfaz no muestra sus puntos, cartas ni estilo.
+        if (typeof o.hideStats === 'boolean') out.hideStats = o.hideStats;
       } catch (e) { /* valores por defecto */ }
       return out;
     }

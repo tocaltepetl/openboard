@@ -398,6 +398,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       <div class="col" style="gap:2px"><div class="row"><span>Registro:</span>
         <button type="button" data-log="table" aria-pressed="true">Mesa</button><button type="button" data-log="full" aria-pressed="false">Completo</button><button type="button" data-log="none" aria-pressed="false">Sin registro</button>
       </div><small class="muted" id="logHelp"></small></div>
+      <div class="col" style="gap:2px"><div class="row"><span>Rivales:</span>
+        <button type="button" data-stats="show" aria-pressed="true">A la vista</button><button type="button" data-stats="hide" aria-pressed="false">De memoria</button>
+      </div><small class="muted" id="statsHelp"></small></div>
       <label class="col">Semilla del tablero y del azar
         <span class="row"><input id="seedIn" maxlength="8" style="text-transform:uppercase; width: 9em"> <button type="button" id="seedNew">Otra</button></span>
       </label>
@@ -715,8 +718,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   }
   function titleTag(kind, n, held, long) {
     const name = TEXTOS.title[kind];
-    const what = kind === 'longest' ? n + ' tramo' + (n === 1 ? '' : 's') : n + ' alguacil' + (n === 1 ? '' : 'es');
-    return '<span class="ttag' + (held ? ' held' : '') + '" title="' + esc(name + (held ? ' (+2 puntos)' : '') + ': ' + what) + '">' + TITLE_ICON[kind] + '<b>' + n + '</b>' +
+    if (n === null && !held) return '';
+    const what = n === null ? 'cuéntalo tú' : kind === 'longest' ? n + ' tramo' + (n === 1 ? '' : 's') : n + ' alguacil' + (n === 1 ? '' : 'es');
+    return '<span class="ttag' + (held ? ' held' : '') + '" title="' + esc(name + (held ? ' (+2 puntos)' : '') + ': ' + what) + '">' + TITLE_ICON[kind] + (n === null ? '' : '<b>' + n + '</b>') +
       (long && held ? '<span>' + name + '</span>' : '') + (held ? '<em>+2★</em>' : '') + '</span>';
   }
   // Estilo de juego de un bot ('' si lo juega una persona).
@@ -724,10 +728,10 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     return st.players[i].kind === 'ai' ? TEXTOS.style[C.aiStyle(st, i)] : null;
   }
   function styleIcon(st, i) {
-    const t = botStyle(st, i);
+    const t = veiled(st, i, meSeat()) ? null : botStyle(st, i);
     return t ? ' <span class="bot-style" title="Bot de ' + t[1].toLowerCase() + ': ' + t[2] + '" aria-hidden="true">' + t[0] + '</span>' : '';
   }
-  const styleSay = (st, i) => { const t = botStyle(st, i); return t ? ', bot de ' + t[1].toLowerCase() : ''; };
+  const styleSay = (st, i) => { const t = veiled(st, i, meSeat()) ? null : botStyle(st, i); return t ? ', bot de ' + t[1].toLowerCase() : ''; };
   // Asientos alrededor del tablero: quien mira abajo a la izquierda, los rivales arriba en orden de turno.
   function renderSeats(st, me) {
     const n = st.players.length, base = me !== null && me !== undefined ? me : 0;
@@ -736,10 +740,11 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     $('#seats').className = 'n' + n;
     $('#seats').innerHTML = st.players.map((p, i) => {
       const x = playerFacts(st, i, me), pos = spots[(i - base + n) % n], tf = titleFacts(st, i);
-      return '<button type="button" class="seat pos-' + pos + (i === st.current && st.phase !== 'ended' ? ' turn' : '') + '"' + fxAttr('turn' + i, 1200, 'fx-turn', true) + ' data-pl="' + i + '" aria-label="' + esc(p.name + styleSay(st, i) + ': ' + x.points + ' puntos, ' + x.hand + ' cartas de recursos, ' + x.cards + ' de gremio' + (tf.longest ? ', tiene el Camino más largo' : '') + (tf.army ? ', tiene la Mayor guardia' : '') + '. Ver detalle') + '">' +
-        '<span class="seat-head">' + badge(st, i) + '<b>' + esc(p.name) + '</b>' + styleIcon(st, i) + '<span class="pts">' + x.points + '★</span></span>' +
-        '<span class="seat-cards" aria-hidden="true">' + fan(x.hand, 'back') + '<b>' + x.hand + '</b>' + (x.cards ? fan(x.cards, 'guild') + '<b>' + x.cards + '</b>' : '') + '</span>' +
-        (st.phase !== 'setup' ? '<span class="seat-titles" aria-hidden="true">' + titleTag('longest', tf.roadLen, tf.longest) + titleTag('army', tf.knights, tf.army) + '</span>' : '') +
+      const facts = x.veil ? '' : ': ' + x.points + ' puntos, ' + x.hand + ' cartas de recursos, ' + x.cards + ' de gremio';
+      return '<button type="button" class="seat pos-' + pos + (i === st.current && st.phase !== 'ended' ? ' turn' : '') + '"' + fxAttr('turn' + i, 1200, 'fx-turn', true) + ' data-pl="' + i + '" aria-label="' + esc(p.name + styleSay(st, i) + facts + (tf.longest ? ', tiene el Camino más largo' : '') + (tf.army ? ', tiene la Mayor guardia' : '') + '. Ver detalle') + '">' +
+        '<span class="seat-head">' + badge(st, i) + '<b>' + esc(p.name) + '</b>' + styleIcon(st, i) + (x.veil ? '' : '<span class="pts">' + x.points + '★</span>') + '</span>' +
+        (x.veil ? '' : '<span class="seat-cards" aria-hidden="true">' + fan(x.hand, 'back') + '<b>' + x.hand + '</b>' + (x.cards ? fan(x.cards, 'guild') + '<b>' + x.cards + '</b>' : '') + '</span>') +
+        (st.phase !== 'setup' ? '<span class="seat-titles" aria-hidden="true">' + titleTag('longest', x.veil ? null : tf.roadLen, tf.longest) + titleTag('army', x.veil ? null : tf.knights, tf.army) + '</span>' : '') +
         deltaBadge('hand' + i) + '</button>';
     }).join('');
     $$('#seats .seat').forEach((b) => { b.onclick = () => playerDialog(+b.dataset.pl); });
@@ -751,7 +756,21 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const sc = mine ? C.score(st, i) : C.publicScore(st, i);
     const hand = p.hand ? Object.values(p.hand).reduce((a, b) => a + b, 0) : p.handCount;
     const cards = p.cards ? C.CARD_TYPES.reduce((a, c) => a + p.cards[c] + p.newCards[c], 0) : (p.cardCount || 0);
-    return { mine, sc, points: sc.total, hand, cards, knights: p.played.knight, longest: st.longest.holder === i, army: st.army.holder === i };
+    return { mine, sc, points: sc.total, hand, cards, knights: p.played.knight, longest: st.longest.holder === i, army: st.army.holder === i, veil: veiled(st, i, me) };
+  }
+  // Rivales «de memoria» (preferencia): no se muestran sus puntos, cartas, alguaciles, tramos ni
+  // estilo; hay que seguir la partida para saberlos. Los títulos sí, como las cartas sobre la mesa.
+  // Al terminar se ve todo.
+  function veiled(st, i, me) {
+    return !!prefs.hideStats && st.phase !== 'ended' && i !== me;
+  }
+  const STATS_MODES = {
+    false: { label: 'A la vista', help: 'se ven los puntos, las cartas y el estilo de cada rival' },
+    true: { label: 'De memoria', help: 'no se ven los puntos, las cartas ni el estilo de los rivales; hay que contarlos' },
+  };
+  function setHideStats(on) {
+    prefs.hideStats = on; savePrefs();
+    toast('Rivales: ' + STATS_MODES[on].label + ' (' + STATS_MODES[on].help + ').');
   }
   function isOffline(i) {
     return !!((ui.host && ui.host.offline(i)) || (ui.guest && ui.guest.presence && ui.guest.presence[i] && !ui.guest.presence[i].connected));
@@ -783,7 +802,11 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     let hand = x.mine ? (x.hand ? resList(p.hand) : 'ninguna') : pl(x.hand, 'carta', 'cartas') + ' (ocultas)';
     let cards = x.mine && p.cards ? C.CARD_TYPES.filter((c) => p.cards[c] + p.newCards[c] > 0).map((c) => TEXTOS.card[c] + ' ×' + (p.cards[c] + p.newCards[c])).join(', ') || 'ninguna' : pl(x.cards, 'carta', 'cartas') + ' sin jugar';
     const road = C.longestFor(st, i);
-    openDialog('player', '<h2 id="dlgTitle" tabindex="-1" autofocus>' + badge(st, i) + ' ' + esc(p.name) + (i === me ? ' (tú)' : '') + '</h2>' +
+    const body = x.veil
+      ? '<p class="muted">Rivales de memoria: sus puntos, cartas y estilo no se muestran; síguelos en la partida. Se cambia en el menú.</p>' +
+        '<table class="facts">' + row('🛤️ ' + TEXTOS.title.longest, x.longest ? 'lo tiene (+2)' : 'no') + row('🛡️ ' + TEXTOS.title.army, x.army ? 'la tiene (+2)' : 'no') + '</table>'
+      : null;
+    openDialog('player', '<h2 id="dlgTitle" tabindex="-1" autofocus>' + badge(st, i) + ' ' + esc(p.name) + (i === me ? ' (tú)' : '') + '</h2>' + (body !== null ? body : '' +
       '<p><b>' + pl(x.points, 'punto', 'puntos') + '</b>' + (x.mine ? '' : ' a la vista') + ' de ' + C.VP_TO_WIN + ' para ganar.</p>' +
       (botStyle(st, i) ? '<p>🤖 Bot ' + (p.aiLevel === 'easy' ? 'fácil' : 'normal') + ' · ' + botStyle(st, i)[0] + ' <b>' + botStyle(st, i)[1] + '</b>: ' + botStyle(st, i)[2] + '</p>' : '') +
       '<table class="facts">' + pts + '</table><h3>Cartas</h3><table class="facts">' +
@@ -793,7 +816,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       '</table><h3>Tablero</h3><table class="facts">' +
       row('Camino más largo', pl(road, 'tramo', 'tramos') + (x.longest ? '' : ' (el título pide ' + C.LONGEST_MIN + '+)')) +
       row('Piezas libres', pl(p.pieces.roads, 'camino', 'caminos') + ', ' + pl(p.pieces.settlements, 'poblado', 'poblados') + ', ' + pl(p.pieces.cities, 'ciudad', 'ciudades')) +
-      '</table>' + (isOffline(i) ? '<p class="warn">Desconectado.</p>' : '') +
+      '</table>') + (isOffline(i) ? '<p class="warn">Desconectado.</p>' : '') +
       (canSwapSeat(st, i) ? '<p class="muted" style="margin:10px 0 4px">' + (p.kind === 'ai' ? 'Lo juega un bot.' : '¿Se fue de la mesa?') + '</p><div class="row">' + (p.kind === 'ai' ? optBtn('id="plHuman"', 'P', 'Vuelve a jugar una persona') : optBtn('id="plBot"', 'B', 'Que lo juegue un bot')) + '</div>' : '') +
       '<div class="row" style="margin-top:12px">' + escBtn('id="plClose"', 'Cerrar') + '</div>', () => {
       $('#plClose').onclick = () => closeDialog();
@@ -1436,11 +1459,15 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       const p = st.players[i], x = playerFacts(st, i, me);
       const off = isOffline(i) ? '<span class="off">desconectado</span>' : '';
       const titles = (x.longest ? '🛤️' : '') + (x.army ? '🛡️' : '');
-      const line = long
+      const sideTitles = () => { const tf = titleFacts(st, i); return '<span class="side-titles">' + titleTag('longest', x.veil ? null : tf.roadLen, tf.longest, true) + titleTag('army', x.veil ? null : tf.knights, tf.army, true) + '</span>'; };
+      const line = x.veil
+        ? (long ? (st.phase !== 'setup' ? sideTitles() : '') : (titles ? '<span>' + titles + '</span>' : ''))
+        : long
         ? '<span>' + x.points + ' punto' + (x.points === 1 ? '' : 's') + ' · ' + x.hand + ' carta' + (x.hand === 1 ? '' : 's') + ' de recursos · ' + x.cards + ' de gremio</span>' +
-          (st.phase !== 'setup' ? (() => { const tf = titleFacts(st, i); return '<span class="side-titles">' + titleTag('longest', tf.roadLen, tf.longest, true) + titleTag('army', tf.knights, tf.army, true) + '</span>'; })() : '')
+          (st.phase !== 'setup' ? sideTitles() : '')
         : '<span><b style="display:inline">' + x.points + '</b>★ ' + x.hand + '🂠 ' + x.cards + '📜' + (x.knights ? ' ⚔' + x.knights : '') + titles + '</span>';
-      return '<button type="button" class="pl' + (i === cur && st.phase !== 'ended' ? ' turn' : '') + '"' + fxAttr('turn' + i, 1200, 'fx-turn', true) + ' data-pl="' + i + '" aria-label="' + esc(p.name + styleSay(st, i) + ': ' + x.points + ' puntos, ' + x.hand + ' cartas de recursos, ' + x.cards + ' de gremio. Ver detalle') + '">' + badge(st, i) +
+      const facts = x.veil ? (x.longest ? ', tiene el Camino más largo' : '') + (x.army ? ', tiene la Mayor guardia' : '') : ': ' + x.points + ' puntos, ' + x.hand + ' cartas de recursos, ' + x.cards + ' de gremio';
+      return '<button type="button" class="pl' + (i === cur && st.phase !== 'ended' ? ' turn' : '') + '"' + fxAttr('turn' + i, 1200, 'fx-turn', true) + ' data-pl="' + i + '" aria-label="' + esc(p.name + styleSay(st, i) + facts + '. Ver detalle') + '">' + badge(st, i) +
         '<span class="stats"><b>' + esc(p.name) + styleIcon(st, i) + (i === me ? ' (tú)' : '') + '</b>' + line + off + '</span>' + deltaBadge('hand' + i) + '</button>';
     };
     $('#players').innerHTML = st.players.map((p, i) => chip(i, false)).join('');
@@ -1808,6 +1835,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     openDialog('steal', '<h2 id="dlgTitle">¿A quién le robas?</h2><p class="muted">Robas una carta al azar.</p><div class="choices">' + vs.map((a, i) => {
       const p = st.players[a.from];
       const n = p.hand ? total(p.hand) : p.handCount;
+      if (veiled(st, a.from, me)) return optBtn('data-from="' + a.from + '"', LETTERS[p.color], p.name);
       return optBtn('data-from="' + a.from + '"', LETTERS[p.color], p.name, ' ' + cardBacks(n) + ' <small>' + n + ' carta' + (n === 1 ? '' : 's') + '</small>');
     }).join('') + '</div>', (d) => {
       const keys = {};
@@ -2307,11 +2335,15 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function pressed() {
     $$('[data-log]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.log === prefs.logMode)));
     $('#logHelp').textContent = 'Lo puedes cambiar durante la partida. ' + LOG_MODES[prefs.logMode].help[0].toUpperCase() + LOG_MODES[prefs.logMode].help.slice(1) + '.';
+    $$('[data-stats]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.stats === 'hide') === !!prefs.hideStats)));
+    const sh = STATS_MODES[!!prefs.hideStats].help;
+    $('#statsHelp').textContent = sh[0].toUpperCase() + sh.slice(1) + '. También se cambia desde el menú.';
     $('#n3').setAttribute('aria-pressed', String(setupState.n === 3)); $('#n4').setAttribute('aria-pressed', String(setupState.n === 4));
     $('#r2').setAttribute('aria-pressed', String(setupState.rivals === 2)); $('#r3').setAttribute('aria-pressed', String(setupState.rivals === 3));
     $('#lvEasy').setAttribute('aria-pressed', String(setupState.level === 'easy')); $('#lvNormal').setAttribute('aria-pressed', String(setupState.level === 'normal'));
   }
   $$('[data-log]').forEach((b) => { b.onclick = () => { setLogMode(b.dataset.log, true); pressed(); }; });
+  $$('[data-stats]').forEach((b) => { b.onclick = () => { prefs.hideStats = b.dataset.stats === 'hide'; savePrefs(); pressed(); }; });
   $('#n3').onclick = () => { setupState.n = 3; drawNameRows(); pressed(); };
   $('#n4').onclick = () => { setupState.n = 4; drawNameRows(); pressed(); };
   $('#r2').onclick = () => { setupState.rivals = 2; pressed(); };
@@ -2445,7 +2477,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const online = st && st.config.mode === 'online';
     openDialog('menu', '<h2 id="dlgTitle">Menú</h2><div class="col">' +
       (!isGuest() && !ui.viewOnly ? optBtn('id="mLink"', 'E', 'Copiar enlace (solo la semilla)') + optBtn('id="mSave"', 'G', 'Guardar partida como archivo') : '') +
-      optBtn('id="mRules"', 'R', 'Reglas') + optBtn('id="mLog"', 'L', 'Registro: ' + LOG_MODES[prefs.logMode].label + ' (cambiar)') + optBtn('id="mTheme"', 'T', 'Cambiar tema (' + ({ auto: 'automático', light: 'claro', dark: 'oscuro' }[prefs.theme]) + ')') +
+      optBtn('id="mRules"', 'R', 'Reglas') + optBtn('id="mLog"', 'L', 'Registro: ' + LOG_MODES[prefs.logMode].label + ' (cambiar)') + optBtn('id="mStats"', 'D', 'Datos de los rivales: ' + STATS_MODES[!!prefs.hideStats].label + ' (cambiar)') + optBtn('id="mTheme"', 'T', 'Cambiar tema (' + ({ auto: 'automático', light: 'claro', dark: 'oscuro' }[prefs.theme]) + ')') +
       (ui.host ? optBtn('id="mClose" class="danger"', 'C', 'Cerrar la sala') : '') +
       (isGuest() && ui.guest.seat === null && st && st.players.some((q, k) => k > 0 && q.kind === 'ai') && st.phase !== 'ended' ? optBtn('id="mJoin" class="primary"', 'J', 'Jugar en el lugar de un bot') : '') +
       optBtn('id="mHome"', 'S', 'Salir al inicio' + (isGuest() && ui.guest.seat !== null && st.phase !== 'ended' ? ' (un bot sigue por ti)' : online || ui.viewOnly ? '' : ' (queda guardada)')) + escBtn('id="mBack"', 'Volver al juego') + '</div>', () => {
@@ -2453,12 +2485,13 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       on('#mLink', copyLink); on('#mSave', saveFile);
       on('#mRules', () => { ui.rulesBack = 'play'; show('rules'); });
       on('#mLog', () => { cycleLogMode(); afterChange(); });
+      on('#mStats', () => { setHideStats(!prefs.hideStats); render(); afterChange(); });
       on('#mTheme', () => { prefs.theme = { auto: 'light', light: 'dark', dark: 'auto' }[prefs.theme]; savePrefs(); applyTheme(); });
       on('#mClose', () => { ui.host.close(); });
       on('#mHome', leaveGame);
       on('#mJoin', () => { ui.guest.rejoin(); toast('Pidiendo un lugar al anfitrión…'); });
       on('#mBack', () => afterChange());
-      ui.dlg.keys = letterKeys([['e', () => $('#mLink') && $('#mLink').click()], ['g', () => $('#mSave') && $('#mSave').click()], ['r', () => $('#mRules').click()], ['l', () => $('#mLog').click()], ['t', () => $('#mTheme').click()], ['c', () => $('#mClose') && $('#mClose').click()], ['s', () => $('#mHome').click()], ['j', () => $('#mJoin') && $('#mJoin').click()]]);
+      ui.dlg.keys = letterKeys([['e', () => $('#mLink') && $('#mLink').click()], ['g', () => $('#mSave') && $('#mSave').click()], ['r', () => $('#mRules').click()], ['l', () => $('#mLog').click()], ['d', () => $('#mStats').click()], ['t', () => $('#mTheme').click()], ['c', () => $('#mClose') && $('#mClose').click()], ['s', () => $('#mHome').click()], ['j', () => $('#mJoin') && $('#mJoin').click()]]);
     }, { onClose: () => afterChange() });
   };
   const logOpen = (on) => { $('#logDrawer').classList.toggle('hidden', !on); document.body.classList.toggle('log-open', on); if (on) $('#logClose').focus(); };
