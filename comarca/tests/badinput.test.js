@@ -72,13 +72,16 @@ test('URLs inválidas devuelven null', () => {
 
 test('preferencias con campos inválidos vuelven a su valor por defecto', () => {
   const d = C.decodePrefs('');
-  assert.deepEqual(d, { v: 1, theme: 'auto', reducedMotion: false, names: [], aiLevel: 'normal', lastMode: 'local', logMode: 'table', hideStats: false });
-  const r = C.decodePrefs(JSON.stringify({ v: 1, theme: 'neón', reducedMotion: 'sí', names: ['Ana', '', 5, 'x'.repeat(30)], aiLevel: 'dios', lastMode: 'local', logMode: 'todo', hideStats: 'sí' }));
-  assert.deepEqual(r, { v: 1, theme: 'auto', reducedMotion: false, names: ['Ana'], aiLevel: 'normal', lastMode: 'local', logMode: 'table', hideStats: false });
+  assert.deepEqual(d, { v: 1, theme: 'auto', reducedMotion: false, names: [], aiLevel: 'normal', lastMode: 'local', logMode: 'table', hideStats: false, skin: 'comarca' });
+  const r = C.decodePrefs(JSON.stringify({ v: 1, theme: 'neón', reducedMotion: 'sí', names: ['Ana', '', 5, 'x'.repeat(30)], aiLevel: 'dios', lastMode: 'local', logMode: 'todo', hideStats: 'sí', skin: '<script>' }));
+  assert.deepEqual(r, { v: 1, theme: 'auto', reducedMotion: false, names: ['Ana'], aiLevel: 'normal', lastMode: 'local', logMode: 'table', hideStats: false, skin: 'comarca' });
   // Preferencias guardadas antes de existir el modo de registro: quedan en «mesa».
   assert.equal(C.decodePrefs('{"v":1,"theme":"dark"}').logMode, 'table');
   // Y antes de existir «rivales de memoria»: quedan a la vista.
   assert.equal(C.decodePrefs('{"v":1,"theme":"dark"}').hideStats, false);
+  // Y antes de existir las ambientaciones: la de base.
+  assert.equal(C.decodePrefs('{"v":1,"theme":"dark"}').skin, 'comarca');
+  assert.equal(C.decodePrefs('{"v":1,"skin":"marte"}').skin, 'marte');
   assert.deepEqual(C.decodePrefs('{"v":5,"theme":"dark"}'), d);
   assert.deepEqual(C.decodePrefs('{roto'), d);
 });

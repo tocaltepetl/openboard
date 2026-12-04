@@ -26,6 +26,15 @@
     --focus: #ffc533; --toast: #ece7dc; --toast-ink: #17191c; --hit: rgba(255,197,51,.28); --hit-line: #ffc533;
   }
 }
+/* Ambientaciones: mar (fondo del tablero) y acento. Van después de los temas para ganarles. */
+[data-skin="fantasia"] { --sea: #7fb0a8; --sea2: #6ea29a; --accent: #2f6a3c; }
+[data-skin="fantasia"][data-theme="dark"] { --sea: #16302d; --sea2: #1c3a36; --accent: #8fd19a; --accent-ink: #0c1f12; }
+[data-skin="marte"] { --sea: #6b3326; --sea2: #7d3e2e; --accent: #b8452a; }
+[data-skin="marte"][data-theme="dark"] { --sea: #26110c; --sea2: #331810; --accent: #ff9a6e; --accent-ink: #2a0f06; }
+@media (prefers-color-scheme: dark) {
+  [data-skin="fantasia"][data-theme="auto"] { --sea: #16302d; --sea2: #1c3a36; --accent: #8fd19a; --accent-ink: #0c1f12; }
+  [data-skin="marte"][data-theme="auto"] { --sea: #26110c; --sea2: #331810; --accent: #ff9a6e; --accent-ink: #2a0f06; }
+}
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
 body { font-size: 16px; line-height: 1.4; -webkit-text-size-adjust: 100%; }
@@ -355,7 +364,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
 <section id="home" class="screen">
   <div class="wrap">
     <h1 class="title">Comarca</h1>
-    <p class="muted">Funda poblados, comercia con tus vecinos y llega a 10 puntos antes que nadie.</p>
+    <p class="muted" id="homeTagline">Funda poblados, comercia con tus vecinos y llega a 10 puntos antes que nadie.</p>
     <div id="continueBox" class="col"></div>
     <div class="menu">
       <button id="btnLocal" aria-keyshortcuts="V"><kbd aria-hidden="true">V</kbd><u>V</u>arios en una pantalla</button>
@@ -369,6 +378,11 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       <label for="themeSel">Tema</label>
       <select id="themeSel"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select>
       <label class="row"><input type="checkbox" id="motionChk"> Sin animaciones</label>
+    </div>
+    <div class="row">
+      <label for="skinSel">Ambientación</label>
+      <select id="skinSel"></select>
+      <small class="muted" id="skinHelp"></small>
     </div>
     <p id="copyBox" class="hidden"><button id="btnCopyView">Ver la última partida en línea</button></p>
     <input type="file" id="fileOpen" accept=".json,application/json" class="hidden">
@@ -509,40 +523,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
 <section id="rules" class="screen hidden">
   <div class="wrap">
     <h2>Reglas de Comarca</h2>
-    <p><b>Meta:</b> el primero en llegar a <b>10 puntos</b> en su turno gana.</p>
-    <h3>Preparación</h3>
-    <p>Cada quien pone un poblado y un camino unido a él. El orden va de ida y vuelta (1, 2, 3, 3, 2, 1). El segundo poblado cobra un recurso de cada casilla vecina.</p>
-    <h3>Tu turno</h3>
-    <ol>
-      <li>Puedes jugar una carta de gremio (como mucho una por turno).</li>
-      <li>Tira los dados. Cada casilla con ese número da 1 recurso a cada poblado vecino y 2 a cada ciudad. La casilla con los <b>bandoleros</b> no produce.</li>
-      <li>Comercia con los demás o con el banco (4:1, o 3:1 y 2:1 con puertos) y construye.</li>
-      <li>Termina el turno.</li>
-    </ol>
-    <h3>Si sale un 7</h3>
-    <p>Quien tenga más de 7 cartas descarta la mitad. Luego mueves a los bandoleros a otra casilla y robas una carta al azar a un rival con construcción junto a ella.</p>
-    <h3>Costos</h3>
-    <ul>
-      <li>Camino: madera + arcilla</li>
-      <li>Poblado (1 punto): madera + arcilla + paja + oveja. A 2 tramos de cualquier otro poblado y unido a un camino tuyo.</li>
-      <li>Ciudad (2 puntos, sobre un poblado tuyo): 2 paja + 3 piedra</li>
-      <li>Carta de gremio: paja + oveja + piedra</li>
-    </ul>
-    <h3>Cartas de gremio</h3>
-    <ul>
-      <li><b>Alguacil</b>: mueve a los bandoleros y roba.</li>
-      <li><b>Cuadrilla de caminos</b>: 2 caminos gratis.</li>
-      <li><b>Buena cosecha</b>: toma 2 recursos del banco.</li>
-      <li><b>Acaparador</b>: todos te dan el recurso que elijas.</li>
-      <li><b>Escritura</b>: 1 punto, oculta hasta ganar.</li>
-    </ul>
-    <p>No puedes jugar una carta el mismo turno en que la compraste.</p>
-    <h3>Títulos (2 puntos cada uno)</h3>
-    <p><b>Camino más largo</b>: 5 o más tramos seguidos. <b>Mayor guardia</b>: 3 o más alguaciles jugados. Para quitárselo a alguien hay que superarlo.</p>
-    <h3>Ejemplo de turno</h3>
-    <p>Ana juega un Alguacil y pone a los bandoleros sobre el 6 de Beto, y le roba una oveja. Tira y sale un 8: cobra 2 de piedra por su ciudad. Cambia 4 maderas por 1 paja con el banco, construye una ciudad y termina el turno.</p>
-    <p><b>Fichas de jugador:</b> ★ puntos visibles · 🂠 cartas de recursos en la mano · 📜 cartas de gremio sin jugar · ⚔ alguaciles jugados.</p>
-    <p><b>Teclas:</b> <kbd>D</kbd> tirar · <kbd>C</kbd> camino · <kbd>P</kbd> poblado · <kbd>U</kbd> ciudad · <kbd>R</kbd> comprar carta · <kbd>G</kbd> cartas de gremio · <kbd>B</kbd> banco · <kbd>T</kbd> ofrecer trato · <kbd>F</kbd> terminar turno · <kbd>L</kbd> modo del registro · flechas y <kbd>Enter</kbd> para elegir sitio · <kbd>Z</kbd> deshacer · <kbd>Mayús</kbd>+<kbd>Z</kbd> rehacer · <kbd>Esc</kbd> cerrar. En los diálogos, cada recurso tiene su letra: <kbd>M</kbd> madera · <kbd>A</kbd> arcilla · <kbd>E</kbd> piedra · <kbd>J</kbd> paja · <kbd>O</kbd> oveja (con <kbd>Mayús</kbd> quitas una).</p>
+    <div id="rulesBody"></div>
     <p><b>En todos los diálogos:</b> <kbd>Enter</kbd> o <kbd>Espacio</kbd> confirman · <kbd>Esc</kbd> cierra o vuelve · <kbd>V</kbd> minimiza para ver el tablero · cada jugador se elige con su letra (<kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd>) · las demás opciones llevan su letra subrayada.</p>
     <button class="backRules primary">Volver</button>
   </div>
@@ -573,50 +554,212 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     console.error = function () { errorCount++; ce.apply(null, arguments); };
   }
 
-  // ------------------------------------------------------------ Textos (R13)
-  const TEXTOS = {
-    res: { wood: 'madera', brick: 'arcilla', ore: 'piedra', wheat: 'paja', sheep: 'oveja' },
-    resPl: { wood: 'maderas', brick: 'arcillas', ore: 'piedras', wheat: 'pajas', sheep: 'ovejas' },
-    tile: { wood: 'Bosque', brick: 'Barrero', ore: 'Cantera', wheat: 'Trigal', sheep: 'Pastizal', desert: 'Páramo' },
-    card: { knight: 'Alguacil', vp: 'Escritura', roads: 'Cuadrilla de caminos', plenty: 'Buena cosecha', monopoly: 'Acaparador' },
-    cardHelp: {
-      knight: 'Mueve a los bandoleros y roba una carta.', vp: '1 punto. Se mantiene oculta.',
-      roads: 'Construye 2 caminos gratis.', plenty: 'Toma 2 recursos del banco.', monopoly: 'Todos te dan el recurso que elijas.',
+  // ------------------------------------------------------------ Ambientaciones (skins)
+  // Cada ambientación cambia solo la presentación: nombres, colores, íconos y la figura de los
+  // bandoleros. Las reglas y las claves internas (wood, brick…) son las mismas, así que una partida
+  // guardada o en línea se ve con la ambientación de cada quien. Géneros fijos para que las frases
+  // cuadren: el camino y el poblado son masculinos, la ciudad femenina, el título del ejército
+  // femenino y los bandoleros masculino plural.
+  const SKINS = {
+    comarca: {
+      name: 'Comarca', emoji: '🌾', tagline: 'campos, aldeas y caminos de tierra',
+      w: {
+        road: 'camino', roads: 'caminos', settlement: 'poblado', settlements: 'poblados', city: 'ciudad', cities: 'ciudades',
+        robber: 'los bandoleros', knight: 'alguacil', knights: 'alguaciles', guard: 'guardia', deck: 'de gremio', deckName: 'Gremio',
+        vp: 'Escritura', vps: 'Escrituras',
+      },
+      res: { wood: 'madera', brick: 'arcilla', ore: 'piedra', wheat: 'paja', sheep: 'oveja' },
+      resPl: { wood: 'maderas', brick: 'arcillas', ore: 'piedras', wheat: 'pajas', sheep: 'ovejas' },
+      tile: { wood: 'Bosque', brick: 'Barrero', ore: 'Cantera', wheat: 'Trigal', sheep: 'Pastizal', desert: 'Páramo' },
+      card: { roads: 'Cuadrilla de caminos', plenty: 'Buena cosecha', monopoly: 'Acaparador' },
+      keys: { wood: 'M', brick: 'A', ore: 'E', wheat: 'J', sheep: 'O' },
+      colors: { wood: '#3d7a37', brick: '#b8582f', ore: '#7f8792', wheat: '#e2bb44', sheep: '#93c95c', desert: '#e3d1a1' },
+      robber: { body: '#2b2b2b', band: '#c0392b' },
+      icons: {
+        wood: '<path d="M0,-.48 L.3,-.05 H.14 L.38,.3 H-.38 L-.14,-.05 H-.3 Z" fill="#1f4d1c"/><rect x="-.06" y=".3" width=".12" height=".18" fill="#5b3a1e"/>',
+        brick: '<g fill="#7a2f14" stroke="#f2c6a8" stroke-width=".04"><rect x="-.45" y="-.3" width=".42" height=".2"/><rect x=".03" y="-.3" width=".42" height=".2"/><rect x="-.24" y="-.06" width=".42" height=".2"/><rect x="-.45" y=".18" width=".42" height=".2"/><rect x=".03" y=".18" width=".42" height=".2"/></g>',
+        ore: '<path d="M-.48,.35 L-.15,-.3 L.02,0 L.2,-.4 L.48,.35 Z" fill="#454b55"/><path d="M.2,-.4 L.29,-.2 L.12,-.22 Z" fill="#fff"/>',
+        wheat: '<g stroke="#7a5a10" stroke-width=".06" fill="#a8800f"><line x1="0" y1=".45" x2="0" y2="-.35"/><ellipse cx="-.1" cy="-.2" rx=".08" ry=".14" transform="rotate(-25 -.1 -.2)"/><ellipse cx=".1" cy="-.2" rx=".08" ry=".14" transform="rotate(25 .1 -.2)"/><ellipse cx="-.1" cy=".05" rx=".08" ry=".14" transform="rotate(-25 -.1 .05)"/><ellipse cx=".1" cy=".05" rx=".08" ry=".14" transform="rotate(25 .1 .05)"/><ellipse cx="0" cy="-.4" rx=".07" ry=".12"/></g>',
+        sheep: '<g fill="#fdfdf6" stroke="#4e5d2a" stroke-width=".04"><circle cx="-.15" cy="0" r=".18"/><circle cx=".1" cy="-.05" r=".2"/><circle cx=".05" cy=".12" r=".17"/><circle cx="-.2" cy=".14" r=".14"/></g><circle cx=".33" cy="-.08" r=".1" fill="#333"/><g stroke="#333" stroke-width=".06"><line x1="-.15" y1=".25" x2="-.15" y2=".42"/><line x1=".12" y1=".25" x2=".12" y2=".42"/></g>',
+        desert: '<circle cx=".15" cy="-.2" r=".16" fill="#d9a441"/><path d="M-.45,.35 Q-.2,.1 0,.3 Q.2,.12 .45,.35 Z" fill="#c9a86a"/>',
+      },
+      patterns: {
+        wood: '<circle cx=".25" cy=".25" r=".07" fill="rgba(0,0,0,.18)"/>|.5|.5',
+        brick: '<path d="M0,.15 H.5 M.25,0 V.15 M0,.15 V.3" stroke="rgba(0,0,0,.2)" stroke-width=".03" fill="none"/>|.5|.3',
+        ore: '<path d="M0,.3 L.3,0" stroke="rgba(0,0,0,.2)" stroke-width=".03"/>|.3|.3',
+        wheat: '<path d="M.11,0 V.5" stroke="rgba(120,80,0,.25)" stroke-width=".03"/>|.22|.5',
+        sheep: '<circle cx=".1" cy=".1" r=".05" fill="rgba(255,255,255,.45)"/><circle cx=".3" cy=".3" r=".05" fill="rgba(255,255,255,.45)"/>|.4|.4',
+        desert: '<circle cx=".15" cy=".2" r=".03" fill="rgba(0,0,0,.15)"/><circle cx=".45" cy=".5" r=".02" fill="rgba(0,0,0,.15)"/>|.6|.6',
+      },
+      example: ['un Alguacil', 'una oveja', '2 de piedra', '4 maderas por 1 paja'],
     },
-    title: { longest: 'Camino más largo', army: 'Mayor guardia' },
-    // Estilo de cada bot (C.aiStyle): icono, nombre y qué hace distinto.
-    style: {
-      builder: ['🏰', 'Ciudades', 'Busca piedra y paja para hacer ciudades.'],
-      trader: ['⚖️', 'Comercio', 'Valora los puertos y le cambia a casi cualquiera, incluso parejo.'],
-      warrior: ['🗡️', 'Guardia', 'Compra cartas, juega alguaciles pronto y les echa los bandoleros a quienes van ganando.'],
-      explorer: ['🧭', 'Caminos', 'Tiende caminos sin esperar y se extiende rápido.'],
+    fantasia: {
+      name: 'Reinos de leyenda', emoji: '🐉', tagline: 'fantasía épica: bosques antiguos, minas enanas y trasgos',
+      w: {
+        road: 'sendero', roads: 'senderos', settlement: 'caserío', settlements: 'caseríos', city: 'ciudadela', cities: 'ciudadelas',
+        robber: 'los trasgos', knight: 'paladín', knights: 'paladines', guard: 'hueste', deck: 'de magia', deckName: 'Magia',
+        vp: 'Reliquia', vps: 'Reliquias',
+      },
+      res: { wood: 'madera', brick: 'piedra', ore: 'hierro', wheat: 'grano', sheep: 'lana' },
+      resPl: { wood: 'maderas', brick: 'piedras', ore: 'hierros', wheat: 'granos', sheep: 'lanas' },
+      tile: { wood: 'Bosque antiguo', brick: 'Cantera', ore: 'Minas enanas', wheat: 'Valle fértil', sheep: 'Prados', desert: 'Ruinas' },
+      card: { roads: 'Cuadrilla de senderos', plenty: 'Bendición del bosque', monopoly: 'Codicia del dragón' },
+      keys: { wood: 'M', brick: 'P', ore: 'H', wheat: 'G', sheep: 'L' },
+      colors: { wood: '#2f6a3c', brick: '#9a948a', ore: '#5d6a7a', wheat: '#d8b04c', sheep: '#9cc46a', desert: '#c9b68f' },
+      robber: { body: '#3e5a1e', band: '#f2d14a' },
+      icons: {
+        wood: '<circle cx="0" cy="-.2" r=".26" fill="#174d27"/><circle cx="-.18" cy="0" r=".2" fill="#1d5c30"/><circle cx=".18" cy="0" r=".2" fill="#1d5c30"/><rect x="-.05" y=".12" width=".1" height=".34" fill="#5b3a1e"/><circle cx=".08" cy="-.28" r=".04" fill="#f6e27a"/><circle cx="-.14" cy="-.06" r=".03" fill="#f6e27a"/>',
+        brick: '<g fill="#6b665e" stroke="#d9d4ca" stroke-width=".035"><path d="M-.44,.4 L-.4,.08 L-.04,.04 L0,.4 Z"/><path d="M.04,.4 L.06,.02 L.42,.06 L.44,.4 Z"/><path d="M-.22,.0 L-.18,-.36 L.2,-.38 L.22,-.02 Z"/></g>',
+        ore: '<path d="M-.42,-.1 H.36 Q.36,.06 .2,.08 L.12,.22 H-.12 L-.2,.08 Q-.42,.06 -.42,-.1 Z" fill="#363c46"/><rect x="-.2" y=".22" width=".4" height=".1" fill="#363c46"/><rect x="-.3" y=".32" width=".6" height=".1" fill="#2a2f37"/><path d="M-.36,-.1 H.3" stroke="#a9b4c2" stroke-width=".04"/>',
+        wheat: '<g stroke="#7a5a10" stroke-width=".05" fill="#b38a14"><line x1="-.14" y1=".45" x2="-.06" y2="-.3"/><line x1="0" y1=".45" x2="0" y2="-.35"/><line x1=".14" y1=".45" x2=".06" y2="-.3"/><ellipse cx="-.07" cy="-.32" rx=".06" ry=".12"/><ellipse cx="0" cy="-.38" rx=".06" ry=".12"/><ellipse cx=".07" cy="-.32" rx=".06" ry=".12"/></g><rect x="-.18" y=".08" width=".36" height=".07" fill="#c0392b"/>',
+        sheep: '<circle cx="0" cy=".02" r=".34" fill="#f3ead6" stroke="#7a6a4a" stroke-width=".04"/><g stroke="#b8a888" stroke-width=".04" fill="none"><path d="M-.3,-.12 Q0,.1 .3,-.12"/><path d="M-.32,.08 Q0,.3 .32,.08"/><path d="M-.12,-.32 Q.06,0 -.06,.34"/></g><path d="M.26,.22 Q.42,.36 .3,.46" stroke="#7a6a4a" stroke-width=".04" fill="none"/>',
+        desert: '<g fill="#8a7a5c"><rect x="-.4" y="-.1" width=".14" height=".48"/><rect x="-.06" y="-.34" width=".14" height=".72"/><path d="M.24,.38 V.05 L.38,-.05 V.38 Z"/><rect x="-.46" y=".36" width=".9" height=".08"/></g>',
+      },
+      patterns: {
+        wood: '<circle cx=".2" cy=".2" r=".06" fill="rgba(0,0,0,.2)"/><circle cx=".45" cy=".42" r=".03" fill="rgba(246,226,122,.35)"/>|.55|.55',
+        brick: '<path d="M0,.2 L.2,0 M.25,.4 L.4,.25" stroke="rgba(0,0,0,.18)" stroke-width=".03"/>|.4|.4',
+        ore: '<path d="M0,.3 L.3,0" stroke="rgba(0,0,0,.22)" stroke-width=".03"/>|.3|.3',
+        wheat: '<path d="M.11,0 V.5" stroke="rgba(120,80,0,.25)" stroke-width=".03"/>|.22|.5',
+        sheep: '<circle cx=".1" cy=".1" r=".04" fill="rgba(255,255,255,.4)"/><circle cx=".32" cy=".28" r=".03" fill="rgba(255,240,140,.5)"/>|.4|.4',
+        desert: '<path d="M0,.3 Q.15,.2 .3,.3" stroke="rgba(0,0,0,.15)" stroke-width=".02" fill="none"/>|.6|.6',
+      },
+      example: ['un Paladín', 'una lana', '2 de hierro', '4 maderas por 1 grano'],
     },
-    robber: 'los bandoleros',
-    phase: {
-      setup: 'colocación inicial', preRoll: 'antes de tirar', discard: 'descartes por el 7', moveRobber: 'mover a los bandoleros',
-      steal: 'robar una carta', main: 'comerciar y construir', roadBuilding: 'caminos gratis', ended: 'partida terminada',
+    marte: {
+      name: 'Conquista de Marte', emoji: '🚀', tagline: 'colonias bajo domos, hielo polar y tormentas de polvo',
+      w: {
+        road: 'túnel', roads: 'túneles', settlement: 'domo', settlements: 'domos', city: 'colonia', cities: 'colonias',
+        robber: 'los saboteadores', knight: 'vigilante', knights: 'vigilantes', guard: 'escuadra', deck: 'de tecnología', deckName: 'Tecnología',
+        vp: 'Patente', vps: 'Patentes',
+      },
+      res: { wood: 'hielo', brick: 'regolito', ore: 'titanio', wheat: 'biomasa', sheep: 'energía' },
+      resPl: { wood: 'hielo', brick: 'regolito', ore: 'titanio', wheat: 'biomasa', sheep: 'energía' },
+      tile: { wood: 'Casquete polar', brick: 'Llanura de regolito', ore: 'Cráter de titanio', wheat: 'Invernadero', sheep: 'Campo solar', desert: 'Cañón seco' },
+      card: { roads: 'Perforadora de túneles', plenty: 'Cápsula de suministros', monopoly: 'Monopolio corporativo' },
+      keys: { wood: 'H', brick: 'R', ore: 'T', wheat: 'S', sheep: 'E' },
+      colors: { wood: '#bfe0ee', brick: '#b8552f', ore: '#8b919c', wheat: '#5fae5a', sheep: '#e6b52e', desert: '#d6a07a' },
+      robber: { body: '#e9e4da', band: '#2f8fd8' },
+      icons: {
+        wood: '<g stroke="#2d6f8f" stroke-width=".07" stroke-linecap="round"><line x1="0" y1="-.42" x2="0" y2=".42"/><line x1="-.36" y1="-.21" x2=".36" y2=".21"/><line x1="-.36" y1=".21" x2=".36" y2="-.21"/><path d="M-.1,-.32 L0,-.22 L.1,-.32 M-.1,.32 L0,.22 L.1,.32" fill="none"/></g>',
+        brick: '<g fill="#7a2c12" stroke="#f0b48e" stroke-width=".035"><path d="M-.46,.38 Q-.42,.05 -.14,.04 Q.06,.06 .06,.38 Z"/><path d="M0,.38 Q.04,.0 .26,-.02 Q.46,.04 .46,.38 Z"/><path d="M-.22,.06 Q-.2,-.3 .04,-.32 Q.24,-.28 .22,.02 Z"/></g>',
+        ore: '<path d="M-.42,.2 L-.24,-.14 H.42 L.24,.2 Z" fill="#c9ced6" stroke="#4b525e" stroke-width=".04"/><path d="M-.42,.2 H.24 V.36 H-.42 Z" fill="#9aa1ad" stroke="#4b525e" stroke-width=".04"/><path d="M.24,.2 L.42,-.14 V.02 L.24,.36 Z" fill="#7d8592" stroke="#4b525e" stroke-width=".04"/><text x="-.06" y=".07" text-anchor="middle" font-size=".2" font-weight="800" fill="#4b525e">Ti</text>',
+        wheat: '<path d="M-.42,.36 A.42,.42 0 0 1 .42,.36 Z" fill="rgba(220,245,255,.55)" stroke="#2f5d6e" stroke-width=".04"/><path d="M0,.36 V-.02" stroke="#245c22" stroke-width=".06"/><path d="M0,.06 Q-.24,.02 -.22,-.18 Q-.02,-.14 0,.06 Z M0,-.02 Q.24,-.08 .22,-.26 Q.02,-.22 0,-.02 Z" fill="#2f7d2a"/>',
+        sheep: '<path d="M-.42,.1 L-.24,-.3 H.42 L.24,.1 Z" fill="#26457a" stroke="#d9e2ef" stroke-width=".035"/><path d="M-.33,-.1 H.33 M-.03,-.3 L-.15,.1 M.15,-.3 L.05,.1" stroke="#d9e2ef" stroke-width=".03"/><rect x="-.03" y=".1" width=".06" height=".26" fill="#555"/><rect x="-.2" y=".34" width=".4" height=".07" fill="#555"/>',
+        desert: '<ellipse cx="0" cy=".12" rx=".42" ry=".22" fill="#a86a44"/><ellipse cx="0" cy=".1" rx=".3" ry=".13" fill="#8a5232"/><circle cx=".24" cy="-.28" r=".08" fill="#c48a64"/>',
+      },
+      patterns: {
+        wood: '<path d="M.1,.15 L.3,.1 M.2,.4 L.45,.35" stroke="rgba(255,255,255,.55)" stroke-width=".02"/>|.5|.5',
+        brick: '<circle cx=".12" cy=".14" r=".04" fill="rgba(0,0,0,.18)"/><circle cx=".36" cy=".34" r=".06" fill="rgba(0,0,0,.12)"/>|.45|.45',
+        ore: '<circle cx=".2" cy=".2" r=".12" fill="none" stroke="rgba(0,0,0,.15)" stroke-width=".02"/>|.5|.5',
+        wheat: '<path d="M0,.25 H.5 M.25,0 V.5" stroke="rgba(255,255,255,.2)" stroke-width=".02"/>|.5|.5',
+        sheep: '<path d="M0,.2 H.4 M.2,0 V.4" stroke="rgba(38,69,122,.25)" stroke-width=".02"/>|.4|.4',
+        desert: '<circle cx=".15" cy=".2" r=".03" fill="rgba(0,0,0,.18)"/><circle cx=".45" cy=".5" r=".05" fill="rgba(0,0,0,.1)"/>|.6|.6',
+      },
+      example: ['un Vigilante', 'una de energía', '2 de titanio', '4 de hielo por 1 de biomasa'],
     },
-    build: { road: 'camino', settlement: 'poblado', city: 'ciudad' },
-    err: {
-      'bad-action': 'Esa jugada no existe.', 'not-your-turn': 'No es tu turno.', 'wrong-phase': 'Ahora no se puede hacer eso.',
-      'bad-index': 'Ese sitio no es válido.', occupied: 'Ese sitio ya está ocupado.', 'distance-rule': 'Muy cerca de otro poblado: debe haber 2 tramos.',
-      'not-connected': 'Tiene que unirse a un camino o poblado tuyo.', 'no-pieces': 'No te quedan piezas de ese tipo.',
-      'not-enough-resources': 'No tienes recursos suficientes.', 'bank-empty': 'El banco no tiene de ese recurso.',
-      'deck-empty': 'Ya no quedan cartas de gremio.', 'card-not-playable': 'Esa carta no se puede jugar ahora (¿la compraste este turno?).',
-      'card-already-played': 'Ya jugaste una carta este turno.', 'same-robber-tile': 'Los bandoleros deben ir a otra casilla.',
-      'no-victim': 'No puedes robarle a ese jugador.', 'bad-discard': 'Tienes que descartar exactamente la mitad.',
-      'bad-trade': 'Ese intercambio no es válido.', 'offer-closed': 'La oferta ya se cerró.', 'game-over': 'La partida ya terminó.',
-      'bad-json': 'El archivo no se puede leer.', 'bad-format': 'Ese archivo no es de Comarca.', 'version-futura': 'El archivo es de una versión más nueva del juego.',
-      'too-big': 'El archivo es demasiado grande.', 'bad-shape': 'El archivo tiene datos inválidos.', 'bad-message': 'Mensaje inválido.', proto: 'Versión distinta del juego.', full: 'La sala está llena.',
-    },
-    warn: { 'adjacent-6-8': 'Hay casillas de 6 u 8 juntas: el reparto queda desequilibrado.', nonstandard: 'El reparto de casillas, números o puertos no es el estándar.', 'missing-resource': 'Falta algún recurso en el tablero.' },
   };
+  const SKIN_IDS = Object.keys(SKINS);
+  let SKIN = SKINS.comarca, W = SKIN.w;
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+  // Textos (R13): se arman con las palabras de la ambientación.
+  let TEXTOS, TILE_COLORS, PATTERNS;
+  function buildTextos(S) {
+    const w = S.w;
+    return {
+      res: S.res, resPl: S.resPl, tile: S.tile,
+      card: { knight: cap(w.knight), vp: w.vp, roads: S.card.roads, plenty: S.card.plenty, monopoly: S.card.monopoly },
+      cardHelp: {
+        knight: 'Mueve a ' + w.robber + ' y roba una carta.', vp: '1 punto. Se mantiene oculta.',
+        roads: 'Construye 2 ' + w.roads + ' gratis.', plenty: 'Toma 2 recursos del banco.', monopoly: 'Todos te dan el recurso que elijas.',
+      },
+      title: { longest: cap(w.road) + ' más largo', army: 'Mayor ' + w.guard },
+      // Estilo de cada bot (C.aiStyle): icono, nombre y qué hace distinto.
+      style: {
+        builder: ['🏰', cap(w.cities), 'Busca ' + S.res.ore + ' y ' + S.res.wheat + ' para hacer ' + w.cities + '.'],
+        trader: ['⚖️', 'Comercio', 'Valora los puertos y le cambia a casi cualquiera, incluso parejo.'],
+        warrior: ['🗡️', cap(w.guard), 'Compra cartas, juega ' + w.knights + ' pronto y les echa ' + w.robber + ' a quienes van ganando.'],
+        explorer: ['🧭', cap(w.roads), 'Tiende ' + w.roads + ' sin esperar y se extiende rápido.'],
+      },
+      robber: w.robber,
+      phase: {
+        setup: 'colocación inicial', preRoll: 'antes de tirar', discard: 'descartes por el 7', moveRobber: 'mover a ' + w.robber,
+        steal: 'robar una carta', main: 'comerciar y construir', roadBuilding: w.roads + ' gratis', ended: 'partida terminada',
+      },
+      build: { road: w.road, settlement: w.settlement, city: w.city },
+      err: {
+        'bad-action': 'Esa jugada no existe.', 'not-your-turn': 'No es tu turno.', 'wrong-phase': 'Ahora no se puede hacer eso.',
+        'bad-index': 'Ese sitio no es válido.', occupied: 'Ese sitio ya está ocupado.', 'distance-rule': 'Muy cerca de otro ' + w.settlement + ': debe haber 2 tramos.',
+        'not-connected': 'Tiene que unirse a un ' + w.road + ' o ' + w.settlement + ' tuyo.', 'no-pieces': 'No te quedan piezas de ese tipo.',
+        'not-enough-resources': 'No tienes recursos suficientes.', 'bank-empty': 'El banco no tiene de ese recurso.',
+        'deck-empty': 'Ya no quedan cartas ' + w.deck + '.', 'card-not-playable': 'Esa carta no se puede jugar ahora (¿la compraste este turno?).',
+        'card-already-played': 'Ya jugaste una carta este turno.', 'same-robber-tile': cap(w.robber) + ' deben ir a otra casilla.',
+        'no-victim': 'No puedes robarle a ese jugador.', 'bad-discard': 'Tienes que descartar exactamente la mitad.',
+        'bad-trade': 'Ese intercambio no es válido.', 'offer-closed': 'La oferta ya se cerró.', 'game-over': 'La partida ya terminó.',
+        'bad-json': 'El archivo no se puede leer.', 'bad-format': 'Ese archivo no es de Comarca.', 'version-futura': 'El archivo es de una versión más nueva del juego.',
+        'too-big': 'El archivo es demasiado grande.', 'bad-shape': 'El archivo tiene datos inválidos.', 'bad-message': 'Mensaje inválido.', proto: 'Versión distinta del juego.', full: 'La sala está llena.',
+      },
+      warn: { 'adjacent-6-8': 'Hay casillas de 6 u 8 juntas: el reparto queda desequilibrado.', nonstandard: 'El reparto de casillas, números o puertos no es el estándar.', 'missing-resource': 'Falta algún recurso en el tablero.' },
+    };
+  }
+  function buildPatterns(S) {
+    return Object.keys(S.patterns).map((ty) => {
+      const [inner, pw, ph] = S.patterns[ty].split('|');
+      return '<pattern id="pt-' + ty + '" width="' + pw + '" height="' + ph + '" patternUnits="userSpaceOnUse">' + inner + '</pattern>';
+    }).join('');
+  }
+  // Cambia la ambientación (no redibuja: quien llama decide qué volver a pintar).
+  function setSkin(id) {
+    SKIN = SKINS[id] || SKINS.comarca;
+    W = SKIN.w;
+    TEXTOS = buildTextos(SKIN);
+    TILE_COLORS = SKIN.colors;
+    PATTERNS = buildPatterns(SKIN);
+    RES_KEYS = SKIN.keys;
+    // En <html> y <body>, igual que el tema: el <body> también redefine los colores del tema.
+    document.documentElement.dataset.skin = document.body.dataset.skin = SKINS[id] ? id : 'comarca';
+    renderRulesBody();
+    $('#homeTagline').textContent = 'Funda ' + W.settlements + ', comercia con tus vecinos y llega a 10 puntos antes que nadie.';
+  }
+  let RES_KEYS = SKIN.keys;
+  // Reglas con las palabras de la ambientación actual.
+  function renderRulesBody() {
+    const box = $('#rulesBody');
+    if (!box) return;
+    const w = W, T = TEXTOS, e = esc;
+    const cost = (k) => C.RESOURCES.filter((r) => C.COSTS[k][r]).map((r) => (C.COSTS[k][r] > 1 ? C.COSTS[k][r] + ' ' : '') + T.res[r]).join(' + ');
+    const [exKnight, exSteal, exGain, exTrade] = SKIN.example;
+    box.innerHTML =
+      '<p><b>Meta:</b> el primero en llegar a <b>10 puntos</b> en su turno gana.</p>' +
+      (SKIN !== SKINS.comarca ? '<p class="muted">Ambientación: ' + e(SKIN.emoji + ' ' + SKIN.name) + '. Solo cambian los nombres y el aspecto; las reglas son las mismas.</p>' : '') +
+      '<h3>Preparación</h3><p>' + e('Cada quien pone un ' + w.settlement + ' y un ' + w.road + ' unido a él. El orden va de ida y vuelta (1, 2, 3, 3, 2, 1). El segundo ' + w.settlement + ' cobra un recurso de cada casilla vecina.') + '</p>' +
+      '<h3>Tu turno</h3><ol><li>' + e('Puedes jugar una carta ' + w.deck + ' (como mucho una por turno).') + '</li>' +
+      '<li>' + e('Tira los dados. Cada casilla con ese número da 1 recurso a cada ' + w.settlement + ' vecino y 2 a cada ' + w.city + '. La casilla con ') + '<b>' + e(w.robber) + '</b> no produce.</li>' +
+      '<li>Comercia con los demás o con el banco (4:1, o 3:1 y 2:1 con puertos) y construye.</li><li>Termina el turno.</li></ol>' +
+      '<h3>Si sale un 7</h3><p>' + e('Quien tenga más de 7 cartas descarta la mitad. Luego mueves a ' + w.robber + ' a otra casilla y robas una carta al azar a un rival con construcción junto a ella.') + '</p>' +
+      '<h3>Costos</h3><ul>' +
+      '<li>' + e(cap(w.road) + ': ' + cost('road')) + '</li>' +
+      '<li>' + e(cap(w.settlement) + ' (1 punto): ' + cost('settlement') + '. A 2 tramos de cualquier otro ' + w.settlement + ' y unido a un ' + w.road + ' tuyo.') + '</li>' +
+      '<li>' + e(cap(w.city) + ' (2 puntos, sobre un ' + w.settlement + ' tuyo): ' + cost('city')) + '</li>' +
+      '<li>' + e('Carta ' + w.deck + ': ' + cost('card')) + '</li></ul>' +
+      '<h3>' + e('Cartas ' + w.deck) + '</h3><ul>' +
+      '<li><b>' + e(T.card.knight) + '</b>: ' + e('mueve a ' + w.robber + ' y roba.') + '</li>' +
+      '<li><b>' + e(T.card.roads) + '</b>: ' + e('2 ' + w.roads + ' gratis.') + '</li>' +
+      '<li><b>' + e(T.card.plenty) + '</b>: toma 2 recursos del banco.</li>' +
+      '<li><b>' + e(T.card.monopoly) + '</b>: todos te dan el recurso que elijas.</li>' +
+      '<li><b>' + e(T.card.vp) + '</b>: 1 punto, oculta hasta ganar.</li></ul>' +
+      '<p>No puedes jugar una carta el mismo turno en que la compraste.</p>' +
+      '<h3>Títulos (2 puntos cada uno)</h3><p><b>' + e(T.title.longest) + '</b>: 5 o más tramos seguidos. <b>' + e(T.title.army) + '</b>: ' + e('3 o más ' + w.knights + ' jugados.') + ' Para quitárselo a alguien hay que superarlo.</p>' +
+      '<h3>Ejemplo de turno</h3><p>' + e('Ana juega ' + exKnight + ' y pone a ' + w.robber + ' sobre el 6 de Beto, y le roba ' + exSteal + '. Tira y sale un 8: cobra ' + exGain + ' por su ' + w.city + '. Cambia ' + exTrade + ' con el banco, construye una ' + w.city + ' y termina el turno.') + '</p>' +
+      '<p><b>Fichas de jugador:</b> ★ puntos visibles · 🂠 cartas de recursos en la mano · ' + e('📜 cartas ' + w.deck + ' sin jugar · ⚔ ' + w.knights + ' jugados.') + '</p>' +
+      '<p><b>Teclas:</b> <kbd>D</kbd> tirar · <kbd>C</kbd> ' + e(w.road) + ' · <kbd>P</kbd> ' + e(w.settlement) + ' · <kbd>U</kbd> ' + e(w.city) + ' · <kbd>R</kbd> comprar carta · <kbd>G</kbd> ' + e('cartas ' + w.deck) + ' · <kbd>B</kbd> banco · <kbd>T</kbd> ofrecer trato · <kbd>F</kbd> terminar turno · <kbd>L</kbd> modo del registro · flechas y <kbd>Enter</kbd> para elegir sitio · <kbd>Z</kbd> deshacer · <kbd>Mayús</kbd>+<kbd>Z</kbd> rehacer · <kbd>Esc</kbd> cerrar. En los diálogos, cada recurso tiene su letra: ' +
+      C.RESOURCES.map((r) => '<kbd>' + RES_KEYS[r] + '</kbd> ' + e(T.res[r])).join(' · ') + ' (con <kbd>Mayús</kbd> quitas una).</p>';
+  }
   const PLAYER_COLORS = ['#c0392b', '#2a62b8', '#efe6cf', '#e07b12'];
   // Letra sobre el color del jugador con contraste AA (≥ 4,5:1).
   const BADGE_INK = ['#fff', '#fff', '#111', '#111'];
   const PLAYER_NAMES_COLORS = ['rojo', 'azul', 'crema', 'naranja'];
   const LETTERS = ['A', 'B', 'C', 'D'];
-  const TILE_COLORS = { wood: '#3d7a37', brick: '#b8582f', ore: '#7f8792', wheat: '#e2bb44', sheep: '#93c95c', desert: '#e3d1a1' };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const resList = (r) => C.RESOURCES.filter((k) => r && r[k]).map((k) => r[k] + ' ' + (r[k] === 1 ? TEXTOS.res[k] : TEXTOS.resPl[k])).join(', ') || 'nada';
 
@@ -630,6 +773,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     sset(k, v) { try { window.sessionStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } },
   };
   let prefs = C.decodePrefs(HUMO ? '' : store.get(KEYS.prefs) || '');
+  // ?skin=marte prueba una ambientación sin guardarla.
+  setSkin(SKINS[params.get('skin')] ? params.get('skin') : prefs.skin);
   function savePrefs() { if (!HUMO) store.set(KEYS.prefs, C.encodePrefs(prefs)); }
   function applyTheme() {
     // En <html> también: si no, al desplazar más allá de una pantalla se ve el fondo claro de la raíz.
@@ -669,27 +814,12 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   // Iconos propios y sencillos por recurso (en una caja de 1×1 centrada en 0,0).
   function icon(type, x, y, s) {
     const g = (inner) => '<g transform="translate(' + f(x) + ',' + f(y) + ') scale(' + f(s) + ')">' + inner + '</g>';
-    switch (type) {
-      case 'wood': return g('<path d="M0,-.48 L.3,-.05 H.14 L.38,.3 H-.38 L-.14,-.05 H-.3 Z" fill="#1f4d1c"/><rect x="-.06" y=".3" width=".12" height=".18" fill="#5b3a1e"/>');
-      case 'brick': return g('<g fill="#7a2f14" stroke="#f2c6a8" stroke-width=".04"><rect x="-.45" y="-.3" width=".42" height=".2"/><rect x=".03" y="-.3" width=".42" height=".2"/><rect x="-.24" y="-.06" width=".42" height=".2"/><rect x="-.45" y=".18" width=".42" height=".2"/><rect x=".03" y=".18" width=".42" height=".2"/></g>');
-      case 'ore': return g('<path d="M-.48,.35 L-.15,-.3 L.02,0 L.2,-.4 L.48,.35 Z" fill="#454b55"/><path d="M.2,-.4 L.29,-.2 L.12,-.22 Z" fill="#fff"/>');
-      case 'wheat': return g('<g stroke="#7a5a10" stroke-width=".06" fill="#a8800f"><line x1="0" y1=".45" x2="0" y2="-.35"/><ellipse cx="-.1" cy="-.2" rx=".08" ry=".14" transform="rotate(-25 -.1 -.2)"/><ellipse cx=".1" cy="-.2" rx=".08" ry=".14" transform="rotate(25 .1 -.2)"/><ellipse cx="-.1" cy=".05" rx=".08" ry=".14" transform="rotate(-25 -.1 .05)"/><ellipse cx=".1" cy=".05" rx=".08" ry=".14" transform="rotate(25 .1 .05)"/><ellipse cx="0" cy="-.4" rx=".07" ry=".12"/></g>');
-      case 'sheep': return g('<g fill="#fdfdf6" stroke="#4e5d2a" stroke-width=".04"><circle cx="-.15" cy="0" r=".18"/><circle cx=".1" cy="-.05" r=".2"/><circle cx=".05" cy=".12" r=".17"/><circle cx="-.2" cy=".14" r=".14"/></g><circle cx=".33" cy="-.08" r=".1" fill="#333"/><g stroke="#333" stroke-width=".06"><line x1="-.15" y1=".25" x2="-.15" y2=".42"/><line x1=".12" y1=".25" x2=".12" y2=".42"/></g>');
-      case 'desert': return g('<circle cx=".15" cy="-.2" r=".16" fill="#d9a441"/><path d="M-.45,.35 Q-.2,.1 0,.3 Q.2,.12 .45,.35 Z" fill="#c9a86a"/>');
-      case 'any': return g('<text x="0" y=".12" text-anchor="middle" font-size=".42" font-weight="800" fill="#222">?</text>');
-      default: return '';
-    }
+    if (type === 'any') return g('<text x="0" y=".12" text-anchor="middle" font-size=".42" font-weight="800" fill="#222">?</text>');
+    return SKIN.icons[type] ? g(SKIN.icons[type]) : '';
   }
   function resIconSvg(type) {
     return '<svg viewBox="-.6 -.6 1.2 1.2" aria-hidden="true"><rect x="-.58" y="-.58" width="1.16" height="1.16" rx=".2" fill="' + TILE_COLORS[type] + '"/>' + icon(type, 0, 0, .9) + '</svg>';
   }
-  const PATTERNS =
-    '<pattern id="pt-wood" width=".5" height=".5" patternUnits="userSpaceOnUse"><circle cx=".25" cy=".25" r=".07" fill="rgba(0,0,0,.18)"/></pattern>' +
-    '<pattern id="pt-brick" width=".5" height=".3" patternUnits="userSpaceOnUse"><path d="M0,.15 H.5 M.25,0 V.15 M0,.15 V.3" stroke="rgba(0,0,0,.2)" stroke-width=".03" fill="none"/></pattern>' +
-    '<pattern id="pt-ore" width=".3" height=".3" patternUnits="userSpaceOnUse"><path d="M0,.3 L.3,0" stroke="rgba(0,0,0,.2)" stroke-width=".03"/></pattern>' +
-    '<pattern id="pt-wheat" width=".22" height=".5" patternUnits="userSpaceOnUse"><path d="M.11,0 V.5" stroke="rgba(120,80,0,.25)" stroke-width=".03"/></pattern>' +
-    '<pattern id="pt-sheep" width=".4" height=".4" patternUnits="userSpaceOnUse"><circle cx=".1" cy=".1" r=".05" fill="rgba(255,255,255,.45)"/><circle cx=".3" cy=".3" r=".05" fill="rgba(255,255,255,.45)"/></pattern>' +
-    '<pattern id="pt-desert" width=".6" height=".6" patternUnits="userSpaceOnUse"><circle cx=".15" cy=".2" r=".03" fill="rgba(0,0,0,.15)"/><circle cx=".45" cy=".5" r=".02" fill="rgba(0,0,0,.15)"/></pattern>';
   const pips = (n) => C.PIPS[n] || 0;
   // Forma del poblado distinta por jugador (además del color y la letra).
   function piece(x, y, seat, kind, colorIdx) {
@@ -719,7 +849,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function titleTag(kind, n, held, long) {
     const name = TEXTOS.title[kind];
     if (n === null && !held) return '';
-    const what = n === null ? 'cuéntalo tú' : kind === 'longest' ? n + ' tramo' + (n === 1 ? '' : 's') : n + ' alguacil' + (n === 1 ? '' : 'es');
+    const what = n === null ? 'cuéntalo tú' : kind === 'longest' ? n + ' tramo' + (n === 1 ? '' : 's') : n + ' ' + (n === 1 ? W.knight : W.knights);
     return '<span class="ttag' + (held ? ' held' : '') + '" title="' + esc(name + (held ? ' (+2 puntos)' : '') + ': ' + what) + '">' + TITLE_ICON[kind] + (n === null ? '' : '<b>' + n + '</b>') +
       (long && held ? '<span>' + name + '</span>' : '') + (held ? '<em>+2★</em>' : '') + '</span>';
   }
@@ -740,8 +870,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     $('#seats').className = 'n' + n;
     $('#seats').innerHTML = st.players.map((p, i) => {
       const x = playerFacts(st, i, me), pos = spots[(i - base + n) % n], tf = titleFacts(st, i);
-      const facts = x.veil ? '' : ': ' + x.points + ' puntos, ' + x.hand + ' cartas de recursos, ' + x.cards + ' de gremio';
-      return '<button type="button" class="seat pos-' + pos + (i === st.current && st.phase !== 'ended' ? ' turn' : '') + '"' + fxAttr('turn' + i, 1200, 'fx-turn', true) + ' data-pl="' + i + '" aria-label="' + esc(p.name + styleSay(st, i) + facts + (tf.longest ? ', tiene el Camino más largo' : '') + (tf.army ? ', tiene la Mayor guardia' : '') + '. Ver detalle') + '">' +
+      const facts = x.veil ? '' : ': ' + x.points + ' puntos, ' + x.hand + ' cartas de recursos, ' + x.cards + ' ' + W.deck;
+      return '<button type="button" class="seat pos-' + pos + (i === st.current && st.phase !== 'ended' ? ' turn' : '') + '"' + fxAttr('turn' + i, 1200, 'fx-turn', true) + ' data-pl="' + i + '" aria-label="' + esc(p.name + styleSay(st, i) + facts + (tf.longest ? ', tiene el ' + TEXTOS.title.longest : '') + (tf.army ? ', tiene la ' + TEXTOS.title.army : '') + '. Ver detalle') + '">' +
         '<span class="seat-head">' + badge(st, i) + '<b>' + esc(p.name) + '</b>' + styleIcon(st, i) + (x.veil ? '' : '<span class="pts">' + x.points + '★</span>') + '</span>' +
         (x.veil ? '' : '<span class="seat-cards" aria-hidden="true">' + fan(x.hand, 'back') + '<b>' + x.hand + '</b>' + (x.cards ? fan(x.cards, 'guild') + '<b>' + x.cards + '</b>' : '') + '</span>') +
         (st.phase !== 'setup' ? '<span class="seat-titles" aria-hidden="true">' + titleTag('longest', x.veil ? null : tf.roadLen, tf.longest) + titleTag('army', x.veil ? null : tf.knights, tf.army) + '</span>' : '') +
@@ -794,10 +924,10 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const me = meSeat(), p = st.players[i], x = playerFacts(st, i, me), sc = x.sc;
     const pl = (n, one, many) => n + ' ' + (n === 1 ? one : many);
     const row = (k, v) => '<tr><th scope="row">' + k + '</th><td>' + v + '</td></tr>';
-    let pts = row('Poblados', pl(sc.settlements, 'poblado', 'poblados') + ' → ' + sc.settlements) +
-      row('Ciudades', pl(sc.cities, 'ciudad', 'ciudades') + ' → ' + (2 * sc.cities)) +
-      row('🛤️ Título camino', x.longest ? 'sí → 2' : 'no') +
-      row('🛡️ Título guardia', x.army ? 'sí → 2' : 'no') +
+    let pts = row(cap(W.settlements), pl(sc.settlements, W.settlement, W.settlements) + ' → ' + sc.settlements) +
+      row(cap(W.cities), pl(sc.cities, W.city, W.cities) + ' → ' + (2 * sc.cities)) +
+      row('🛤️ Título ' + W.road, x.longest ? 'sí → 2' : 'no') +
+      row('🛡️ Título ' + W.guard, x.army ? 'sí → 2' : 'no') +
       row('Cartas de punto', x.mine ? pl(sc.vp, 'carta', 'cartas') + ' → ' + sc.vp + ' (solo tú las ves)' : 'escondidas hasta el final');
     let hand = x.mine ? (x.hand ? resList(p.hand) : 'ninguna') : pl(x.hand, 'carta', 'cartas') + ' (ocultas)';
     let cards = x.mine && p.cards ? C.CARD_TYPES.filter((c) => p.cards[c] + p.newCards[c] > 0).map((c) => TEXTOS.card[c] + ' ×' + (p.cards[c] + p.newCards[c])).join(', ') || 'ninguna' : pl(x.cards, 'carta', 'cartas') + ' sin jugar';
@@ -811,11 +941,11 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       (botStyle(st, i) ? '<p>🤖 Bot ' + (p.aiLevel === 'easy' ? 'fácil' : 'normal') + ' · ' + botStyle(st, i)[0] + ' <b>' + botStyle(st, i)[1] + '</b>: ' + botStyle(st, i)[2] + '</p>' : '') +
       '<table class="facts">' + pts + '</table><h3>Cartas</h3><table class="facts">' +
       row('🂠 Recursos', esc(hand) + (x.hand > 7 ? ' · <span class="warn">si sale 7, descarta ' + Math.floor(x.hand / 2) + '</span>' : '')) +
-      row('📜 Gremio', esc(cards)) +
-      row('⚔ Alguaciles', String(x.knights) + (x.army ? '' : ' (el título pide ' + C.ARMY_MIN + '+)')) +
+      row('📜 ' + W.deckName, esc(cards)) +
+      row('⚔ ' + cap(W.knights), String(x.knights) + (x.army ? '' : ' (el título pide ' + C.ARMY_MIN + '+)')) +
       '</table><h3>Tablero</h3><table class="facts">' +
-      row('Camino más largo', pl(road, 'tramo', 'tramos') + (x.longest ? '' : ' (el título pide ' + C.LONGEST_MIN + '+)')) +
-      row('Piezas libres', pl(p.pieces.roads, 'camino', 'caminos') + ', ' + pl(p.pieces.settlements, 'poblado', 'poblados') + ', ' + pl(p.pieces.cities, 'ciudad', 'ciudades')) +
+      row(TEXTOS.title.longest, pl(road, 'tramo', 'tramos') + (x.longest ? '' : ' (el título pide ' + C.LONGEST_MIN + '+)')) +
+      row('Piezas libres', pl(p.pieces.roads, W.road, W.roads) + ', ' + pl(p.pieces.settlements, W.settlement, W.settlements) + ', ' + pl(p.pieces.cities, W.city, W.cities)) +
       '</table>') + (isOffline(i) ? '<p class="warn">Desconectado.</p>' : '') +
       (canSwapSeat(st, i) ? '<p class="muted" style="margin:10px 0 4px">' + (p.kind === 'ai' ? 'Lo juega un bot.' : '¿Se fue de la mesa?') + '</p><div class="row">' + (p.kind === 'ai' ? optBtn('id="plHuman"', 'P', 'Vuelve a jugar una persona') : optBtn('id="plBot"', 'B', 'Que lo juegue un bot')) + '</div>' : '') +
       '<div class="row" style="margin-top:12px">' + escBtn('id="plClose"', 'Cerrar') + '</div>', () => {
@@ -1019,7 +1149,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         const el = document.createElement('div');
         el.id = 'titleBanner';
         el.setAttribute('aria-hidden', 'true');
-        const n = t.kind === 'longest' ? (t.holder !== null ? C.longestFor(cur, t.holder) + ' tramos' : '') : (t.holder !== null ? cur.players[t.holder].played.knight + ' alguaciles' : '');
+        const n = t.kind === 'longest' ? (t.holder !== null ? C.longestFor(cur, t.holder) + ' tramos' : '') : (t.holder !== null ? cur.players[t.holder].played.knight + ' ' + W.knights : '');
         if (t.holder === null) { el.className = 'lost'; el.innerHTML = TITLE_ICON[t.kind] + '<div class="big">' + TEXTOS.title[t.kind] + '</div><div>queda sin dueño</div>'; }
         else el.innerHTML = TITLE_ICON[t.kind] + '<div class="big">¡' + TEXTOS.title[t.kind] + '!</div><div class="row" style="gap:6px;justify-content:center">' + badge(cur, t.holder) + '<b>' + esc(pname(cur, t.holder)) + '</b></div><div>' + n + ' · +2 puntos</div>';
         wrap.appendChild(el);
@@ -1054,7 +1184,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         wrap.classList.add('seven-fx');
         el.className = 'seven';
         el.innerHTML = '<span class="rbrow">' + ROBBER_ICON + '<span class="big">¡SIETE!</span>' + ROBBER_ICON + '</span><span class="rbrow">' + dice.map(dieSvg).join('') + '</span>' +
-          '<span class="sub"><b>' + esc(pname(st, seat)) + '</b> sacó 7. ¡Llegan los bandoleros!</span><span class="sub">Quien tenga más de 7 cartas pierde la mitad. Nadie cobra este turno.</span>';
+          '<span class="sub"><b>' + esc(pname(st, seat)) + '</b> sacó 7. ¡Llegan ' + esc(W.robber) + '!</span><span class="sub">Quien tenga más de 7 cartas pierde la mitad. Nadie cobra este turno.</span>';
         void el.offsetWidth;
         if (!calm) { el.classList.add('show'); setTimeout(() => { el.classList.remove('show'); void el.offsetWidth; el.classList.add('shake'); }, 520); }
         ui.rollTimer = setTimeout(() => { el.classList.add('hidden'); wrap.classList.remove('seven-fx'); }, 3200);
@@ -1156,7 +1286,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       // Bandoleros
       const rt = G.tiles[st.robber];
       const rob = ui.fx.robber && fxAttr('robber', 750, 'fx-robber');
-      h += '<g aria-label="bandoleros"' + (rob ? rob.replace('style="', 'style="--dx:' + f(ui.fx.robber.dx) + 'px;--dy:' + f(ui.fx.robber.dy) + 'px;') : '') + '><ellipse cx="' + f(rt.x + .42) + '" cy="' + f(rt.y + .5) + '" rx=".2" ry=".06" fill="rgba(0,0,0,.35)"/><path d="M' + f(rt.x + .27) + ',' + f(rt.y + .5) + ' Q' + f(rt.x + .42) + ',' + f(rt.y - .05) + ' ' + f(rt.x + .57) + ',' + f(rt.y + .5) + ' Z" fill="#2b2b2b"/><circle cx="' + f(rt.x + .42) + '" cy="' + f(rt.y + .02) + '" r=".12" fill="#2b2b2b"/><rect x="' + f(rt.x + .3) + '" y="' + f(rt.y - .02) + '" width=".24" height=".05" fill="#c0392b"/></g>';
+      h += '<g aria-label="' + esc(W.robber.replace(/^los /, '')) + '"' + (rob ? rob.replace('style="', 'style="--dx:' + f(ui.fx.robber.dx) + 'px;--dy:' + f(ui.fx.robber.dy) + 'px;') : '') + '><ellipse cx="' + f(rt.x + .42) + '" cy="' + f(rt.y + .5) + '" rx=".2" ry=".06" fill="rgba(0,0,0,.35)"/><path d="M' + f(rt.x + .27) + ',' + f(rt.y + .5) + ' Q' + f(rt.x + .42) + ',' + f(rt.y - .05) + ' ' + f(rt.x + .57) + ',' + f(rt.y + .5) + ' Z" fill="' + SKIN.robber.body + '" stroke="#222" stroke-width=".02"/><circle cx="' + f(rt.x + .42) + '" cy="' + f(rt.y + .02) + '" r=".12" fill="' + SKIN.robber.body + '" stroke="#222" stroke-width=".02"/><rect x="' + f(rt.x + .3) + '" y="' + f(rt.y - .02) + '" width=".24" height=".05" fill="' + SKIN.robber.band + '"/></g>';
     }
     // Sitios válidos resaltados
     if (opts.targets && opts.targets.list.length) {
@@ -1443,7 +1573,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     // Barra de estado (FR-020)
     const cur = st.current;
     let ph = TEXTOS.phase[st.phase];
-    if (st.phase === 'setup' && st.setup) ph = 'colocación: ' + (st.setup.need === 'settlement' ? 'poblado' : 'camino');
+    if (st.phase === 'setup' && st.setup) ph = 'colocación: ' + (st.setup.need === 'settlement' ? W.settlement : W.road);
     if (st.phase === 'discard') ph += ' (' + Object.keys(st.pendingDiscard).map((i) => pname(st, +i)).join(', ') + ')';
     $('#status').innerHTML = st.phase === 'ended'
       ? '<b>Ganó ' + esc(pname(st, st.winner)) + '</b>'
@@ -1463,10 +1593,10 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       const line = x.veil
         ? (long ? (st.phase !== 'setup' ? sideTitles() : '') : (titles ? '<span>' + titles + '</span>' : ''))
         : long
-        ? '<span>' + x.points + ' punto' + (x.points === 1 ? '' : 's') + ' · ' + x.hand + ' carta' + (x.hand === 1 ? '' : 's') + ' de recursos · ' + x.cards + ' de gremio</span>' +
+        ? '<span>' + x.points + ' punto' + (x.points === 1 ? '' : 's') + ' · ' + x.hand + ' carta' + (x.hand === 1 ? '' : 's') + ' de recursos · ' + x.cards + ' ' + W.deck + '</span>' +
           (st.phase !== 'setup' ? sideTitles() : '')
         : '<span><b style="display:inline">' + x.points + '</b>★ ' + x.hand + '🂠 ' + x.cards + '📜' + (x.knights ? ' ⚔' + x.knights : '') + titles + '</span>';
-      const facts = x.veil ? (x.longest ? ', tiene el Camino más largo' : '') + (x.army ? ', tiene la Mayor guardia' : '') : ': ' + x.points + ' puntos, ' + x.hand + ' cartas de recursos, ' + x.cards + ' de gremio';
+      const facts = x.veil ? (x.longest ? ', tiene el ' + TEXTOS.title.longest : '') + (x.army ? ', tiene la ' + TEXTOS.title.army : '') : ': ' + x.points + ' puntos, ' + x.hand + ' cartas de recursos, ' + x.cards + ' ' + W.deck;
       return '<button type="button" class="pl' + (i === cur && st.phase !== 'ended' ? ' turn' : '') + '"' + fxAttr('turn' + i, 1200, 'fx-turn', true) + ' data-pl="' + i + '" aria-label="' + esc(p.name + styleSay(st, i) + facts + '. Ver detalle') + '">' + badge(st, i) +
         '<span class="stats"><b>' + esc(p.name) + styleIcon(st, i) + (i === me ? ' (tú)' : '') + '</b>' + line + off + '</span>' + deltaBadge('hand' + i) + '</button>';
     };
@@ -1519,11 +1649,11 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     switch (e.kind) {
       case 'roll': return who + ' tiró ' + d.dice[0] + ' + ' + d.dice[1] + ' = ' + (d.dice[0] + d.dice[1]) + '.';
       case 'produce': return 'Cobran: ' + Object.keys(d).map((i) => pname(st, +i) + ' ' + resList(d[i])).join('; ') + '.';
-      case 'build': return who + ' construyó ' + (d.kind === 'city' ? 'una ciudad' : d.kind === 'settlement' ? 'un poblado' : 'un camino') + '.';
+      case 'build': return who + ' construyó ' + (d.kind === 'city' ? 'una ' + W.city : 'un ' + (d.kind === 'settlement' ? W.settlement : W.road)) + '.';
       case 'discard': return who + ' descartó ' + resList(d.cards) + '.';
-      case 'robber': return who + ' movió a los bandoleros a ' + TEXTOS.tile[st.board.tiles[d.tile].type].toLowerCase() + (st.board.tiles[d.tile].number ? ' ' + st.board.tiles[d.tile].number : '') + '.';
+      case 'robber': return who + ' movió a ' + W.robber + ' a ' + TEXTOS.tile[st.board.tiles[d.tile].type].toLowerCase() + (st.board.tiles[d.tile].number ? ' ' + st.board.tiles[d.tile].number : '') + '.';
       case 'steal': return who + ' le robó ' + (d.resource ? '1 ' + TEXTOS.res[d.resource] : 'una carta') + ' a ' + pname(st, d.from) + '.';
-      case 'buy': return who + ' compró una carta de gremio.';
+      case 'buy': return who + ' compró una carta ' + W.deck + '.';
       case 'card': {
         let t = who + ' jugó ' + TEXTOS.card[d.type];
         if (d.type === 'plenty') t += ' (' + d.take.map((r) => TEXTOS.res[r]).join(' y ') + ')';
@@ -1547,9 +1677,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   // Panel de mano y acciones
   const BTN = [
     { id: 'roll', key: 'D', label: 'Tirar' },
-    { id: 'road', key: 'C', label: 'Camino', cost: 'road' },
-    { id: 'settlement', key: 'P', label: 'Poblado', cost: 'settlement' },
-    { id: 'city', key: 'U', label: 'Ciudad', cost: 'city' },
+    { id: 'road', key: 'C', get label() { return cap(W.road); }, cost: 'road' },
+    { id: 'settlement', key: 'P', get label() { return cap(W.settlement); }, cost: 'settlement' },
+    { id: 'city', key: 'U', get label() { return cap(W.city); }, cost: 'city' },
     { id: 'buy', key: 'R', label: 'Carta', cost: 'card' },
     { id: 'cards', key: 'G', label: 'Jugar', long: 'Jugar carta' },
     { id: 'bank', key: 'B', label: 'Banco' },
@@ -1641,9 +1771,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     if (ui.viewOnly) hint = 'Solo lectura: última vista de la partida en línea.';
     else if (st.phase === 'ended') hint = 'La partida terminó.';
     else if (me === null || me === undefined) hint = isGuest() ? 'Estás mirando la partida.' : '';
-    else if (ui.pick) hint = { road: 'Elige dónde va el camino.', settlement: 'Elige dónde va el poblado.', city: 'Elige el poblado que pasa a ciudad.', robber: 'Elige la casilla para los bandoleros.' }[ui.pick.kind] + ' Flechas y Enter, o toca el tablero.';
+    else if (ui.pick) hint = { road: 'Elige dónde va el ' + W.road + '.', settlement: 'Elige dónde va el ' + W.settlement + '.', city: 'Elige el ' + W.settlement + ' que pasa a ' + W.city + '.', robber: 'Elige la casilla para ' + W.robber + '.' }[ui.pick.kind] + ' Flechas y Enter, o toca el tablero.';
     else if (st.current !== me && !(st.phase === 'discard' && st.pendingDiscard[me])) hint = 'Esperando a ' + pname(st, st.phase === 'discard' ? +Object.keys(st.pendingDiscard)[0] : st.current) + '…';
-    else if (st.phase === 'preRoll') hint = 'Tira los dados o juega una carta de gremio.';
+    else if (st.phase === 'preRoll') hint = 'Tira los dados o juega una carta ' + W.deck + '.';
     else if (st.phase === 'main') hint = 'Comercia, construye o termina el turno.';
     $('#hint').textContent = hint;
   }
@@ -1716,14 +1846,13 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
 
   // ------------------------------------------------------------ Diálogos del juego
   // Tecla de cada recurso en los diálogos (letras, para no confundirlas con las cantidades).
-  const RES_KEYS = { wood: 'M', brick: 'A', ore: 'E', wheat: 'J', sheep: 'O' };
   // Letra: poner uno; Mayús+letra: quitar uno (si el diálogo lo permite).
   const resKeys = (fn) => { const k = {}; C.RESOURCES.forEach((r) => { k[RES_KEYS[r].toLowerCase()] = () => fn(r); if (fn.dec) k['Shift+' + RES_KEYS[r]] = () => fn.dec(r); }); return k; };
   const resKbd = (r) => '<kbd aria-hidden="true">' + RES_KEYS[r] + '</kbd>';
   // Nombre del recurso con su tecla subrayada (pi<u>e</u>dra, pa<u>j</u>a).
   const resKeyName = (r) => { const w = TEXTOS.res[r], i = w.toLowerCase().indexOf(RES_KEYS[r].toLowerCase()); return '<span>' + (i < 0 ? esc(w) : esc(w.slice(0, i)) + '<u>' + esc(w[i]) + '</u>' + esc(w.slice(i + 1))) + '</span>'; };
   // ---- Convención de teclas en todos los diálogos:
-  //   botón principal: Enter (o Espacio) · cerrar/volver: Esc · recursos: M A E J O ·
+  //   botón principal: Enter (o Espacio) · cerrar/volver: Esc · recursos: una letra por ambientación (SKIN.keys) ·
   //   jugadores: su letra (A B C D) · otras opciones: una letra subrayada en la palabra.
   const K = (k) => '<kbd aria-hidden="true">' + k + '</kbd>';
   const ulKey = (label, key) => {
@@ -1872,10 +2001,10 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       optBtn('data-play="' + c + '"' + (can(t) ? '' : ' disabled'), CARD_KEYS[c], TEXTOS.card[c], ' ×' + p.cards[c] + '<br><small>' + TEXTOS.cardHelp[c] + '</small>')).join('');
     const news = C.CARD_TYPES.filter((c) => p.newCards[c] > 0).map((c) => TEXTOS.card[c] + ' ×' + p.newCards[c]).join(', ');
     const vp = p.cards.vp + p.newCards.vp;
-    openDialog('cards', '<h2 id="dlgTitle">Cartas de gremio</h2>' + (st.cardPlayedThisTurn ? '<p class="warn">Ya jugaste una carta este turno.</p>' : '') +
+    openDialog('cards', '<h2 id="dlgTitle">Cartas ' + esc(W.deck) + '</h2>' + (st.cardPlayedThisTurn ? '<p class="warn">Ya jugaste una carta este turno.</p>' : '') +
       '<div class="choices">' + (rows || '<p class="muted">No tienes cartas para jugar.</p>') + '</div>' +
       (news ? '<p class="muted">Compradas este turno (se juegan desde el próximo): ' + esc(news) + '</p>' : '') +
-      (vp ? '<p>Escrituras: ' + vp + ' (1 punto cada una, ocultas para los demás).</p>' : '') +
+      (vp ? '<p>' + esc(W.vps) + ': ' + vp + ' (1 punto cada una, ocultas para los demás).</p>' : '') +
       '<div class="row">' + escBtn('id="cClose"', 'Cerrar') + '</div>', (d) => {
       const keys = {};
       $$('[data-play]', d).forEach((b) => {
@@ -2045,7 +2174,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const win = st.log.slice().reverse().find((e) => e.kind === 'win');
     const bd = win ? win.data.breakdown : st.players.map((p, i) => C.score(st, i));
     const rows = st.players.map((p, i) => '<tr><td>' + badge(st, i) + ' ' + esc(p.name) + (i === st.winner ? ' 🏆' : '') + '</td><td><b>' + bd[i].total + '</b></td><td>' + bd[i].settlements + '</td><td>' + bd[i].cities + '</td><td>' + bd[i].vp + '</td><td>' + bd[i].longest + '</td><td>' + bd[i].army + '</td></tr>').join('');
-    openDialog('end', '<h2 id="dlgTitle">¡Ganó ' + esc(pname(st, st.winner)) + '!</h2><div class="tablewrap"><table class="score"><thead><tr><th>Jugador</th><th>Total</th><th><abbr title="Poblados">Pobl.</abbr></th><th><abbr title="Ciudades">Ciud.</abbr></th><th><abbr title="Escrituras">Escr.</abbr></th><th><abbr title="Camino más largo">Cam.</abbr></th><th><abbr title="Mayor guardia">Guar.</abbr></th></tr></thead><tbody>' + rows + '</tbody></table></div><p class="muted">Poblados y ciudades se cuentan en piezas; el total ya suma 2 por cada ciudad y título.</p>' +
+    openDialog('end', '<h2 id="dlgTitle">¡Ganó ' + esc(pname(st, st.winner)) + '!</h2><div class="tablewrap"><table class="score"><thead><tr><th>Jugador</th><th>Total</th><th><abbr title="' + esc(cap(W.settlements)) + '">' + esc(cap(W.settlements).slice(0, 4)) + '.</abbr></th><th><abbr title="' + esc(cap(W.cities)) + '">' + esc(cap(W.cities).slice(0, 4)) + '.</abbr></th><th><abbr title="' + esc(W.vps) + '">' + esc(W.vps.slice(0, 4)) + '.</abbr></th><th><abbr title="' + esc(TEXTOS.title.longest) + '">' + esc(cap(W.road).slice(0, 3)) + '.</abbr></th><th><abbr title="' + esc(TEXTOS.title.army) + '">' + esc(cap(W.guard).slice(0, 4)) + '.</abbr></th></tr></thead><tbody>' + rows + '</tbody></table></div><p class="muted">' + esc(cap(W.settlements) + ' y ' + W.cities + ' se cuentan en piezas; el total ya suma 2 por cada ' + W.city + ' y título.') + '</p>' +
       '<div class="row" style="margin-top:12px">' + optBtn('class="primary" id="eNew"', 'N', 'Nueva partida') + escBtn('id="eSee"', 'Ver el tablero') + '</div>', () => {
       $('#eNew').onclick = () => { closeDialog(true); leaveGame(); };
       $('#eSee').onclick = () => { ui.endSeen = true; closeDialog(); };
@@ -2289,9 +2418,16 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     $('#copyBox').classList.toggle('hidden', !store.get(KEYS.copy));
     $('#themeSel').value = prefs.theme;
     $('#motionChk').checked = !!prefs.reducedMotion;
+    renderSkinSel();
   }
   $('#themeSel').onchange = () => { prefs.theme = $('#themeSel').value; savePrefs(); applyTheme(); };
   $('#motionChk').onchange = () => { prefs.reducedMotion = $('#motionChk').checked; savePrefs(); applyTheme(); };
+  function renderSkinSel() {
+    $('#skinSel').innerHTML = SKIN_IDS.map((id) => '<option value="' + id + '"' + (SKINS[id] === SKIN ? ' selected' : '') + '>' + esc(SKINS[id].emoji + ' ' + SKINS[id].name) + '</option>').join('');
+    $('#skinHelp').textContent = cap(SKIN.tagline) + '. Solo cambia el aspecto.';
+  }
+  function chooseSkin(id) { prefs.skin = id; savePrefs(); setSkin(id); }
+  $('#skinSel').onchange = () => { chooseSkin($('#skinSel').value); renderSkinSel(); };
   $$('.backHome').forEach((b) => { b.onclick = () => { if (ui.guest || ui.host) leaveNet(); show('home'); }; });
   $('#btnRules').onclick = () => { ui.rulesBack = ui.screen; show('rules'); };
   $$('.backRules').forEach((b) => { b.onclick = () => { show(ui.rulesBack === 'play' ? 'play' : 'home'); if (ui.screen === 'play') { render(); afterChange(); } }; });
@@ -2429,9 +2565,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       '<h3>Tocar a</h3><div class="row">' + seatBtns('data-tg', tgt, false) + '</div>' +
       stepperRows('g', p.hand, () => 99, (r) => 'banco ' + st.bank[r]) +
       '<div class="row" style="margin-top:6px"><button type="button" id="gEmpty">Vaciar mano</button><button type="button" id="gFull">8 de cada uno</button></div>' +
-      '<h3>Cartas de gremio</h3><div class="row">' + C.CARD_TYPES.map((c) => '<button type="button" data-card="' + c + '">+ ' + esc(TEXTOS.card[c]) + ' <small class="muted">' + (p.cards[c] + p.newCards[c]) + '</small></button>').join('') + '</div>' +
-      '<h3>Piezas <small class="muted">(caminos ' + p.pieces.roads + ' · poblados ' + p.pieces.settlements + ' · ciudades ' + p.pieces.cities + ')</small></h3><div class="row">' +
-      '<button type="button" data-pz="roads">Sin caminos</button><button type="button" data-pz="settlements">Sin poblados</button><button type="button" data-pz="cities">Sin ciudades</button><button type="button" data-pz="reset">Restaurar</button></div>' +
+      '<h3>Cartas ' + esc(W.deck) + '</h3><div class="row">' + C.CARD_TYPES.map((c) => '<button type="button" data-card="' + c + '">+ ' + esc(TEXTOS.card[c]) + ' <small class="muted">' + (p.cards[c] + p.newCards[c]) + '</small></button>').join('') + '</div>' +
+      '<h3>Piezas <small class="muted">(' + W.roads + ' ' + p.pieces.roads + ' · ' + W.settlements + ' ' + p.pieces.settlements + ' · ' + W.cities + ' ' + p.pieces.cities + ')</small></h3><div class="row">' +
+      '<button type="button" data-pz="roads">Sin ' + W.roads + '</button><button type="button" data-pz="settlements">Sin ' + W.settlements + '</button><button type="button" data-pz="cities">Sin ' + W.cities + '</button><button type="button" data-pz="reset">Restaurar</button></div>' +
       '<h3>Turno</h3><div class="row">' + st.players.map((q, i) => '<button type="button" data-cur="' + i + '" aria-pressed="' + (st.current === i) + '">Turno de ' + LETTERS[q.color] + '</button>').join('') +
       ['preRoll', 'main'].map((ph) => '<button type="button" data-ph="' + ph + '" aria-pressed="' + (st.phase === ph) + '">' + (ph === 'preRoll' ? 'Antes de tirar' : 'Comerciar y construir') + '</button>').join('') + '</div>' +
       '<div class="row" style="margin-top:10px">' + escBtn('id="gClose"', 'Cerrar') + '<button type="button" id="gExit">Salir del modo debug</button></div>', (d) => {
@@ -2451,7 +2587,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       d.querySelectorAll('[data-card]').forEach((b) => { b.onclick = () => { const c = b.dataset.card; dbgMutate(pname(st, tgt) + ' recibe ' + TEXTOS.card[c], (s) => { s.players[tgt].cards[c]++; }); again(); }; });
       d.querySelectorAll('[data-pz]').forEach((b) => { b.onclick = () => {
         const k = b.dataset.pz;
-        dbgMutate(k === 'reset' ? 'piezas de ' + pname(st, tgt) + ' restauradas' : pname(st, tgt) + ' sin ' + ({ roads: 'caminos', settlements: 'poblados', cities: 'ciudades' })[k], (s) => {
+        dbgMutate(k === 'reset' ? 'piezas de ' + pname(st, tgt) + ' restauradas' : pname(st, tgt) + ' sin ' + ({ roads: W.roads, settlements: W.settlements, cities: W.cities })[k], (s) => {
           const pc = s.players[tgt].pieces;
           if (k === 'reset') { const used = (kind) => (kind === 'roads' ? s.roads : Object.values(s.buildings)).filter((x) => (kind === 'roads' ? x === tgt : x && x.owner === tgt && x.kind === ({ settlements: 'settlement', cities: 'city' })[kind])).length; ['roads', 'settlements', 'cities'].forEach((kk) => { pc[kk] = C.PIECES[kk] - used(kk); }); }
           else pc[k] = 0;
@@ -2477,7 +2613,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const online = st && st.config.mode === 'online';
     openDialog('menu', '<h2 id="dlgTitle">Menú</h2><div class="col">' +
       (!isGuest() && !ui.viewOnly ? optBtn('id="mLink"', 'E', 'Copiar enlace (solo la semilla)') + optBtn('id="mSave"', 'G', 'Guardar partida como archivo') : '') +
-      optBtn('id="mRules"', 'R', 'Reglas') + optBtn('id="mLog"', 'L', 'Registro: ' + LOG_MODES[prefs.logMode].label + ' (cambiar)') + optBtn('id="mStats"', 'D', 'Datos de los rivales: ' + STATS_MODES[!!prefs.hideStats].label + ' (cambiar)') + optBtn('id="mTheme"', 'T', 'Cambiar tema (' + ({ auto: 'automático', light: 'claro', dark: 'oscuro' }[prefs.theme]) + ')') +
+      optBtn('id="mRules"', 'R', 'Reglas') + optBtn('id="mLog"', 'L', 'Registro: ' + LOG_MODES[prefs.logMode].label + ' (cambiar)') + optBtn('id="mStats"', 'D', 'Datos de los rivales: ' + STATS_MODES[!!prefs.hideStats].label + ' (cambiar)') + optBtn('id="mTheme"', 'T', 'Cambiar tema (' + ({ auto: 'automático', light: 'claro', dark: 'oscuro' }[prefs.theme]) + ')') + optBtn('id="mSkin"', 'A', 'Ambientación: ' + SKIN.emoji + ' ' + SKIN.name + ' (cambiar)') +
       (ui.host ? optBtn('id="mClose" class="danger"', 'C', 'Cerrar la sala') : '') +
       (isGuest() && ui.guest.seat === null && st && st.players.some((q, k) => k > 0 && q.kind === 'ai') && st.phase !== 'ended' ? optBtn('id="mJoin" class="primary"', 'J', 'Jugar en el lugar de un bot') : '') +
       optBtn('id="mHome"', 'S', 'Salir al inicio' + (isGuest() && ui.guest.seat !== null && st.phase !== 'ended' ? ' (un bot sigue por ti)' : online || ui.viewOnly ? '' : ' (queda guardada)')) + escBtn('id="mBack"', 'Volver al juego') + '</div>', () => {
@@ -2487,11 +2623,12 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       on('#mLog', () => { cycleLogMode(); afterChange(); });
       on('#mStats', () => { setHideStats(!prefs.hideStats); render(); afterChange(); });
       on('#mTheme', () => { prefs.theme = { auto: 'light', light: 'dark', dark: 'auto' }[prefs.theme]; savePrefs(); applyTheme(); });
+      on('#mSkin', () => { chooseSkin(SKIN_IDS[(SKIN_IDS.indexOf(document.documentElement.dataset.skin) + 1) % SKIN_IDS.length]); render(); afterChange(); toast('Ambientación: ' + SKIN.emoji + ' ' + SKIN.name); });
       on('#mClose', () => { ui.host.close(); });
       on('#mHome', leaveGame);
       on('#mJoin', () => { ui.guest.rejoin(); toast('Pidiendo un lugar al anfitrión…'); });
       on('#mBack', () => afterChange());
-      ui.dlg.keys = letterKeys([['e', () => $('#mLink') && $('#mLink').click()], ['g', () => $('#mSave') && $('#mSave').click()], ['r', () => $('#mRules').click()], ['l', () => $('#mLog').click()], ['d', () => $('#mStats').click()], ['t', () => $('#mTheme').click()], ['c', () => $('#mClose') && $('#mClose').click()], ['s', () => $('#mHome').click()], ['j', () => $('#mJoin') && $('#mJoin').click()]]);
+      ui.dlg.keys = letterKeys([['e', () => $('#mLink') && $('#mLink').click()], ['g', () => $('#mSave') && $('#mSave').click()], ['r', () => $('#mRules').click()], ['l', () => $('#mLog').click()], ['d', () => $('#mStats').click()], ['t', () => $('#mTheme').click()], ['a', () => $('#mSkin').click()], ['c', () => $('#mClose') && $('#mClose').click()], ['s', () => $('#mHome').click()], ['j', () => $('#mJoin') && $('#mJoin').click()]]);
     }, { onClose: () => afterChange() });
   };
   const logOpen = (on) => { $('#logDrawer').classList.toggle('hidden', !on); document.body.classList.toggle('log-open', on); if (on) $('#logClose').focus(); };

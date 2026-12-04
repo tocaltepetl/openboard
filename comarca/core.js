@@ -1611,7 +1611,7 @@
         return { ok: true, state, save, warnings, snapshotOk };
       } catch (e) { return { ok: false, error: 'bad-shape' }; }
     }
-    const PREFS_DEFAULT = { v: 1, theme: 'auto', reducedMotion: false, names: [], aiLevel: 'normal', lastMode: 'local', logMode: 'table', hideStats: false };
+    const PREFS_DEFAULT = { v: 1, theme: 'auto', reducedMotion: false, names: [], aiLevel: 'normal', lastMode: 'local', logMode: 'table', hideStats: false, skin: 'comarca' };
     function encodePrefs(p) {
       const d = decodePrefs(JSON.stringify(Object.assign({ v: 1 }, p || {})));
       return JSON.stringify(d);
@@ -1634,6 +1634,8 @@
         if (['table', 'full', 'none'].indexOf(o.logMode) >= 0) out.logMode = o.logMode;
         // Rivales «de memoria»: la interfaz no muestra sus puntos, cartas ni estilo.
         if (typeof o.hideStats === 'boolean') out.hideStats = o.hideStats;
+        // Ambientación (solo aspecto): un id corto; la interfaz usa la de base si no la conoce.
+        if (typeof o.skin === 'string' && /^[a-z]{1,20}$/.test(o.skin)) out.skin = o.skin;
       } catch (e) { /* valores por defecto */ }
       return out;
     }
