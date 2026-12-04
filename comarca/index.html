@@ -139,7 +139,8 @@ table.facts tr + tr { border-top: 1px dashed var(--line); }
 @keyframes shake { 0%,100% { transform: translate(-50%, -50%); } 20% { transform: translate(-53%, -50%) rotate(-2deg); } 40% { transform: translate(-47%, -50%) rotate(2deg); } 60% { transform: translate(-52%, -50%) rotate(-1deg); } 80% { transform: translate(-48%, -50%) rotate(1deg); } }
 #handBtns button { padding: 2px 4px; font-size: .82rem; line-height: 1.1; overflow: hidden; }
 #handBtns button small { display: block; font-size: .68rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#handBtns button.off { opacity: .5; cursor: not-allowed; }
+#handBtns button.off { color: var(--muted); background: transparent; border-style: dashed; cursor: not-allowed; }
+#handBtns button.off kbd { opacity: .6; }
 button.primary kbd { color: inherit; border-color: currentColor; }
 #handBtns button.primary small { color: inherit; opacity: .85; }
 #hint { font-size: .85rem; color: var(--muted); min-height: 1.2em; margin: 2px 0 6px; }
@@ -177,6 +178,14 @@ input[type=checkbox] { width: 22px; height: 22px; }
 /* Diálogos */
 #dlgLayer { position: fixed; inset: 0; z-index: 40; display: grid; place-items: end center; background: rgba(0,0,0,.35); }
 @media (min-width: 600px) { #dlgLayer { place-items: center; } }
+#dlg { position: relative; }
+.dlg-min { float: right; margin: -4px -4px 6px 8px; min-height: 36px; padding: 4px 10px; font-size: .85rem; display: inline-flex; align-items: center; gap: 4px; }
+.dlg-min .dm-on, #dlgLayer.min .dlg-min .dm-off { display: none; }
+#dlgLayer.min .dlg-min .dm-on { display: inline; }
+#dlgLayer.min { background: transparent; pointer-events: none; }
+#dlgLayer.min #dlg { pointer-events: auto; max-height: none; overflow: hidden; padding: 8px 12px; box-shadow: 0 -4px 16px rgba(0,0,0,.3); border: 2px solid var(--focus); border-bottom: 0; }
+#dlgLayer.min #dlg > :not(h2):not(.dlg-min) { display: none; }
+#dlgLayer.min #dlg h2 { font-size: 1rem; margin: 6px 0; }
 #dlg { background: var(--panel); color: var(--ink); width: min(560px, 100%); max-height: 88vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px; box-shadow: var(--shadow); }
 @media (min-width: 600px) { #dlg { border-radius: 16px; } }
 #dlg h2 { margin-top: 0; font-size: 1.25rem; }
@@ -206,6 +215,20 @@ input[type=checkbox] { width: 22px; height: 22px; }
 .tradecols { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: start; }
 .tc-arrow { font-size: 1.3rem; align-self: center; color: var(--muted); }
 .mc.in { outline: 2px solid var(--ok); outline-offset: 1px; }
+.mc.back { background: repeating-linear-gradient(45deg, #6b4f2a 0 4px, #7d5d33 4px 8px); }
+.minicards.inline { display: inline-flex; min-height: 0; margin: 0 0 0 6px; vertical-align: middle; gap: 2px; }
+.minicards.inline .mc { width: 14px; height: 20px; border-width: 1px; }
+.pile { position: relative; width: 21px; height: 27px; display: grid; place-items: center; grid-row: span 2; }
+.pile .pc { position: absolute; left: 0; top: 4px; width: 16px; height: 22px; border-radius: 3px; background: var(--c); border: 1px solid rgba(0,0,0,.5); }
+.pile svg { position: relative; width: 16px; height: 16px; margin: 4px 5px 0 0; }
+.pile.empty svg { opacity: .45; }
+[data-fx="fx-bump"] { animation: fxBump .7s cubic-bezier(.2,1.6,.4,1); }
+@keyframes fxBump { 30% { transform: scale(1.15); } }
+.cost { display: flex; justify-content: center; gap: 2px; margin: 3px 0 1px; }
+.cost .mc { width: 11px; height: 15px; border-width: 1px; border-radius: 2px; box-shadow: none; }
+.cost .mc.miss { background: transparent; border: 1.5px dashed var(--c); }
+#handBtns button.off .cost { opacity: 1; }
+@media (max-width: 899px) { #handBtns button small { display: none; } }
 .keyhelp { font-size: .78rem; margin: 4px 0; }
 .stepper { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 6px; margin: 4px 0; }
 .stepper .n { min-width: 2ch; text-align: center; font-weight: 700; }
@@ -250,12 +273,12 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     <p class="muted">Funda poblados, comercia con tus vecinos y llega a 10 puntos antes que nadie.</p>
     <div id="continueBox" class="col"></div>
     <div class="menu">
-      <button id="btnLocal"><kbd>1</kbd>Varios en una pantalla</button>
-      <button id="btnAi"><kbd>2</kbd>Contra la computadora</button>
-      <button id="btnOnline"><kbd>3</kbd>En línea</button>
-      <button id="btnDesign"><kbd>4</kbd>Diseñar un tablero</button>
-      <button id="btnRules"><kbd>5</kbd>Reglas</button>
-      <button id="btnOpen"><kbd>6</kbd>Abrir partida (.json)</button>
+      <button id="btnLocal" aria-keyshortcuts="V"><kbd aria-hidden="true">V</kbd><u>V</u>arios en una pantalla</button>
+      <button id="btnAi" aria-keyshortcuts="C"><kbd aria-hidden="true">C</kbd><u>C</u>ontra la computadora</button>
+      <button id="btnOnline" aria-keyshortcuts="L"><kbd aria-hidden="true">L</kbd>En <u>l</u>ínea</button>
+      <button id="btnDesign" aria-keyshortcuts="D"><kbd aria-hidden="true">D</kbd><u>D</u>iseñar un tablero</button>
+      <button id="btnRules" aria-keyshortcuts="R"><kbd aria-hidden="true">R</kbd><u>R</u>eglas</button>
+      <button id="btnOpen" aria-keyshortcuts="A"><kbd aria-hidden="true">A</kbd><u>A</u>brir partida (.json)</button>
     </div>
     <div class="row">
       <label for="themeSel">Tema</label>
@@ -425,7 +448,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     <h3>Ejemplo de turno</h3>
     <p>Ana juega un Alguacil y pone a los bandoleros sobre el 6 de Beto, y le roba una oveja. Tira y sale un 8: cobra 2 de piedra por su ciudad. Cambia 4 maderas por 1 paja con el banco, construye una ciudad y termina el turno.</p>
     <p><b>Fichas de jugador:</b> ★ puntos visibles · 🂠 cartas de recursos en la mano · 📜 cartas de gremio sin jugar · ⚔ alguaciles jugados.</p>
-    <p><b>Teclas:</b> <kbd>D</kbd> tirar · <kbd>C</kbd> camino · <kbd>P</kbd> poblado · <kbd>U</kbd> ciudad · <kbd>R</kbd> comprar carta · <kbd>G</kbd> cartas de gremio · <kbd>B</kbd> banco · <kbd>T</kbd> ofrecer trato · <kbd>F</kbd> terminar turno · flechas y <kbd>Enter</kbd> para elegir sitio · <kbd>Z</kbd> deshacer · <kbd>Mayús</kbd>+<kbd>Z</kbd> rehacer · <kbd>Esc</kbd> cerrar. En los diálogos, cada recurso tiene su letra: <kbd>M</kbd> madera · <kbd>A</kbd> arcilla · <kbd>E</kbd> piedra · <kbd>J</kbd> paja · <kbd>O</kbd> oveja.</p>
+    <p><b>Teclas:</b> <kbd>D</kbd> tirar · <kbd>C</kbd> camino · <kbd>P</kbd> poblado · <kbd>U</kbd> ciudad · <kbd>R</kbd> comprar carta · <kbd>G</kbd> cartas de gremio · <kbd>B</kbd> banco · <kbd>T</kbd> ofrecer trato · <kbd>F</kbd> terminar turno · flechas y <kbd>Enter</kbd> para elegir sitio · <kbd>Z</kbd> deshacer · <kbd>Mayús</kbd>+<kbd>Z</kbd> rehacer · <kbd>Esc</kbd> cerrar. En los diálogos, cada recurso tiene su letra: <kbd>M</kbd> madera · <kbd>A</kbd> arcilla · <kbd>E</kbd> piedra · <kbd>J</kbd> paja · <kbd>O</kbd> oveja (con <kbd>Mayús</kbd> quitas una).</p>
+    <p><b>En todos los diálogos:</b> <kbd>Enter</kbd> o <kbd>Espacio</kbd> confirman · <kbd>Esc</kbd> cierra o vuelve · <kbd>V</kbd> minimiza para ver el tablero · cada jugador se elige con su letra (<kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd>) · las demás opciones llevan su letra subrayada.</p>
     <button class="backRules primary">Volver</button>
   </div>
 </section>
@@ -592,6 +616,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   }
   function playerDialog(i) {
     const st = S(); if (!st) return;
+    if (ui.dlg && ui.dlg.kind !== 'player') { if (ui.dlgMin) toggleDlgMin(false); return; }
     const me = meSeat(), p = st.players[i], x = playerFacts(st, i, me), sc = x.sc;
     const pl = (n, one, many) => n + ' ' + (n === 1 ? one : many);
     const row = (k, v) => '<tr><th scope="row">' + k + '</th><td>' + v + '</td></tr>';
@@ -613,7 +638,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       row('Camino más largo', pl(road, 'tramo', 'tramos') + (x.longest ? '' : ' (el título pide ' + C.LONGEST_MIN + '+)')) +
       row('Piezas libres', pl(p.pieces.roads, 'camino', 'caminos') + ', ' + pl(p.pieces.settlements, 'poblado', 'poblados') + ', ' + pl(p.pieces.cities, 'ciudad', 'ciudades')) +
       '</table>' + (isOffline(i) ? '<p class="warn">Desconectado.</p>' : '') +
-      '<div class="row" style="margin-top:12px"><button id="plClose" class="primary">Cerrar</button></div>', () => { $('#plClose').onclick = () => closeDialog(); });
+      '<div class="row" style="margin-top:12px">' + escBtn('id="plClose"', 'Cerrar') + '</div>', () => { $('#plClose').onclick = () => closeDialog(); });
   }
   // ------------------------------------------------------------ Animaciones (comparando con el estado anterior)
   // ui.fx[clave] = { t: inicio, ... }. Cada render vuelve a dibujar todo; el retraso negativo
@@ -891,8 +916,12 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     opts = opts || {};
     ui.dlg = { kind, closable: opts.closable !== false, onClose: opts.onClose || null, keys: opts.keys || null };
     const d = $('#dlg');
-    d.innerHTML = html;
-    $('#dlgLayer').classList.remove('hidden');
+    // Todos los diálogos de partida se pueden minimizar para mirar el tablero (V).
+    const canPeek = ui.screen === 'play' && !['veil', 'menu', 'link', 'text', 'closed'].includes(kind);
+    d.innerHTML = (canPeek ? '<button class="dlg-min" aria-keyshortcuts="V" aria-label="Minimizar y ver el tablero">' + K('V') + '<span class="dm-off">👁 Ver tablero</span><span class="dm-on">Volver al diálogo</span></button>' : '') + html;
+    ui.dlgMin = false;
+    $('#dlgLayer').classList.remove('hidden', 'min');
+    if (canPeek) d.querySelector('.dlg-min').onclick = () => toggleDlgMin();
     document.body.classList.add('dlg-open');
     if (mount) mount(d);
     // Foco: lo marcado con autofocus, si no el botón principal (Enter/Espacio lo confirman), si no el título.
@@ -902,19 +931,27 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const first = d.querySelector('[autofocus]') || (pb && !pb.disabled ? pb : null) || title || d.querySelector('button:not([disabled]), input, select');
     if (first) first.focus({ preventScroll: first === title });
   }
+  function toggleDlgMin(force) {
+    ui.dlgMin = force !== undefined ? force : !ui.dlgMin;
+    $('#dlgLayer').classList.toggle('min', ui.dlgMin);
+    const b = $('#dlg .dlg-min');
+    if (b) { b.setAttribute('aria-label', ui.dlgMin ? 'Volver al diálogo' : 'Minimizar y ver el tablero'); b.focus(); }
+  }
   function closeDialog(silent) {
     const cb = ui.dlg && ui.dlg.onClose;
     ui.dlg = null;
+    ui.dlgMin = false;
+    $('#dlgLayer').classList.remove('min');
     $('#dlgLayer').classList.add('hidden');
     document.body.classList.remove('dlg-open');
     $('#dlg').innerHTML = '';
     if (cb && !silent) cb();
   }
   function confirmDialog(title, text, okLabel, onOk, cancelLabel, onCancel) {
-    openDialog('confirm', '<h2 id="dlgTitle">' + esc(title) + '</h2><p>' + esc(text) + '</p><div class="row"><button class="primary" data-ok><kbd>1</kbd>' + esc(okLabel) + '</button><button data-no><kbd>2</kbd>' + esc(cancelLabel || 'Cancelar') + '</button></div>', (d) => {
+    openDialog('confirm', '<h2 id="dlgTitle">' + esc(title) + '</h2><p>' + esc(text) + '</p><div class="row">' + okBtn('data-ok', okLabel) + escBtn('data-no', cancelLabel || 'Cancelar') + '</div>', (d) => {
       d.querySelector('[data-ok]').onclick = () => { closeDialog(true); onOk(); };
       d.querySelector('[data-no]').onclick = () => { closeDialog(true); if (onCancel) onCancel(); };
-    }, { keys: { 1: () => $('#dlg [data-ok]').click(), 2: () => $('#dlg [data-no]').click() }, onClose: onCancel || null });
+    }, { onClose: onCancel || null });
   }
 
   // ------------------------------------------------------------ Despacho de acciones (la UI no decide reglas)
@@ -1169,13 +1206,15 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     } else veil.classList.add('hidden');
     const p = me !== null && me !== undefined ? st.players[me] : null;
     const hand = p && p.hand && !showVeil() ? p.hand : null;
-    $('#handRes').innerHTML = C.RESOURCES.map((r) => '<div class="res" style="background:' + TILE_COLORS[r] + '33">' + resIconSvg(r) + '<b>' + (hand ? hand[r] : '–') + '</b><span>' + TEXTOS.res[r] + '</span>' + (hand ? deltaBadge('my' + r) : '') + '</div>').join('');
+    $('#handRes').innerHTML = C.RESOURCES.map((r) => '<div class="res"' + (hand && ui.fx['my' + r] && ui.fx['my' + r].d > 0 ? fxAttr('my' + r, 700, 'fx-bump', true) : '') + ' style="background:' + TILE_COLORS[r] + '33">' + pileSvg(r, hand ? hand[r] : 0) + '<b>' + (hand ? hand[r] : '–') + '</b><span>' + TEXTOS.res[r] + '</span>' + (hand ? deltaBadge('my' + r) : '') + '</div>').join('');
     const bs = buttonState(st, me);
     const btnHtml = (id) => {
       const b = BTN.find((x) => x.id === id), s = bs[id];
       const primary = id === 'end' && s.on && !bs.roll.on;
       const cls = ((primary ? 'primary' : '') + (s.on ? '' : ' off')).trim();
-      return '<button data-act="' + b.id + '"' + (s.on ? '' : ' aria-disabled="true"') + (cls ? ' class="' + cls + '"' : '') + ' aria-keyshortcuts="' + b.key + '"' + (s.note ? ' aria-label="' + esc(b.label + ': ' + s.note) + '"' : '') + '><kbd>' + b.key + '</kbd>' + b.label + (s.note ? '<small>' + esc(s.note) + '</small>' : '') + '</button>';
+      const cost = b.cost && hand && st.phase !== 'roadBuilding' ? costCards(b.cost, hand) : '';
+      const label = b.cost ? b.label + ': cuesta ' + resList(C.COSTS[b.cost]) + (s.note ? '; ' + s.note : '') : b.label + (s.note ? ': ' + s.note : '');
+      return '<button data-act="' + b.id + '"' + (s.on ? '' : ' aria-disabled="true"') + (cls ? ' class="' + cls + '"' : '') + ' aria-keyshortcuts="' + b.key + '" aria-label="' + esc(label) + '"><kbd>' + b.key + '</kbd>' + b.label + cost + (s.note ? '<small>' + esc(s.note) + '</small>' : '') + '</button>';
     };
     $('#handBtns').innerHTML = BTN_GROUPS.map((g) => '<div class="grp" role="group" aria-label="' + g.label + '" style="--n:' + g.ids.length + '"><h4 aria-hidden="true">' + g.label + '</h4>' + g.ids.map(btnHtml).join('') + '</div>').join('');
     $$('#handBtns button').forEach((btn) => { btn.onclick = () => panelAction(btn.dataset.act); });
@@ -1203,6 +1242,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function panelAction(id) {
     const st = S(), me = meSeat();
     if (!st || me === null || showVeil()) return;
+    if (ui.dlg) { if (ui.dlgMin) toggleDlgMin(false); return; }
     const bs = buttonState(st, me);
     if (bs[id] && !bs[id].on) {
       const b = BTN.find((x) => x.id === id);
@@ -1267,6 +1307,33 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   const resKbd = (r) => '<kbd aria-hidden="true">' + RES_KEYS[r] + '</kbd>';
   // Nombre del recurso con su tecla subrayada (pi<u>e</u>dra, pa<u>j</u>a).
   const resKeyName = (r) => { const w = TEXTOS.res[r], i = w.toLowerCase().indexOf(RES_KEYS[r].toLowerCase()); return '<span>' + (i < 0 ? esc(w) : esc(w.slice(0, i)) + '<u>' + esc(w[i]) + '</u>' + esc(w.slice(i + 1))) + '</span>'; };
+  // ---- Convención de teclas en todos los diálogos:
+  //   botón principal: Enter (o Espacio) · cerrar/volver: Esc · recursos: M A E J O ·
+  //   jugadores: su letra (A B C D) · otras opciones: una letra subrayada en la palabra.
+  const K = (k) => '<kbd aria-hidden="true">' + k + '</kbd>';
+  const ulKey = (label, key) => {
+    const i = key.length === 1 ? label.toLowerCase().indexOf(key.toLowerCase()) : -1;
+    return i < 0 ? esc(label) : esc(label.slice(0, i)) + '<u>' + esc(label[i]) + '</u>' + esc(label.slice(i + 1));
+  };
+  const optBtn = (attrs, key, label, extra) => '<button ' + attrs + ' aria-keyshortcuts="' + key + '">' + K(key) + '<span>' + ulKey(label, key) + '</span>' + (extra || '') + '</button>';
+  const okBtn = (attrs, label) => '<button class="primary" ' + attrs + ' aria-keyshortcuts="Enter">' + K('Enter') + esc(label) + '</button>';
+  const escBtn = (attrs, label) => '<button ' + attrs + ' aria-keyshortcuts="Escape">' + K('Esc') + esc(label) + '</button>';
+  const letterKeys = (pairs) => { const k = {}; pairs.forEach(([key, fn]) => { k[key.toLowerCase()] = fn; }); return k; };
+  // Reverso de carta (para mostrar cuántas tiene alguien sin decir cuáles).
+  const cardBacks = (n) => { let h = ''; for (let k = 0; k < Math.min(n, 12); k++) h += '<span class="mc back" aria-hidden="true"></span>'; return '<span class="minicards inline">' + h + (n > 12 ? '<small>+' + (n - 12) + '</small>' : '') + '</span>'; };
+  // Pila de cartas de un recurso en la mano: una capa por carta (hasta 6) detrás del ícono.
+  function pileSvg(r, n) {
+    const layers = Math.min(n, 4);
+    let h = '';
+    for (let k = layers - 1; k >= 0; k--) h += '<span class="pc" style="--c:' + TILE_COLORS[r] + ';transform:translate(' + (k * 1.5) + 'px,' + (-k * 1.5) + 'px)"></span>';
+    return '<span class="pile' + (n ? '' : ' empty') + '" aria-hidden="true">' + h + resIconSvg(r) + '</span>';
+  }
+  // Costo como cartas: sólidas las que tienes, punteadas las que te faltan.
+  function costCards(costKey, hand) {
+    let h = '';
+    C.RESOURCES.forEach((r) => { const c = C.COSTS[costKey][r] || 0; for (let k = 0; k < c; k++) h += '<span class="mc' + (k < hand[r] ? '' : ' miss') + '" style="--c:' + TILE_COLORS[r] + '" title="' + TEXTOS.res[r] + '"></span>'; });
+    return '<span class="cost" aria-hidden="true">' + h + '</span>';
+  }
   // Carta pequeña de un recurso (para ver la mano y lo que se devuelve).
   const miniCard = (r, cls) => '<span class="mc ' + (cls || '') + '" style="--c:' + TILE_COLORS[r] + '" title="' + TEXTOS.res[r] + '" aria-hidden="true">' + resIconSvg(r) + '</span>';
   // Cartas del intercambio: tu mano (lo que das, tachado), lo que das y lo que recibes.
@@ -1335,15 +1402,15 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function stealDialog() {
     const st = S(), me = meSeat();
     const vs = C.legalActions(st, me).filter((a) => a.type === 'steal');
-    openDialog('steal', '<h2 id="dlgTitle">¿A quién le robas?</h2><div class="choices">' + vs.map((a, i) => {
+    openDialog('steal', '<h2 id="dlgTitle">¿A quién le robas?</h2><p class="muted">Robas una carta al azar.</p><div class="choices">' + vs.map((a, i) => {
       const p = st.players[a.from];
       const n = p.hand ? total(p.hand) : p.handCount;
-      return '<button data-from="' + a.from + '"><kbd>' + (i + 1) + '</kbd>' + badge(st, a.from) + ' ' + esc(p.name) + ' <small>(' + n + ' cartas)</small></button>';
+      return optBtn('data-from="' + a.from + '"', LETTERS[p.color], p.name, ' ' + cardBacks(n) + ' <small>' + n + ' carta' + (n === 1 ? '' : 's') + '</small>');
     }).join('') + '</div>', (d) => {
       const keys = {};
-      $$('[data-from]', d).forEach((b, i) => {
+      $$('[data-from]', d).forEach((b) => {
         b.onclick = () => { closeDialog(true); doAction({ type: 'steal', from: +b.dataset.from }); };
-        keys[i + 1] = () => b.click();
+        keys[LETTERS[st.players[+b.dataset.from].color].toLowerCase()] = () => b.click();
       });
       ui.dlg.keys = keys;
     }, { closable: false });
@@ -1351,36 +1418,36 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function resChooser(title, text, count, onDone) {
     const chosen = [];
     const st = S();
-    openDialog('res', '<h2 id="dlgTitle">' + esc(title) + '</h2><p>' + esc(text) + '</p><div class="choices">' + C.RESOURCES.map((r, i) => '<button data-r="' + r + '"' + (st.bank[r] < 1 && count > 1 ? ' disabled' : '') + '>' + resKbd(r) + resKeyName(r) + '</button>').join('') + '</div><p id="rcSel" aria-live="polite"></p><div class="row"><button id="rcBack">Volver</button></div>', (d) => {
+    openDialog('res', '<h2 id="dlgTitle">' + esc(title) + '</h2><p>' + esc(text) + '</p><div class="choices">' + C.RESOURCES.map((r, i) => '<button data-r="' + r + '"' + (st.bank[r] < 1 && count > 1 ? ' disabled' : '') + '>' + resKbd(r) + resKeyName(r) + ' <small>tienes ' + st.players[meSeat()].hand[r] + (count > 1 ? ' · banco ' + st.bank[r] : '') + '</small></button>').join('') + '</div>' + (count > 1 ? '<div class="cardsbox"><div class="cb-label">Elegidos <small id="rcN">(0 de ' + count + ')</small></div><div id="rcSlots" class="minicards slots"></div></div>' : '') + '<p id="rcSel" aria-live="polite" class="sr"></p><div class="row">' + escBtn('id="rcBack"', 'Volver') + '</div>', (d) => {
       const pickR = (r) => {
         chosen.push(r);
         $('#rcSel').textContent = 'Elegido: ' + chosen.map((x) => TEXTOS.res[x]).join(', ');
+        if ($('#rcSlots')) { let h = ''; for (let k = 0; k < count; k++) h += k < chosen.length ? miniCard(chosen[k], 'in') : '<span class="mc empty" aria-hidden="true"></span>'; $('#rcSlots').innerHTML = h; $('#rcN').textContent = '(' + chosen.length + ' de ' + count + ')'; }
         if (chosen.length === count) { closeDialog(true); onDone(chosen); }
       };
       $$('[data-r]', d).forEach((b) => { b.onclick = () => pickR(b.dataset.r); });
+      if ($('#rcSlots')) { let h = ''; for (let k = 0; k < count; k++) h += '<span class="mc empty" aria-hidden="true"></span>'; $('#rcSlots').innerHTML = h; }
       $('#rcBack').onclick = () => { closeDialog(true); cardsDialog(); };
       ui.dlg.keys = resKeys((r) => { const b = d.querySelector('[data-r="' + r + '"]'); if (b && !b.disabled) pickR(r); });
     });
   }
+  const CARD_KEYS = { knight: 'A', roads: 'C', plenty: 'B', monopoly: 'P' };
   function cardsDialog() {
     const st = S(), me = meSeat(), p = st.players[me];
     const legal = C.legalActions(st, me);
     const can = (t) => legal.some((a) => a.type === t);
     const playable = [['knight', 'playKnight'], ['roads', 'playRoads'], ['plenty', 'playPlenty'], ['monopoly', 'playMonopoly']];
-    let n = 0;
-    const rows = playable.filter(([c]) => p.cards[c] > 0).map(([c, t]) => {
-      n++;
-      return '<button data-play="' + c + '"' + (can(t) ? '' : ' disabled') + '><kbd>' + n + '</kbd><b>' + TEXTOS.card[c] + '</b> ×' + p.cards[c] + '<br><small>' + TEXTOS.cardHelp[c] + '</small></button>';
-    }).join('');
+    const rows = playable.filter(([c]) => p.cards[c] > 0).map(([c, t]) =>
+      optBtn('data-play="' + c + '"' + (can(t) ? '' : ' disabled'), CARD_KEYS[c], TEXTOS.card[c], ' ×' + p.cards[c] + '<br><small>' + TEXTOS.cardHelp[c] + '</small>')).join('');
     const news = C.CARD_TYPES.filter((c) => p.newCards[c] > 0).map((c) => TEXTOS.card[c] + ' ×' + p.newCards[c]).join(', ');
     const vp = p.cards.vp + p.newCards.vp;
     openDialog('cards', '<h2 id="dlgTitle">Cartas de gremio</h2>' + (st.cardPlayedThisTurn ? '<p class="warn">Ya jugaste una carta este turno.</p>' : '') +
       '<div class="choices">' + (rows || '<p class="muted">No tienes cartas para jugar.</p>') + '</div>' +
       (news ? '<p class="muted">Compradas este turno (se juegan desde el próximo): ' + esc(news) + '</p>' : '') +
       (vp ? '<p>Escrituras: ' + vp + ' (1 punto cada una, ocultas para los demás).</p>' : '') +
-      '<div class="row"><button id="cClose">Cerrar</button></div>', (d) => {
+      '<div class="row">' + escBtn('id="cClose"', 'Cerrar') + '</div>', (d) => {
       const keys = {};
-      $$('[data-play]', d).forEach((b, i) => {
+      $$('[data-play]', d).forEach((b) => {
         const c = b.dataset.play;
         b.onclick = () => {
           closeDialog(true);
@@ -1389,7 +1456,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
           else if (c === 'plenty') resChooser(TEXTOS.card.plenty, 'Elige 2 recursos del banco (puede ser el mismo dos veces).', 2, (take) => doAction({ type: 'playPlenty', take }));
           else if (c === 'monopoly') resChooser(TEXTOS.card.monopoly, 'Elige el recurso que todos te darán.', 1, (rs) => doAction({ type: 'playMonopoly', resource: rs[0] }));
         };
-        keys[i + 1] = () => { if (!b.disabled) b.click(); };
+        keys[CARD_KEYS[c].toLowerCase()] = () => { if (!b.disabled) b.click(); };
       });
       $('#cClose').onclick = () => closeDialog();
       ui.dlg.keys = keys;
@@ -1399,12 +1466,13 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const st = S(), me = meSeat(), hand = st.players[me].hand;
     let give = null, get = null;
     const draw = () => {
-      openDialog('bank', '<h2 id="dlgTitle">Cambiar con el banco</h2><p>' + (give ? 'Das ' + C.bankRate(st, me, give) + ' de ' + TEXTOS.res[give] + '. ¿Qué recibes?' : '¿Qué das? (se muestra tu tasa)') + '</p><div class="choices">' +
+      openDialog('bank', '<h2 id="dlgTitle">Cambiar con el banco</h2>' + tradeBox('bk', hand) + '<p>' + (give ? 'Das ' + C.bankRate(st, me, give) + ' de ' + TEXTOS.res[give] + '. ¿Qué recibes?' : '¿Qué das? (se muestra tu tasa)') + '</p><div class="choices">' +
         C.RESOURCES.map((r, i) => {
           const rate = C.bankRate(st, me, r);
           const dis = give ? (r === give || st.bank[r] < 1) : hand[r] < rate;
           return '<button data-r="' + r + '"' + (dis ? ' disabled' : '') + '>' + resKbd(r) + resKeyName(r) + ' <small>' + (give ? 'banco: ' + st.bank[r] : rate + ':1 · tienes ' + hand[r]) + '</small></button>';
-        }).join('') + '</div><div class="row">' + (give ? '<button id="bBack">Cambiar lo que das</button>' : '') + '<button id="bClose">Cerrar</button></div>', (d) => {
+        }).join('') + '</div><div class="row">' + (give ? '<button id="bBack" aria-keyshortcuts="Backspace">' + K('⌫') + 'Volver a elegir lo que das</button>' : '') + escBtn('id="bClose"', 'Cerrar') + '</div>', (d) => {
+        tradeBoxUpdate('bk', hand, give ? { [give]: C.bankRate(st, me, give) } : {}, {});
         const choose = (r) => {
           const b = d.querySelector('[data-r="' + r + '"]');
           if (!b || b.disabled) return;
@@ -1414,7 +1482,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         $$('[data-r]', d).forEach((b) => { b.onclick = () => choose(b.dataset.r); });
         if ($('#bBack')) $('#bBack').onclick = () => { give = null; draw(); };
         $('#bClose').onclick = () => closeDialog();
-        ui.dlg.keys = resKeys(choose);
+        ui.dlg.keys = Object.assign(resKeys(choose), give ? { Backspace: () => $('#bBack').click() } : {});
       });
     };
     draw();
@@ -1426,7 +1494,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const rivals = st.players.map((p, i) => i).filter((i) => i !== me);
     openDialog('offer', '<h2 id="dlgTitle">Ofrecer un intercambio</h2>' + tradeBox('oc', hand) + '<h3>Das</h3>' + stepperRows('a', give, (r) => hand[r], (r) => 'tienes ' + hand[r]) + '<h3>Pides</h3>' + stepperRows('b', get, () => 19, (r) => 'tienes ' + hand[r]) +
       '<p>A quién: <span class="row">' + ['all'].concat(rivals).map((t) => '<button data-to="' + t + '" aria-pressed="' + (t === 'all') + '">' + (t === 'all' ? 'Todos' : esc(pname(st, t))) + '</button>').join('') + '</span></p>' +
-      '<p id="oErr" class="warn" aria-live="polite"></p><div class="row"><button class="primary" id="oSend">Ofrecer</button><button id="oClose">Cerrar</button></div>', (d) => {
+      '<p id="oErr" class="warn" aria-live="polite"></p><div class="row">' + okBtn('id="oSend"', 'Ofrecer') + escBtn('id="oClose"', 'Cerrar') + '</div>', (d) => {
       const check = () => {
         const g = nonZero(give), t = nonZero(get);
         const clash = Object.keys(g).some((r) => t[r]);
@@ -1450,19 +1518,19 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const st = S(), me = meSeat(), o = st.offer, hand = st.players[me].hand;
     const canAccept = C.RESOURCES.every((r) => (hand[r] || 0) >= (o.get[r] || 0));
     openDialog('respond', '<h2 id="dlgTitle">Oferta de ' + esc(pname(st, o.from)) + '</h2><p>' + esc(pname(st, o.from)) + ' te da <b>' + esc(resList(o.give)) + '</b> y te pide <b>' + esc(resList(o.get)) + '</b>.</p>' +
-      tradeBox('rc', hand) + (canAccept ? '' : '<p class="warn">No tienes lo que te pide.</p>') + '<div class="row"><button class="primary" id="rA"' + (canAccept ? '' : ' disabled data-why="No tienes lo que te pide."') + '><kbd>1</kbd>Aceptar</button><button id="rR"><kbd>2</kbd>Rechazar</button><button id="rC"><kbd>3</kbd>Contraoferta</button></div>', (d) => {
+      tradeBox('rc', hand) + (canAccept ? '' : '<p class="warn">No tienes lo que te pide.</p>') + '<div class="row">' + okBtn('id="rA"' + (canAccept ? '' : ' disabled data-why="No tienes lo que te pide."'), 'Aceptar') + optBtn('id="rR"', 'R', 'Rechazar') + optBtn('id="rC"', 'C', 'Contraoferta') + '</div>', (d) => {
       $('#rA').onclick = () => { closeDialog(true); doAction({ type: 'respondTrade', offerId: o.id, answer: 'accept' }); };
       $('#rR').onclick = () => { closeDialog(true); doAction({ type: 'respondTrade', offerId: o.id, answer: 'reject' }); };
       $('#rC').onclick = () => counterDialog();
       tradeBoxUpdate('rc', hand, o.get, o.give);
-      ui.dlg.keys = { 1: () => $('#rA').click(), 2: () => $('#rR').click(), 3: () => $('#rC').click() };
+      ui.dlg.keys = letterKeys([['r', () => $('#rR').click()], ['c', () => $('#rC').click()]]);
     }, { closable: false });
   }
   function counterDialog() {
     const st = S(), me = meSeat(), o = st.offer, hand = st.players[me].hand;
     const youGet = Object.assign({}, o.give), youGive = Object.assign({}, o.get);
     openDialog('counter', '<h2 id="dlgTitle">Contraoferta a ' + esc(pname(st, o.from)) + '</h2>' + tradeBox('cc', hand) + '<h3>Tú das</h3>' + stepperRows('a', youGive, (r) => hand[r], (r) => 'tienes ' + hand[r]) + '<h3>Tú pides</h3>' + stepperRows('b', youGet, () => 19, (r) => 'tienes ' + hand[r]) +
-      '<p id="cErr" class="warn"></p><div class="row"><button class="primary" id="cSend">Enviar</button><button id="cBack">Volver</button></div>', (d) => {
+      '<p id="cErr" class="warn"></p><div class="row">' + okBtn('id="cSend"', 'Enviar contraoferta') + escBtn('id="cBack"', 'Volver') + '</div>', (d) => {
       const check = () => {
         const a = nonZero(youGive), b = nonZero(youGet);
         let msg = '';
@@ -1487,17 +1555,18 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       let txt, btn = '';
       if (r === 'pending') txt = 'pensando…';
       else if (r === 'reject') txt = 'rechaza';
-      else if (r === 'accept') { txt = 'acepta'; btn = '<button data-with="' + i + '"><kbd>' + (k + 1) + '</kbd>Cambiar con ' + esc(pname(st, i)) + '</button>'; }
-      else { txt = 'contraoferta: te da ' + resList(r.counter.get) + ' y pide ' + resList(r.counter.give); btn = '<button data-with="' + i + '"><kbd>' + (k + 1) + '</kbd>Aceptar contraoferta</button>'; }
+      else if (r === 'accept') { txt = 'acepta'; btn = '<button data-with="' + i + '" aria-keyshortcuts="' + LETTERS[st.players[i].color] + '">' + K(LETTERS[st.players[i].color]) + 'Cambiar con ' + esc(pname(st, i)) + '</button>'; }
+      else { txt = 'contraoferta: te da ' + resList(r.counter.get) + ' y pide ' + resList(r.counter.give); btn = '<button data-with="' + i + '" aria-keyshortcuts="' + LETTERS[st.players[i].color] + '">' + K(LETTERS[st.players[i].color]) + 'Aceptar contraoferta</button>'; }
       return '<li>' + badge(st, i) + ' <b>' + esc(pname(st, i)) + '</b>: ' + esc(txt) + ' ' + btn + '</li>';
     }).join('');
-    openDialog('status', '<h2 id="dlgTitle">Tu oferta</h2><p>Das ' + esc(resList(o.give)) + ' y pides ' + esc(resList(o.get)) + '.</p><ul style="list-style:none;padding:0" class="col">' + rows + '</ul><div class="row"><button id="sCancel"><kbd>0</kbd>Retirar oferta</button><button id="sLater">Seguir jugando</button></div>', (d) => {
-      const keys = { 0: () => $('#sCancel').click() };
+    openDialog('status', '<h2 id="dlgTitle">Tu oferta</h2><p>Das ' + esc(resList(o.give)) + ' y pides ' + esc(resList(o.get)) + '.</p><ul style="list-style:none;padding:0" class="col">' + rows + '</ul><div class="row">' + optBtn('id="sNew"', 'N', 'Nueva oferta') + optBtn('id="sCancel"', 'X', 'Retirar oferta') + escBtn('id="sLater"', 'Seguir jugando') + '</div>', (d) => {
+      const keys = { x: () => $('#sCancel').click(), n: () => $('#sNew').click() };
+      // Nueva oferta: retira la actual y abre el diálogo con los mismos términos para ajustarlos.
+      $('#sNew').onclick = () => { const init = { give: o.give, get: o.get }; closeDialog(true); doAction({ type: 'cancelTrade', offerId: o.id }); offerDialog(init); };
       $$('[data-with]', d).forEach((b) => {
         const w = +b.dataset.with;
         b.onclick = () => { closeDialog(true); doAction({ type: 'confirmTrade', offerId: o.id, with: w }); };
-        const k = b.querySelector('kbd').textContent;
-        keys[k] = () => b.click();
+        keys[LETTERS[st.players[w].color].toLowerCase()] = () => b.click();
       });
       $('#sCancel').onclick = () => { closeDialog(true); doAction({ type: 'cancelTrade', offerId: o.id }); };
       $('#sLater').onclick = () => { ui.offerSeen = o.id + ':' + JSON.stringify(o.responses); closeDialog(); };
@@ -1511,9 +1580,10 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const bd = win ? win.data.breakdown : st.players.map((p, i) => C.score(st, i));
     const rows = st.players.map((p, i) => '<tr><td>' + badge(st, i) + ' ' + esc(p.name) + (i === st.winner ? ' 🏆' : '') + '</td><td><b>' + bd[i].total + '</b></td><td>' + bd[i].settlements + '</td><td>' + bd[i].cities + '</td><td>' + bd[i].vp + '</td><td>' + bd[i].longest + '</td><td>' + bd[i].army + '</td></tr>').join('');
     openDialog('end', '<h2 id="dlgTitle">¡Ganó ' + esc(pname(st, st.winner)) + '!</h2><div class="tablewrap"><table class="score"><thead><tr><th>Jugador</th><th>Total</th><th><abbr title="Poblados">Pobl.</abbr></th><th><abbr title="Ciudades">Ciud.</abbr></th><th><abbr title="Escrituras">Escr.</abbr></th><th><abbr title="Camino más largo">Cam.</abbr></th><th><abbr title="Mayor guardia">Guar.</abbr></th></tr></thead><tbody>' + rows + '</tbody></table></div><p class="muted">Poblados y ciudades se cuentan en piezas; el total ya suma 2 por cada ciudad y título.</p>' +
-      '<div class="row" style="margin-top:12px"><button class="primary" id="eNew">Nueva partida</button><button id="eSee">Ver el tablero</button></div>', () => {
+      '<div class="row" style="margin-top:12px">' + optBtn('class="primary" id="eNew"', 'N', 'Nueva partida') + escBtn('id="eSee"', 'Ver el tablero') + '</div>', () => {
       $('#eNew').onclick = () => { closeDialog(true); leaveGame(); };
       $('#eSee').onclick = () => { ui.endSeen = true; closeDialog(); };
+      ui.dlg.keys = { n: () => $('#eNew').click() };
     });
   }
 
@@ -1526,9 +1596,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   }
   function veilDialog() {
     const st = S();
-    openDialog('veil', '<h2 id="dlgTitle">Pasa el dispositivo a ' + esc(pname(st, ui.veilFor)) + '</h2><p>La mano anterior quedó oculta.</p><button class="primary" id="vOk" autofocus>Soy ' + esc(pname(st, ui.veilFor)) + ': mostrar mi mano</button>', () => {
+    openDialog('veil', '<h2 id="dlgTitle">Pasa el dispositivo a ' + esc(pname(st, ui.veilFor)) + '</h2><p>La mano anterior quedó oculta.</p>' + okBtn('id="vOk" autofocus', 'Soy ' + pname(st, ui.veilFor) + ': mostrar mi mano'), () => {
       $('#vOk').onclick = confirmVeil;
-    }, { closable: false, keys: { Enter: confirmVeil } });
+    }, { closable: false });
   }
 
   // ------------------------------------------------------------ Qué toca ahora
@@ -1685,7 +1755,14 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const k = ev.key;
     if (ui.dlg) {
-      if (k === 'Escape' && ui.dlg.closable) { ev.preventDefault(); closeDialog(); return; }
+      if ($('#dlg .dlg-min') && (k === 'v' || k === 'V') && !ev.shiftKey) { ev.preventDefault(); toggleDlgMin(); return; }
+      // Minimizado: cualquier tecla lo restaura; Enter/Espacio/Esc solo restauran, las demás además actúan.
+      if (ui.dlgMin) { toggleDlgMin(false); if (k === 'Enter' || k === ' ' || k === 'Escape') { ev.preventDefault(); return; } }
+      if (k === 'Escape') {
+        const eb = $('#dlg [aria-keyshortcuts="Escape"]');
+        if (eb) { ev.preventDefault(); eb.click(); return; }
+        if (ui.dlg.closable) { ev.preventDefault(); closeDialog(); return; }
+      }
       // Enter o Espacio confirman la acción principal del diálogo (salvo sobre otro botón con foco,
       // que se activa como siempre; los − y + de las cantidades también confirman).
       if ((k === 'Enter' || k === ' ') && !(ui.dlg.keys && ui.dlg.keys[k]) && ui.dlg.kind !== 'end') {
@@ -1705,7 +1782,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       if (fnk && !(ev.target && ev.target.tagName === 'BUTTON' && k === 'Enter')) { ev.preventDefault(); fnk(); }
       return;
     }
-    if (ui.screen === 'home') { const b = { 1: '#btnLocal', 2: '#btnAi', 3: '#btnOnline', 4: '#btnDesign', 5: '#btnRules', 6: '#btnOpen' }[k]; if (b) { ev.preventDefault(); $(b).click(); } return; }
+    if (ui.screen === 'home') { const b = { v: '#btnLocal', c: '#btnAi', l: '#btnOnline', d: '#btnDesign', r: '#btnRules', a: '#btnOpen' }[k.toLowerCase()]; if (b) { ev.preventDefault(); $(b).click(); } return; }
     if (ui.screen === 'design') { designKey(ev); return; }
     if (ui.screen !== 'play') return;
     if (ui.pick) {
@@ -1848,10 +1925,10 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const st = S();
     const online = st && st.config.mode === 'online';
     openDialog('menu', '<h2 id="dlgTitle">Menú</h2><div class="col">' +
-      (!isGuest() && !ui.viewOnly ? '<button id="mLink"><kbd>1</kbd>Copiar enlace (solo la semilla)</button><button id="mSave"><kbd>2</kbd>Guardar partida como archivo</button>' : '') +
-      '<button id="mRules"><kbd>3</kbd>Reglas</button><button id="mTheme"><kbd>4</kbd>Cambiar tema (' + ({ auto: 'automático', light: 'claro', dark: 'oscuro' }[prefs.theme]) + ')</button>' +
-      (ui.host ? '<button id="mClose" class="danger"><kbd>5</kbd>Cerrar la sala</button>' : '') +
-      '<button id="mHome"><kbd>0</kbd>Salir al inicio' + (online || ui.viewOnly ? '' : ' (queda guardada)') + '</button><button id="mBack">Volver al juego</button></div>', () => {
+      (!isGuest() && !ui.viewOnly ? optBtn('id="mLink"', 'E', 'Copiar enlace (solo la semilla)') + optBtn('id="mSave"', 'G', 'Guardar partida como archivo') : '') +
+      optBtn('id="mRules"', 'R', 'Reglas') + optBtn('id="mTheme"', 'T', 'Cambiar tema (' + ({ auto: 'automático', light: 'claro', dark: 'oscuro' }[prefs.theme]) + ')') +
+      (ui.host ? optBtn('id="mClose" class="danger"', 'C', 'Cerrar la sala') : '') +
+      optBtn('id="mHome"', 'S', 'Salir al inicio' + (online || ui.viewOnly ? '' : ' (queda guardada)')) + escBtn('id="mBack"', 'Volver al juego') + '</div>', () => {
       const on = (id, fn) => { const b = $(id); if (b) b.onclick = () => { closeDialog(true); fn(); }; };
       on('#mLink', copyLink); on('#mSave', saveFile);
       on('#mRules', () => { ui.rulesBack = 'play'; show('rules'); });
@@ -1859,7 +1936,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       on('#mClose', () => { ui.host.close(); });
       on('#mHome', leaveGame);
       on('#mBack', () => afterChange());
-      ui.dlg.keys = { 1: () => $('#mLink') && $('#mLink').click(), 2: () => $('#mSave') && $('#mSave').click(), 3: () => $('#mRules').click(), 4: () => $('#mTheme').click(), 5: () => $('#mClose') && $('#mClose').click(), 0: () => $('#mHome').click() };
+      ui.dlg.keys = letterKeys([['e', () => $('#mLink') && $('#mLink').click()], ['g', () => $('#mSave') && $('#mSave').click()], ['r', () => $('#mRules').click()], ['t', () => $('#mTheme').click()], ['c', () => $('#mClose') && $('#mClose').click()], ['s', () => $('#mHome').click()]]);
     }, { onClose: () => afterChange() });
   };
   $('#logBtn').onclick = () => { $('#logDrawer').classList.toggle('hidden'); $('#logClose').focus(); };
@@ -1868,7 +1945,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function copyLink() {
     const st = S();
     const url = location.href.split('#')[0] + C.encodeUrl(st.seed);
-    const fallback = () => openDialog('link', '<h2 id="dlgTitle">Enlace de la partida</h2><p>Lleva solo la semilla: quien lo abra empieza una partida nueva con el mismo tablero y el mismo azar.</p><input id="linkIn" readonly value="' + esc(url) + '" style="width:100%"><div class="row" style="margin-top:8px"><button id="lClose">Cerrar</button></div>', () => {
+    const fallback = () => openDialog('link', '<h2 id="dlgTitle">Enlace de la partida</h2><p>Lleva solo la semilla: quien lo abra empieza una partida nueva con el mismo tablero y el mismo azar.</p><input id="linkIn" readonly value="' + esc(url) + '" style="width:100%"><div class="row" style="margin-top:8px">' + escBtn('id="lClose"', 'Cerrar') + '</div>', () => {
       const i = $('#linkIn'); i.focus(); i.select();
       $('#lClose').onclick = () => closeDialog();
     });
@@ -1886,7 +1963,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
       toast('Archivo «' + name + '» listo.');
     } catch (e) {
-      openDialog('text', '<h2 id="dlgTitle">Copia este texto</h2><textarea style="width:100%;height:40vh" readonly>' + esc(text) + '</textarea><button id="tClose">Cerrar</button>', () => { $('#tClose').onclick = () => closeDialog(); });
+      openDialog('text', '<h2 id="dlgTitle">Copia este texto</h2><textarea style="width:100%;height:40vh" readonly>' + esc(text) + '</textarea>' + escBtn('id="tClose"', 'Cerrar'), () => { $('#tClose').onclick = () => closeDialog(); });
     }
   }
   function saveFile() {
@@ -1977,13 +2054,15 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       };
     });
   }
+  const TILE_KEY = (ty) => (ty === 'desert' ? 'D' : RES_KEYS[ty]);
+  const PORT_KEY = (ty) => (ty === 'any' ? '3' : RES_KEYS[ty]);
   function editItem(item) {
     const isTile = item[0] === 't', i = +item.slice(1);
     if (isTile) {
       const t = design.board.tiles[i];
       const types = C.TILE_TYPES, nums = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12];
-      openDialog('edit', '<h2 id="dlgTitle">Casilla ' + (i + 1) + '</h2><p>Tipo:</p><div class="choices">' + types.map((ty, k) => '<button data-ty="' + ty + '" aria-pressed="' + (t.type === ty) + '"><kbd>' + (k + 1) + '</kbd>' + TEXTOS.tile[ty] + (ty !== 'desert' ? ' (' + TEXTOS.res[ty] + ')' : '') + '</button>').join('') +
-        '</div><p>Número:</p><div class="choices" id="numBox">' + nums.map((n) => '<button data-num="' + n + '" aria-pressed="' + (t.number === n) + '"' + (t.type === 'desert' ? ' disabled' : '') + '>' + n + '</button>').join('') + '</div><div class="row"><button id="eDone" class="primary">Listo</button></div>', (d) => {
+      openDialog('edit', '<h2 id="dlgTitle">Casilla ' + (i + 1) + '</h2><p>Tipo:</p><div class="choices">' + types.map((ty) => '<button data-ty="' + ty + '" aria-pressed="' + (t.type === ty) + '" aria-keyshortcuts="' + TILE_KEY(ty) + '">' + K(TILE_KEY(ty)) + TEXTOS.tile[ty] + (ty !== 'desert' ? ' (' + resKeyName(ty) + ')' : '') + '</button>').join('') +
+        '</div><p>Número:</p><div class="choices" id="numBox">' + nums.map((n) => '<button data-num="' + n + '" aria-pressed="' + (t.number === n) + '"' + (t.type === 'desert' ? ' disabled' : '') + '>' + n + '</button>').join('') + '</div><div class="row">' + okBtn('id="eDone"', 'Listo') + '</div>', (d) => {
         const setType = (ty) => {
           t.type = ty;
           if (ty === 'desert') t.number = null; else if (t.number === null) t.number = 5;
@@ -1992,15 +2071,15 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         $$('[data-ty]', d).forEach((b) => { b.onclick = () => setType(b.dataset.ty); });
         $$('[data-num]', d).forEach((b) => { b.onclick = () => { t.number = +b.dataset.num; designChanged(); editItem(item); }; });
         $('#eDone').onclick = () => closeDialog();
-        const keys = {}; types.forEach((ty, k) => { keys[k + 1] = () => setType(ty); });
+        const keys = {}; types.forEach((ty) => { keys[TILE_KEY(ty).toLowerCase()] = () => setType(ty); });
         ui.dlg.keys = keys;
       });
     } else {
-      openDialog('edit', '<h2 id="dlgTitle">Puerto ' + (i + 1) + '</h2><div class="choices">' + C.PORT_KINDS.map((ty, k) => '<button data-pt="' + ty + '" aria-pressed="' + (design.board.ports[i] === ty) + '"><kbd>' + (k + 1) + '</kbd>' + (ty === 'any' ? '3:1 cualquier recurso' : '2:1 ' + TEXTOS.res[ty]) + '</button>').join('') + '</div><div class="row"><button id="eDone" class="primary">Listo</button></div>', (d) => {
+      openDialog('edit', '<h2 id="dlgTitle">Puerto ' + (i + 1) + '</h2><div class="choices">' + C.PORT_KINDS.map((ty) => '<button data-pt="' + ty + '" aria-pressed="' + (design.board.ports[i] === ty) + '" aria-keyshortcuts="' + PORT_KEY(ty) + '">' + K(PORT_KEY(ty)) + (ty === 'any' ? '3:1 cualquier recurso' : '2:1 ' + resKeyName(ty)) + '</button>').join('') + '</div><div class="row">' + okBtn('id="eDone"', 'Listo') + '</div>', (d) => {
         const setP = (ty) => { design.board.ports[i] = ty; designChanged(); closeDialog(); };
         $$('[data-pt]', d).forEach((b) => { b.onclick = () => setP(b.dataset.pt); });
         $('#eDone').onclick = () => closeDialog();
-        const keys = {}; C.PORT_KINDS.forEach((ty, k) => { keys[k + 1] = () => setP(ty); });
+        const keys = {}; C.PORT_KINDS.forEach((ty) => { keys[PORT_KEY(ty).toLowerCase()] = () => setP(ty); });
         ui.dlg.keys = keys;
       });
     }
@@ -2413,7 +2492,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       onClosed: (reason) => {
         saveCopy();
         closeDialog(true);
-        openDialog('closed', '<h2 id="dlgTitle">La sala se cerró</h2><p>' + esc(reason || 'El anfitrión cerró la sala.') + '</p><p>Guardamos la última vista para que puedas verla desde el inicio.</p><button class="primary" id="clOk">Ir al inicio</button>', () => {
+        openDialog('closed', '<h2 id="dlgTitle">La sala se cerró</h2><p>' + esc(reason || 'El anfitrión cerró la sala.') + '</p><p>Guardamos la última vista para que puedas verla desde el inicio.</p>' + okBtn('id="clOk"', 'Ir al inicio'), () => {
           $('#clOk').onclick = () => { closeDialog(true); ui.guest = null; leaveGame(); };
         }, { closable: false });
       },
