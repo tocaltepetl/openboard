@@ -1424,7 +1424,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     ui.dlg = { kind, closable: opts.closable !== false, onClose: opts.onClose || null, keys: opts.keys || null };
     const d = $('#dlg');
     // Todos los diálogos de partida se pueden minimizar para mirar el tablero (V).
-    const canPeek = ui.screen === 'play' && !['veil', 'menu', 'link', 'text', 'closed'].includes(kind);
+    const canPeek = ui.screen === 'play' && !['veil', 'menu', 'skin', 'link', 'text', 'closed'].includes(kind);
     d.innerHTML = (canPeek ? '<button class="dlg-min" aria-keyshortcuts="V" aria-label="Minimizar y ver el tablero">' + K('V') + '<span class="dm-off">👁 Ver tablero</span><span class="dm-on">Volver al diálogo</span></button>' : '') + html;
     ui.dlgMin = false;
     $('#dlgLayer').classList.remove('hidden', 'min'); $('#dlgLayer').style.cssText = '';
@@ -2657,12 +2657,23 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   }
 
   // ------------------------------------------------------------ Menú de la partida
+  // Elegir la ambientación directamente (cada una con su número).
+  function skinDialog() {
+    openDialog('skin', '<h2 id="dlgTitle">Ambientación</h2><p class="muted">Solo cambia el aspecto; la partida sigue igual.</p><div class="col">' +
+      SKIN_IDS.map((id, k) => optBtn('data-skin="' + id + '" aria-pressed="' + (SKINS[id] === SKIN) + '"', String(k + 1), SKINS[id].emoji + ' ' + SKINS[id].name, ' <small class="muted">' + esc(SKINS[id].tagline) + '</small>')).join('') +
+      escBtn('id="skBack"', 'Volver al juego') + '</div>', (d) => {
+      const pick = (id) => { closeDialog(true); chooseSkin(id); render(); afterChange(); toast('Ambientación: ' + SKIN.emoji + ' ' + SKIN.name); };
+      $$('[data-skin]', d).forEach((b) => { b.onclick = () => pick(b.dataset.skin); });
+      $('#skBack').onclick = () => { closeDialog(true); afterChange(); };
+      ui.dlg.keys = letterKeys(SKIN_IDS.map((id, k) => [String(k + 1), () => pick(id)]));
+    }, { onClose: () => afterChange() });
+  }
   $('#menuBtn').onclick = () => {
     const st = S();
     const online = st && st.config.mode === 'online';
     openDialog('menu', '<h2 id="dlgTitle">Menú</h2><div class="col">' +
       (!isGuest() && !ui.viewOnly ? optBtn('id="mLink"', 'E', 'Copiar enlace (solo la semilla)') + optBtn('id="mSave"', 'G', 'Guardar partida como archivo') : '') +
-      optBtn('id="mRules"', 'R', 'Reglas') + optBtn('id="mLog"', 'L', 'Registro: ' + LOG_MODES[prefs.logMode].label + ' (cambiar)') + optBtn('id="mStats"', 'D', 'Datos de los rivales: ' + STATS_MODES[!!prefs.hideStats].label + ' (cambiar)') + optBtn('id="mTheme"', 'T', 'Cambiar tema (' + ({ auto: 'automático', light: 'claro', dark: 'oscuro' }[prefs.theme]) + ')') + optBtn('id="mSkin"', 'A', 'Ambientación: ' + SKIN.emoji + ' ' + SKIN.name + ' (cambiar)') +
+      optBtn('id="mRules"', 'R', 'Reglas') + optBtn('id="mLog"', 'L', 'Registro: ' + LOG_MODES[prefs.logMode].label + ' (cambiar)') + optBtn('id="mStats"', 'D', 'Datos de los rivales: ' + STATS_MODES[!!prefs.hideStats].label + ' (cambiar)') + optBtn('id="mTheme"', 'T', 'Cambiar tema (' + ({ auto: 'automático', light: 'claro', dark: 'oscuro' }[prefs.theme]) + ')') + optBtn('id="mSkin"', 'A', 'Ambientación: ' + SKIN.emoji + ' ' + SKIN.name + '…') +
       (ui.host ? optBtn('id="mClose" class="danger"', 'C', 'Cerrar la sala') : '') +
       (isGuest() && ui.guest.seat === null && st && st.players.some((q, k) => k > 0 && q.kind === 'ai') && st.phase !== 'ended' ? optBtn('id="mJoin" class="primary"', 'J', 'Jugar en el lugar de un bot') : '') +
       '<div class="row" id="mSpeed"></div>' +
@@ -2674,7 +2685,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       on('#mStats', () => { setHideStats(!prefs.hideStats); render(); afterChange(); });
       on('#mTheme', () => { prefs.theme = { auto: 'light', light: 'dark', dark: 'auto' }[prefs.theme]; savePrefs(); applyTheme(); });
       speedControl($('#mSpeed'));
-      on('#mSkin', () => { chooseSkin(SKIN_IDS[(SKIN_IDS.indexOf(document.documentElement.dataset.skin) + 1) % SKIN_IDS.length]); render(); afterChange(); toast('Ambientación: ' + SKIN.emoji + ' ' + SKIN.name); });
+      on('#mSkin', skinDialog);
       on('#mClose', () => { ui.host.close(); });
       on('#mHome', leaveGame);
       on('#mJoin', () => { ui.guest.rejoin(); toast('Pidiendo un lugar al anfitrión…'); });
