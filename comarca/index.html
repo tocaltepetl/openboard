@@ -76,7 +76,10 @@ kbd, .key {
 #rollBanner .die { width: 34px; height: 34px; }
 #rollBanner b { font-size: 1.5rem; }
 #rollBanner.seven { border-color: var(--danger); }
-#rollBanner.show { animation: rollIn .25s ease-out; }
+#rollBanner.show { animation: rollIn calc(.25s * var(--k, 1)) ease-out; }
+#turnBanner { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 12px; background: var(--panel); color: var(--ink); border: 2px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.3); font-size: 1.05rem; pointer-events: none; white-space: nowrap; }
+#turnBanner.show { animation: turnIn calc(1.7s * var(--k, 1)) ease both; }
+@keyframes turnIn { 0% { opacity: 0; transform: translateX(-50%) translateY(-8px); } 15% { opacity: 1; transform: translateX(-50%); } 80% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes rollIn { from { transform: translateX(-50%) scale(.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
 .rolled-ring { fill: none; stroke: #f2b705; stroke-width: .09; }
 .rolled-hex { fill: rgba(255, 214, 64, .28); stroke: #f2b705; stroke-width: .07; pointer-events: none; }
@@ -128,16 +131,16 @@ table.facts tr + tr { border-top: 1px dashed var(--line); }
 #rollBtn kbd { color: inherit; border-color: currentColor; }
 #rollBtn:not(.hidden) { animation: rbPulse 1.6s ease-in-out infinite; }
 @keyframes rbPulse { 50% { transform: scale(1.06); } }
-#rollBanner.rolling .die { animation: tumble .12s linear infinite; }
+#rollBanner.rolling .die { animation: tumble calc(.12s * var(--k, 1)) linear infinite; }
 @keyframes tumble { 0% { transform: rotate(0); } 50% { transform: rotate(18deg) translateY(-3px); } 100% { transform: rotate(0); } }
-#boardWrap.seven-fx::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, rgba(120,0,0,.25), rgba(40,0,0,.65)); z-index: 3; pointer-events: none; animation: fadeIn .3s ease-out; }
+#boardWrap.seven-fx::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, rgba(120,0,0,.25), rgba(40,0,0,.65)); z-index: 3; pointer-events: none; animation: fadeIn calc(.3s * var(--k, 1)) ease-out; }
 @keyframes fadeIn { from { opacity: 0; } }
 #rollBanner.seven { top: 50%; transform: translate(-50%, -50%); flex-direction: column; gap: 6px; padding: 16px 22px; border: 3px solid #b3170b; background: #2a0d0b; color: #fff; text-align: center; white-space: normal; width: min(88%, 340px); }
 #rollBanner.seven .big { font-size: 2.3rem; font-weight: 900; letter-spacing: .08em; color: #ff5b4a; line-height: 1; }
 #rollBanner.seven .sub { font-size: .95rem; }
 #rollBanner.seven .rbrow { display: flex; gap: 8px; align-items: center; }
-#rollBanner.seven.show { animation: sevenIn .5s cubic-bezier(.2,1.6,.4,1); }
-#rollBanner.seven.shake { animation: shake .45s ease-in-out; }
+#rollBanner.seven.show { animation: sevenIn calc(.5s * var(--k, 1)) cubic-bezier(.2,1.6,.4,1); }
+#rollBanner.seven.shake { animation: shake calc(.45s * var(--k, 1)) ease-in-out; }
 @keyframes sevenIn { from { transform: translate(-50%, -50%) scale(.3); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
 @keyframes shake { 0%,100% { transform: translate(-50%, -50%); } 20% { transform: translate(-53%, -50%) rotate(-2deg); } 40% { transform: translate(-47%, -50%) rotate(2deg); } 60% { transform: translate(-52%, -50%) rotate(-1deg); } 80% { transform: translate(-48%, -50%) rotate(1deg); } }
 #handBtns button { padding: 2px 4px; font-size: .82rem; line-height: 1.1; overflow: hidden; }
@@ -193,20 +196,20 @@ input[type=checkbox] { width: 22px; height: 22px; }
 #dlg { background: var(--panel); color: var(--ink); width: min(560px, 100%); max-height: 88vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px; box-shadow: var(--shadow); }
 @media (min-width: 600px) { #dlg { border-radius: 16px; } }
 #dlg h2 { margin-top: 0; font-size: 1.25rem; }
-.fx-gone { transform-box: fill-box; transform-origin: center; animation: fxGone .5s ease-in both; pointer-events: none; }
+.fx-gone { transform-box: fill-box; transform-origin: center; animation: fxGone calc(.5s * var(--k, 1)) ease-in both; pointer-events: none; }
 @keyframes fxGone { 0% { transform: scale(1); opacity: 1; } 30% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(0); opacity: 0; } }
-.fx-pop { transform-box: fill-box; transform-origin: center; animation: fxPop .65s cubic-bezier(.2,1.6,.4,1) both; }
+.fx-pop { transform-box: fill-box; transform-origin: center; animation: fxPop calc(.65s * var(--k, 1)) cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes fxPop { from { transform: scale(0); opacity: 0; } 60% { opacity: 1; } }
-.fx-robber { animation: fxRobber .75s cubic-bezier(.5,0,.3,1) both; }
+.fx-robber { animation: fxRobber calc(.75s * var(--k, 1)) cubic-bezier(.5,0,.3,1) both; }
 @keyframes fxRobber { from { transform: translate(var(--dx), var(--dy)); } }
-.fx-float { animation: fxFloat 1.5s ease-out both; }
+.fx-float { animation: fxFloat calc(1.5s * var(--k, 1)) ease-out both; }
 @keyframes fxFloat { 0% { opacity: 0; transform: translateY(.25px); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-.9px); } }
 .pl, .res { position: relative; }
-.delta { position: absolute; right: 2px; top: 0; z-index: 2; font-weight: 800; font-size: .8rem; line-height: 1.3; padding: 0 5px; border-radius: 8px; pointer-events: none; animation: fxDelta 1.6s ease-out both; }
+.delta { position: absolute; right: 2px; top: 0; z-index: 2; font-weight: 800; font-size: .8rem; line-height: 1.3; padding: 0 5px; border-radius: 8px; pointer-events: none; animation: fxDelta calc(1.6s * var(--k, 1)) ease-out both; }
 .delta.plus { background: var(--ok); color: var(--bg); }
 .delta.minus { background: var(--danger); color: var(--bg); }
 @keyframes fxDelta { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
-[data-fx="fx-turn"] { animation: fxTurn .6s ease-out 2; }
+[data-fx="fx-turn"] { animation: fxTurn calc(.6s * var(--k, 1)) ease-out 2; }
 @keyframes fxTurn { 0% { box-shadow: 0 0 0 0 var(--focus); } 100% { box-shadow: 0 0 0 10px transparent; } }
 .cardsbox { background: color-mix(in srgb, var(--ink) 6%, var(--panel)); border-radius: 10px; padding: 8px; margin: 6px 0 10px; }
 .cb-label { font-size: .8rem; font-weight: 700; margin: 2px 0 4px; }
@@ -228,7 +231,7 @@ input[type=checkbox] { width: 22px; height: 22px; }
 .pile .pc { position: absolute; left: 0; top: 4px; width: 16px; height: 22px; border-radius: 3px; background: var(--c); border: 1px solid rgba(0,0,0,.5); }
 .pile svg { position: relative; width: 16px; height: 16px; margin: 4px 5px 0 0; }
 .pile.empty svg { opacity: .45; }
-[data-fx="fx-bump"] { animation: fxBump .7s cubic-bezier(.2,1.6,.4,1); }
+[data-fx="fx-bump"] { animation: fxBump calc(.7s * var(--k, 1)) cubic-bezier(.2,1.6,.4,1); }
 @keyframes fxBump { 30% { transform: scale(1.15); } }
 /* Botón de acción: el dibujo a la izquierda ocupa dos filas (nombre arriba, costo o nota abajo), como en los recursos. */
 #handBtns button { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 3px; padding-left: 2px; padding-right: 2px; align-items: center; align-content: center; justify-items: start; text-align: left; }
@@ -309,7 +312,7 @@ body.dbg-force #boardWrap { outline: 3px dashed #c0392b; outline-offset: -3px; }
 .ttag em { font-style: normal; font-weight: 800; margin-left: 2px; }
 .ttag span { font-weight: 700; margin-left: 2px; }
 .pos-tr .seat-titles { justify-content: flex-end; }
-#titleBanner { position: absolute; left: 50%; top: 50%; z-index: 6; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 20px; width: min(86%, 320px); border-radius: 14px; background: #f2c14e; color: #2b1d00; border: 3px solid #8a6100; box-shadow: 0 8px 24px rgba(0,0,0,.4); text-align: center; pointer-events: none; animation: tbIn 2.8s ease both; }
+#titleBanner { position: absolute; left: 50%; top: 50%; z-index: 6; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 20px; width: min(86%, 320px); border-radius: 14px; background: #f2c14e; color: #2b1d00; border: 3px solid #8a6100; box-shadow: 0 8px 24px rgba(0,0,0,.4); text-align: center; pointer-events: none; animation: tbIn calc(2.8s * var(--k, 1)) ease both; }
 #titleBanner svg { width: 44px; height: 44px; }
 #titleBanner .big { font-size: 1.35rem; font-weight: 900; }
 #titleBanner.lost { background: var(--panel); color: var(--ink); border-color: var(--line); }
@@ -370,6 +373,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       <select id="themeSel"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select>
       <label class="row"><input type="checkbox" id="motionChk"> Sin animaciones</label>
     </div>
+    <div class="row" id="speedHome"></div>
     <p id="copyBox" class="hidden"><button id="btnCopyView">Ver la última partida en línea</button></p>
     <input type="file" id="fileOpen" accept=".json,application/json" class="hidden">
   </div>
@@ -446,6 +450,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       <div id="players" class="mobile" aria-label="Jugadores"></div>
       <div id="boardWrap">
         <div id="rollBanner" class="hidden" aria-hidden="true"></div>
+        <div id="turnBanner" class="hidden" aria-hidden="true"></div>
         <div id="seats"></div>
         <button id="dbgBtn" class="hidden" aria-label="Modo debug" aria-keyshortcuts="F2">🐞<kbd>F2</kbd></button>
         <div id="boardTools" class="hidden"><button id="tUndo" aria-label="Deshacer" aria-keyshortcuts="Z"><span aria-hidden="true">↶</span><kbd>Z</kbd></button><button id="tRedo" aria-label="Rehacer" aria-keyshortcuts="Shift+Z"><span aria-hidden="true">↷</span><kbd>⇧Z</kbd></button></div>
@@ -536,7 +541,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       <li><b>Acaparador</b>: todos te dan el recurso que elijas.</li>
       <li><b>Escritura</b>: 1 punto, oculta hasta ganar.</li>
     </ul>
-    <p>No puedes jugar una carta el mismo turno en que la compraste.</p>
+    <p>Las cartas se juegan <b>solo en tu turno</b>, antes o después de tirar, y una por turno. No puedes jugar una carta el mismo turno en que la compraste.</p>
+    <p>El Alguacil no sirve para responder al 7 de otro jugador: si los bandoleros caen en tu casilla, espera a tu turno y juégalo <b>antes de tirar</b> para quitarlos antes de que se cobre.</p>
     <h3>Títulos (2 puntos cada uno)</h3>
     <p><b>Camino más largo</b>: 5 o más tramos seguidos. <b>Mayor guardia</b>: 3 o más alguaciles jugados. Para quitárselo a alguien hay que superarlo.</p>
     <h3>Ejemplo de turno</h3>
@@ -636,7 +642,11 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     document.documentElement.dataset.theme = prefs.theme;
     document.body.dataset.theme = prefs.theme;
     document.documentElement.classList.toggle('reduce-motion', !!prefs.reducedMotion);
+    document.documentElement.style.setProperty('--k', String(ak()));
   }
+  // Velocidad (preferencia): k multiplica la duración de cada animación y las pausas de los bots.
+  const SPEEDS = [{ k: 3, label: 'Muy lenta' }, { k: 2, label: 'Lenta' }, { k: 1.4, label: 'Pausada' }, { k: 1, label: 'Normal' }, { k: 0.6, label: 'Rápida' }];
+  function ak() { return (SPEEDS[prefs.animSpeed] || SPEEDS[2]).k; }
   const reducedMotion = () => !!prefs.reducedMotion || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const randU32 = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0]; };
 
@@ -834,7 +844,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const e = ui.fx[key];
     if (!e) return '';
     const age = Date.now() - e.t;
-    if (age >= dur) { delete ui.fx[key]; return ''; }
+    if (age >= dur * ak()) { delete ui.fx[key]; return ''; }
     // age < 0: empieza más tarde (p. ej. la construcción espera a que lleguen las cartas).
     const delay = (-age) + 'ms';
     return classOnly ? ' data-fx="' + cls + '" style="animation-delay:' + delay + '"' : ' class="' + cls + '" style="animation-delay:' + delay + '"';
@@ -889,10 +899,10 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       const a = G.tiles[prev.robber], b = G.tiles[cur.robber];
       fxMark('robber', { dx: a.x - b.x, dy: a.y - b.y });
     }
-    const later = rev ? 450 : 0;
+    const later = rev ? 450 * ak() : 0;
     cur.hands.forEach((n, i) => { if (n !== prev.hands[i]) fxMark('hand' + i, { d: n - prev.hands[i], t: Date.now() + later }); });
     if (cur.my && prev.my && prev.me === cur.me) C.RESOURCES.forEach((r) => { if (cur.my[r] !== prev.my[r]) fxMark('my' + r, { d: cur.my[r] - prev.my[r], t: Date.now() + later }); });
-    if (!rev && (cur.current !== prev.current || cur.turn !== prev.turn)) fxMark('turn' + cur.current);
+    if (!rev && (cur.current !== prev.current || cur.turn !== prev.turn)) { fxMark('turn' + cur.current); showTurnBanner(st); }
     // Producción: un ícono sube desde cada casilla que produjo con la tirada nueva.
     if (!rev) for (let k = start; k < st.log.length; k++) {
       const e = st.log[k];
@@ -919,7 +929,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         fl.push({ from: e.seat, to, n: res.length, kind: 'face', res, mine: e.seat === cur.me && !!cur.my, rev });
         left[e.seat] += res.length;
         // Primero llegan las cartas y después aparece lo construido.
-        if (!rev && e.kind === 'build') fxMark((d.kind === 'road' ? 'r' : 'b') + d.at, { t: Date.now() + FACE_LAND + (res.length - 1) * FACE_STEP + faces * FACE_STEP });
+        if (!rev && e.kind === 'build') fxMark((d.kind === 'road' ? 'r' : 'b') + d.at, { t: Date.now() + (FACE_LAND + (res.length - 1) * FACE_STEP + faces * FACE_STEP) * ak() });
         faces++;
       }
       if (e.kind === 'title' && !rev) ui.titleQueue = (ui.titleQueue || []).concat([{ kind: d.kind, holder: d.holder }]);
@@ -938,6 +948,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function runFlights() {
     const list = ui.fxFlights; ui.fxFlights = [];
     if (!list || !list.length) return;
+    const k8 = ak();
     const wrap = $('#boardWrap'), wr = wrap.getBoundingClientRect();
     const at = (who) => {
       if (who && who.pt) {
@@ -962,9 +973,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
           { transform: 'translate(-50%, -50%) scale(.7) rotate(-8deg)', opacity: 0 },
           { transform: 'translate(-50%, -50%) scale(1.15)', opacity: 1, offset: .2 },
           { transform: 'translate(calc(-50% + ' + (b.x - a.x) + 'px), calc(-50% + ' + (b.y - a.y) + 'px)) scale(.9) rotate(6deg)', opacity: 1 },
-        ], { duration: 650, delay: j * 90 + k * 70, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+        ], { duration: 650 * k8, delay: (j * 90 + k * 70) * k8, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
         anim.onfinish = () => c.remove();
-        setTimeout(() => c.remove(), 2500);
+        setTimeout(() => c.remove(), 2500 * k8);
       }
     });
   }
@@ -973,7 +984,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function flyFace(f, b, j) {
     const seatEl = $('#seats .seat[data-pl="' + f.from + '"] .seat-cards');
     const sr = seatEl ? seatEl.getBoundingClientRect() : $('#boardWrap').getBoundingClientRect();
-    const n = f.res.length, w = 30;
+    const n = f.res.length, w = 30, k8 = ak();
     f.res.forEach((r, k) => {
       const pile = f.mine && $('#handRes .res[data-r="' + r + '"]');
       let a;
@@ -993,9 +1004,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
           { transform: 'translate(-50%, -50%) scale(1.25)', opacity: 1, offset: .55 },
           { transform: 'translate(-50%, -50%) scale(1.25)', opacity: 1, offset: .85 },
           { transform: 'translate(-50%, -50%) scale(.8)', opacity: 0 },
-        ], { duration: 1300, delay: (f.wait || 0) + j * FACE_STEP + k * FACE_STEP, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+        ], { duration: 1300 * k8, delay: ((f.wait || 0) + j * FACE_STEP + k * FACE_STEP) * k8, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
         back.onfinish = () => c.remove();
-        setTimeout(() => c.remove(), 4000);
+        setTimeout(() => c.remove(), 4000 * k8);
         return;
       }
       const anim = c.animate([
@@ -1004,9 +1015,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         { transform: 'translate(-50%, -50%) scale(1.25)', opacity: 1, offset: .5 },
         { transform: 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px)) scale(.55)', opacity: .9, offset: .92 },
         { transform: 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px)) scale(.4)', opacity: 0 },
-      ], { duration: 1300, delay: j * FACE_STEP + k * FACE_STEP, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+      ], { duration: 1300 * k8, delay: (j * FACE_STEP + k * FACE_STEP) * k8, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
       anim.onfinish = () => c.remove();
-      setTimeout(() => c.remove(), 3500);
+      setTimeout(() => c.remove(), 3500 * k8);
     });
   }
   // Aviso grande cuando un título cambia de dueño (después de que lleguen las cartas de la compra).
@@ -1023,9 +1034,20 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         if (t.holder === null) { el.className = 'lost'; el.innerHTML = TITLE_ICON[t.kind] + '<div class="big">' + TEXTOS.title[t.kind] + '</div><div>queda sin dueño</div>'; }
         else el.innerHTML = TITLE_ICON[t.kind] + '<div class="big">¡' + TEXTOS.title[t.kind] + '!</div><div class="row" style="gap:6px;justify-content:center">' + badge(cur, t.holder) + '<b>' + esc(pname(cur, t.holder)) + '</b></div><div>' + n + ' · +2 puntos</div>';
         wrap.appendChild(el);
-        setTimeout(() => el.remove(), 2900);
-      }, (reducedMotion() ? 0 : 1300) + k * 3000);
+        setTimeout(() => el.remove(), 2900 * ak());
+      }, ((reducedMotion() ? 0 : 1300) + k * 3000) * ak());
     });
+  }
+  // Aviso breve de quién empieza a jugar (lo tapa la tirada si llega antes).
+  function showTurnBanner(st) {
+    const el = $('#turnBanner'); if (!el || st.phase === 'ended') return;
+    const i = st.current, mine = isMineSeat(i) && st.config.mode !== 'local';
+    clearTimeout(ui.turnTimer);
+    el.className = '';
+    el.innerHTML = badge(st, i) + '<span>' + (mine ? '<b>Tu turno</b>' : 'Turno de <b>' + esc(pname(st, i)) + '</b>') + '</span>';
+    void el.offsetWidth;
+    el.classList.add('show');
+    ui.turnTimer = setTimeout(() => el.classList.add('hidden'), 1700 * ak());
   }
   // Cara de dado con puntos.
   const DIE_PIPS = { 1: [[2, 2]], 2: [[1, 1], [3, 3]], 3: [[1, 1], [2, 2], [3, 3]], 4: [[1, 1], [3, 1], [1, 3], [3, 3]], 5: [[1, 1], [3, 1], [2, 2], [1, 3], [3, 3]], 6: [[1, 1], [3, 1], [1, 2], [3, 2], [1, 3], [3, 3]] };
@@ -1048,6 +1070,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const el = $('#rollBanner'), wrap = $('#boardWrap'), sum = dice[0] + dice[1], seven = sum === 7;
     const calm = reducedMotion();
     clearTimeout(ui.rollTimer); clearInterval(ui.rollSpin);
+    clearTimeout(ui.turnTimer); $('#turnBanner').classList.add('hidden');
     wrap.classList.remove('seven-fx');
     const finish = () => {
       if (seven) {
@@ -1056,14 +1079,14 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         el.innerHTML = '<span class="rbrow">' + ROBBER_ICON + '<span class="big">¡SIETE!</span>' + ROBBER_ICON + '</span><span class="rbrow">' + dice.map(dieSvg).join('') + '</span>' +
           '<span class="sub"><b>' + esc(pname(st, seat)) + '</b> sacó 7. ¡Llegan los bandoleros!</span><span class="sub">Quien tenga más de 7 cartas pierde la mitad. Nadie cobra este turno.</span>';
         void el.offsetWidth;
-        if (!calm) { el.classList.add('show'); setTimeout(() => { el.classList.remove('show'); void el.offsetWidth; el.classList.add('shake'); }, 520); }
-        ui.rollTimer = setTimeout(() => { el.classList.add('hidden'); wrap.classList.remove('seven-fx'); }, 3200);
+        if (!calm) { el.classList.add('show'); setTimeout(() => { el.classList.remove('show'); void el.offsetWidth; el.classList.add('shake'); }, 520 * ak()); }
+        ui.rollTimer = setTimeout(() => { el.classList.add('hidden'); wrap.classList.remove('seven-fx'); }, 3200 * ak());
       } else {
         el.className = '';
         el.innerHTML = dice.map(dieSvg).join('') + '<span>' + esc(pname(st, seat)) + ' sacó <b>' + sum + '</b></span>';
         void el.offsetWidth;
         if (!calm) el.classList.add('show');
-        ui.rollTimer = setTimeout(() => el.classList.add('hidden'), 2000);
+        ui.rollTimer = setTimeout(() => el.classList.add('hidden'), 2000 * ak());
       }
     };
     if (calm) { finish(); return; }
@@ -1078,7 +1101,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       if (++n >= 6) { clearInterval(ui.rollSpin); finish(); return; }
       const ds = el.querySelectorAll('.die');
       ds.forEach((d) => { d.outerHTML = dieSvg(face()); });
-    }, 75);
+    }, 75 * ak());
   }
   const ROBBER_ICON = '<svg viewBox="0 0 1 1.2" width="34" height="40" aria-hidden="true"><ellipse cx=".5" cy="1.12" rx=".35" ry=".07" fill="rgba(0,0,0,.5)"/><path d="M.18,1.1 Q.5,.1 .82,1.1 Z" fill="#111" stroke="#ff5b4a" stroke-width=".03"/><circle cx=".5" cy=".28" r=".2" fill="#111" stroke="#ff5b4a" stroke-width=".03"/><rect x=".3" y=".24" width=".4" height=".08" fill="#c0392b"/></svg>';
   function boardSvg(st, opts) {
@@ -1643,7 +1666,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     else if (me === null || me === undefined) hint = isGuest() ? 'Estás mirando la partida.' : '';
     else if (ui.pick) hint = { road: 'Elige dónde va el camino.', settlement: 'Elige dónde va el poblado.', city: 'Elige el poblado que pasa a ciudad.', robber: 'Elige la casilla para los bandoleros.' }[ui.pick.kind] + ' Flechas y Enter, o toca el tablero.';
     else if (st.current !== me && !(st.phase === 'discard' && st.pendingDiscard[me])) hint = 'Esperando a ' + pname(st, st.phase === 'discard' ? +Object.keys(st.pendingDiscard)[0] : st.current) + '…';
-    else if (st.phase === 'preRoll') hint = 'Tira los dados o juega una carta de gremio.';
+    else if (st.phase === 'preRoll') hint = st.players[me].cards && st.players[me].cards.knight > 0 && !st.cardPlayedThisTurn
+      ? 'Tira los dados o juega una carta de gremio. Un Alguacil antes de tirar saca a los bandoleros de tu casilla antes de cobrar.'
+      : 'Tira los dados o juega una carta de gremio.';
     else if (st.phase === 'main') hint = 'Comercia, construye o termina el turno.';
     $('#hint').textContent = hint;
   }
@@ -2177,7 +2202,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const key = g.turn + ':' + need.seat;
     if (ui.aiTurnKey !== key) { ui.aiTurnKey = key; ui.aiTurnStart = Date.now(); }
     const fast = !!HUMO || reducedMotion();
-    const delay = fast ? 0 : (need.kind === 'respond' ? 250 : (Date.now() - ui.aiTurnStart > 1400 ? 40 : 380));
+    const delay = fast ? 0 : aiPause(g, need) * ak();
     const gameRef = g;
     setTimeout(async () => {
       if (ui.game !== gameRef) { ui.aiBusy = false; afterChange(); return; }
@@ -2204,6 +2229,19 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         if (fb) dispatch(fb);
       }
     }, delay);
+  }
+  // Cuánto espera un bot antes de jugar (a velocidad normal): una pausa al empezar cada turno y,
+  // dentro del turno, lo bastante para que se vea la jugada anterior (dados, cartas que vuelan…).
+  function aiPause(g, need) {
+    if (need.kind === 'respond') return 500;
+    if (ui.aiPaceTurn !== g.turn) { ui.aiPaceTurn = g.turn; return 1500; }
+    let last = null;
+    for (let i = g.log.length - 1; i >= 0 && !last; i--) if (['produce', 'title'].indexOf(g.log[i].kind) < 0) last = g.log[i];
+    if (!last) return 700;
+    if (last.kind === 'roll') return last.data.dice[0] + last.data.dice[1] === 7 ? 2600 : 1500;
+    if (last.kind === 'build' || last.kind === 'buy') return FACE_LAND + 600;
+    if (['trade', 'bank', 'steal', 'robber', 'card', 'discard'].indexOf(last.kind) >= 0) return 1100;
+    return 700;
   }
   // Jugada segura si se cancela: terminar turno, o la primera legal (llenando el descarte).
   function safeDefault(g, seat) {
@@ -2289,6 +2327,17 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     $('#copyBox').classList.toggle('hidden', !store.get(KEYS.copy));
     $('#themeSel').value = prefs.theme;
     $('#motionChk').checked = !!prefs.reducedMotion;
+    speedControl($('#speedHome'));
+  }
+  // Deslizador de velocidad: animaciones y ritmo de los bots (se guarda en el dispositivo).
+  function speedControl(box) {
+    if (!box) return;
+    box.innerHTML = '<label for="' + box.id + 'R">Velocidad</label><input type="range" id="' + box.id + 'R" min="0" max="4" step="1" value="' + prefs.animSpeed + '"><span class="speedLbl" aria-hidden="true"></span>';
+    const rng = box.querySelector('input'), lbl = box.querySelector('.speedLbl');
+    const sync = () => { const t = SPEEDS[prefs.animSpeed].label; lbl.textContent = t; rng.setAttribute('aria-valuetext', t); };
+    rng.oninput = () => { prefs.animSpeed = +rng.value; savePrefs(); applyTheme(); sync(); };
+    rng.onkeydown = (ev) => { if (/^(Arrow|Home|End|Page)/.test(ev.key)) ev.stopPropagation(); };
+    sync();
   }
   $('#themeSel').onchange = () => { prefs.theme = $('#themeSel').value; savePrefs(); applyTheme(); };
   $('#motionChk').onchange = () => { prefs.reducedMotion = $('#motionChk').checked; savePrefs(); applyTheme(); };
@@ -2480,6 +2529,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       optBtn('id="mRules"', 'R', 'Reglas') + optBtn('id="mLog"', 'L', 'Registro: ' + LOG_MODES[prefs.logMode].label + ' (cambiar)') + optBtn('id="mStats"', 'D', 'Datos de los rivales: ' + STATS_MODES[!!prefs.hideStats].label + ' (cambiar)') + optBtn('id="mTheme"', 'T', 'Cambiar tema (' + ({ auto: 'automático', light: 'claro', dark: 'oscuro' }[prefs.theme]) + ')') +
       (ui.host ? optBtn('id="mClose" class="danger"', 'C', 'Cerrar la sala') : '') +
       (isGuest() && ui.guest.seat === null && st && st.players.some((q, k) => k > 0 && q.kind === 'ai') && st.phase !== 'ended' ? optBtn('id="mJoin" class="primary"', 'J', 'Jugar en el lugar de un bot') : '') +
+      '<div class="row" id="mSpeed"></div>' +
       optBtn('id="mHome"', 'S', 'Salir al inicio' + (isGuest() && ui.guest.seat !== null && st.phase !== 'ended' ? ' (un bot sigue por ti)' : online || ui.viewOnly ? '' : ' (queda guardada)')) + escBtn('id="mBack"', 'Volver al juego') + '</div>', () => {
       const on = (id, fn) => { const b = $(id); if (b) b.onclick = () => { closeDialog(true); fn(); }; };
       on('#mLink', copyLink); on('#mSave', saveFile);
@@ -2487,6 +2537,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       on('#mLog', () => { cycleLogMode(); afterChange(); });
       on('#mStats', () => { setHideStats(!prefs.hideStats); render(); afterChange(); });
       on('#mTheme', () => { prefs.theme = { auto: 'light', light: 'dark', dark: 'auto' }[prefs.theme]; savePrefs(); applyTheme(); });
+      speedControl($('#mSpeed'));
       on('#mClose', () => { ui.host.close(); });
       on('#mHome', leaveGame);
       on('#mJoin', () => { ui.guest.rejoin(); toast('Pidiendo un lugar al anfitrión…'); });

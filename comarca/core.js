@@ -1611,7 +1611,7 @@
         return { ok: true, state, save, warnings, snapshotOk };
       } catch (e) { return { ok: false, error: 'bad-shape' }; }
     }
-    const PREFS_DEFAULT = { v: 1, theme: 'auto', reducedMotion: false, names: [], aiLevel: 'normal', lastMode: 'local', logMode: 'table', hideStats: false };
+    const PREFS_DEFAULT = { v: 1, theme: 'auto', reducedMotion: false, names: [], aiLevel: 'normal', lastMode: 'local', logMode: 'table', hideStats: false, animSpeed: 2 };
     function encodePrefs(p) {
       const d = decodePrefs(JSON.stringify(Object.assign({ v: 1 }, p || {})));
       return JSON.stringify(d);
@@ -1634,6 +1634,8 @@
         if (['table', 'full', 'none'].indexOf(o.logMode) >= 0) out.logMode = o.logMode;
         // Rivales «de memoria»: la interfaz no muestra sus puntos, cartas ni estilo.
         if (typeof o.hideStats === 'boolean') out.hideStats = o.hideStats;
+        // Velocidad de las animaciones y del ritmo de los bots: 0 (muy lenta) … 4 (rápida).
+        if (Number.isInteger(o.animSpeed) && o.animSpeed >= 0 && o.animSpeed <= 4) out.animSpeed = o.animSpeed;
       } catch (e) { /* valores por defecto */ }
       return out;
     }
