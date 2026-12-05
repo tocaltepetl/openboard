@@ -36,6 +36,12 @@ Registro de decisiones de openboard: qué se decidió, por qué y qué se descar
 - El formulario usa el mismo diseño que `POST /api/solicitud` de estado-gob: Turnstile, límite por IP sin guardar la IP, campo trampa, texto libre en bloques de código, sin correo y sin base de datos. Solo producción abre issues.
 - Los servicios del sitio son opcionales: si el formulario no está disponible, el juego ofrece el enlace a GitHub o copia el reporte.
 
+## Íconos y logo (2026-12-05)
+
+- Cada juego tiene su `favicon.svg` (y `apple-touch-icon.png` de 180 px para la pantalla de inicio) con una pieza propia: Comarca, una loseta hexagonal con un poblado; Rebote, un robot que se desliza hasta una pared; Escalera, fichas numeradas sobre el paño.
+- El logo del sitio junta una pieza de cada juego sobre el azul de acento común (`assets/brand/logo.svg`). La versión con nombre está en `assets/brand/logo-horizontal-claro.svg` y `-oscuro.svg`, con el texto convertido a trazos para que no dependa de las fuentes instaladas. En la raíz van `favicon.svg`, `favicon.ico` y `apple-touch-icon.png`, porque algunos navegadores piden `/favicon.ico` aunque no esté enlazado.
+- Son SVG hechos a mano con los colores que ya usa cada juego. Los PNG y el `.ico` se generan con Inkscape y ImageMagick.
+
 ## Portada para elegir el juego (2026-12-05)
 
 - `index.html` en la raíz lista los juegos con su logo, de qué trata y sus modos. Cada uno abre con un clic o con su inicial (C, R, E), igual que los modos en el inicio de cada juego.
