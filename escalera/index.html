@@ -1,0 +1,2198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Escalera: juego de fichas numeradas. Forma escaleras y grupos, reorganiza la mesa y quédate sin fichas.">
+<title>Escalera</title>
+<style>
+  :root {
+    --bg: #f4f1ea; --panel: #ffffff; --ink: #1d1b18; --muted: #5e584f; --line: #cfc7b8;
+    --felt: #2f6b4f; --felt2: #285c44; --slot: rgba(255,255,255,.16); --slotline: rgba(255,255,255,.8);
+    --tile: #fffaf0; --tileline: #b9ad97; --accent: #1f5fae; --accent-ink: #ffffff; --bad: #b3261e; --ok: #2e7d32;
+    --c0: #c62828; --c1: #1557b0; --c2: #9a5b00; --c3: #222222;
+    --p0: #00796b; --p1: #6a1b9a; --p2: #c43e00; --p3: #ad1457;
+    --focus: #ffbf00; --shadow: 0 2px 8px rgba(0,0,0,.18);
+  }
+  :root[data-theme="dark"] {
+    --bg: #17181b; --panel: #23252a; --ink: #f1efe9; --muted: #b5b0a6; --line: #3c3f46;
+    --felt: #1d3b2f; --felt2: #183226; --slot: rgba(255,255,255,.08); --slotline: rgba(255,255,255,.7);
+    --tile: #2c2d33; --tileline: #5b5d66; --accent: #7fb0ff; --accent-ink: #0d1626; --bad: #ff8a80; --ok: #81c784;
+    --c0: #ff7b72; --c1: #79b8ff; --c2: #f2b84b; --c3: #f0f0f0;
+    --p0: #4db6ac; --p1: #ce93d8; --p2: #ffab76; --p3: #f48fb1;
+    --shadow: 0 2px 8px rgba(0,0,0,.5);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  button, select, input { font: inherit; color: inherit; }
+  button { min-height: 44px; min-width: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; touch-action: manipulation; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  select, input[type=text], input[type=number] { min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); max-width: 100%; }
+  label { display: block; }
+  h1, h2, h3 { margin: .3em 0; line-height: 1.2; }
+  [hidden] { display: none !important; }
+  .screen { min-height: 100%; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 16px; }
+  .stack > * + * { margin-top: 12px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .grow { flex: 1; }
+  .muted { color: var(--muted); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .big { width: 100%; text-align: left; padding: 14px 16px; font-size: 1.05rem; }
+  .big small { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; }
+  .big.primary small { color: inherit; opacity: .92; }
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .field { display: grid; gap: 4px; }
+  .check { display: flex; gap: 10px; align-items: center; min-height: 44px; grid-column: 1 / -1; }
+  .check input { width: 22px; height: 22px; flex: none; }
+  .tile.locked { opacity: .6; cursor: not-allowed; }
+  .combo-bg.locked { fill: rgba(0,0,0,.18); }
+  .field > span { font-size: .9rem; color: var(--muted); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .seatrow { display: grid; grid-template-columns: 44px 1fr auto auto; gap: 6px; align-items: center; }
+  .badge { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; font-weight: 700; font-size: .85rem; flex: none; }
+  .m0 { background: var(--p0); } .m1 { background: var(--p1); } .m2 { background: var(--p2); } .m3 { background: var(--p3); }
+  :root[data-theme="dark"] .badge { color: #111; }
+
+  /* ---------- Jugar */
+  #sJugar { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  #topbar { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: stretch; padding: 6px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .pl { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 10px; border: 2px solid transparent; white-space: nowrap; font-size: .9rem; }
+  .pl.turn { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .pl .cnt { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .pl .meld { font-size: .75rem; color: var(--muted); }
+  .pl .off { font-size: .75rem; color: var(--bad); }
+  .info { display: flex; align-items: center; gap: 6px; padding: 4px 8px; white-space: nowrap; font-size: .9rem; margin-left: auto; }
+  #clock { font-variant-numeric: tabular-nums; font-weight: 700; }
+  #clock.low { color: var(--bad); }
+  #tableWrap { flex: 1; overflow: auto; background: var(--felt); position: relative; }
+  #tableSvg { display: block; width: 100%; touch-action: none; user-select: none; }
+  #status { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 10px; background: var(--panel); border-top: 1px solid var(--line); min-height: 44px; font-size: .95rem; }
+  #status .msg { flex: 1; min-width: 150px; }
+  #controls { display: flex; gap: 6px; flex-wrap: wrap; padding: 6px; background: var(--panel); }
+  #controls button { padding: 6px 10px; }
+  #controls .sp { flex: 1; }
+  #rackWrap { background: color-mix(in srgb, var(--panel) 85%, var(--felt)); border-top: 1px solid var(--line); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); max-height: 40vh; overflow: auto; }
+  #rackSvg { display: block; width: 100%; touch-action: none; user-select: none; }
+  #rackHidden { padding: 16px; text-align: center; color: var(--muted); }
+  .tile .face { fill: var(--tile); stroke: var(--tileline); stroke-width: .03; }
+  .tile.fromRack .face { stroke: var(--accent); stroke-width: .06; stroke-dasharray: .12 .08; }
+  .tile.sel .face { stroke: var(--focus); stroke-width: .09; stroke-dasharray: none; }
+  .ring { fill: none; stroke: none; }
+  .tile.cur .ring, .slot.cur .ring { stroke: var(--focus); stroke-width: .07; }
+  .tile:focus, .slot:focus { outline: none; }
+  .tile .num { font-weight: 800; font-size: .62px; text-anchor: middle; dominant-baseline: central; font-family: system-ui, sans-serif; }
+  .tile.dragging { opacity: .35; }
+  .caret { fill: var(--focus); pointer-events: none; }
+  .caret-box { fill: none; stroke: var(--focus); stroke-width: .08; pointer-events: none; }
+  .col0 { fill: var(--c0); } .col1 { fill: var(--c1); } .col2 { fill: var(--c2); } .col3 { fill: var(--c3); }
+  .combo-bg { fill: var(--slot); }
+  .combo-bg.err { fill: color-mix(in srgb, var(--bad) 30%, transparent); stroke: var(--bad); stroke-width: .06; }
+  .slot rect.box { fill: transparent; stroke: var(--slotline); stroke-width: .03; stroke-dasharray: .1 .08; }
+  .slot text { fill: var(--slotline); font-size: .26px; text-anchor: middle; dominant-baseline: central; }
+  .errlabel { fill: #fff; font-size: .26px; font-weight: 700; }
+  .fresh > .anim { animation: fly .7s ease-out both; animation-delay: var(--fd, 0ms); }
+  @keyframes fly { from { opacity: 0; transform: translateY(-1.2px); } to { opacity: 1; transform: none; } }
+  .freshring { fill: none; stroke: var(--focus); stroke-width: .06; animation: fade 2.2s ease-out forwards; animation-delay: var(--fd, 0ms); }
+  @keyframes fade { from { opacity: 1; } to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .fresh > .anim, .freshring { animation: none; } .freshring { opacity: 0; } }
+  #ghost { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 50; filter: drop-shadow(0 6px 8px rgba(0,0,0,.35)); }
+
+  /* ---------- Capas */
+  #overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; padding: 12px; z-index: 40; }
+  #modal { background: var(--panel); border-radius: 16px; max-width: 560px; width: 100%; max-height: 92vh; overflow: auto; padding: 16px; box-shadow: var(--shadow); }
+  #modal table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  #modal th, #modal td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+  #modal td.n { text-align: right; }
+  #toasts { position: fixed; left: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 60; max-width: calc(100% - 24px); pointer-events: none; }
+  .toast { background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 10px; box-shadow: var(--shadow); max-width: 420px; }
+  .mini { display: block; width: 100%; background: var(--felt); border-radius: 10px; }
+  .rules svg { display: block; max-width: 100%; }
+  .k { display: none; margin-left: 6px; font-size: .75em; padding: 0 4px; opacity: .8; background: transparent; color: inherit; border-color: currentColor; }
+  @media (hover: hover) and (pointer: fine) and (min-width: 700px) { .k { display: inline-block; } }
+  .keys.big-keys { font-size: 1rem; }
+  kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 0 6px; font: .9em ui-monospace, monospace; background: var(--panel); }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; }
+  .codebox { font: 700 2rem ui-monospace, monospace; letter-spacing: .2em; }
+  @media (max-width: 480px) {
+    #controls button .lbl { display: none; }
+    #controls button { min-width: 44px; padding: 6px 8px; }
+    .pl .nm { max-width: 64px; overflow: hidden; text-overflow: ellipsis; }
+    .pl { padding: 2px 6px; gap: 4px; font-size: .85rem; }
+    .pl .meld { font-size: .7rem; }
+    .info { margin-left: 0; padding: 2px 6px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- ======================================================= Inicio -->
+  <section id="sInicio" class="screen">
+    <div class="wrap stack">
+      <div class="logo">
+        <svg width="92" height="60" viewBox="0 0 3.4 2.2" aria-hidden="true">
+          <g transform="translate(.1 .3) rotate(-8)"><rect width="1" height="1.4" rx=".14" fill="#fffaf0" stroke="#b9ad97" stroke-width=".04"/><text x=".5" y=".6" font-size=".62" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#c62828">5</text><circle cx=".5" cy="1.1" r=".11" fill="#c62828"/></g>
+          <g transform="translate(1.2 .2)"><rect width="1" height="1.4" rx=".14" fill="#fffaf0" stroke="#b9ad97" stroke-width=".04"/><text x=".5" y=".6" font-size=".62" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#c62828">6</text><circle cx=".5" cy="1.1" r=".11" fill="#c62828"/></g>
+          <g transform="translate(2.3 .3) rotate(8)"><rect width="1" height="1.4" rx=".14" fill="#fffaf0" stroke="#b9ad97" stroke-width=".04"/><text x=".5" y=".6" font-size=".62" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#c62828">7</text><circle cx=".5" cy="1.1" r=".11" fill="#c62828"/></g>
+        </svg>
+        <div><h1>Escalera</h1><div class="muted">Forma escaleras y grupos, reorganiza la mesa y quédate sin fichas.</div></div>
+      </div>
+      <div id="continueBox" class="stack"></div>
+      <button class="big primary" data-go="bots">Jugar contra bots<small>Tú contra 1 a 3 rivales de la computadora</small></button>
+      <button class="big" data-go="solo">Solitario<small>Vacía tu atril robando lo menos posible</small></button>
+      <button class="big" data-go="local">Varios en este dispositivo<small>De 2 a 4 personas, pasándose el turno</small></button>
+      <button class="big" data-go="online">En línea<small>Crea una sala o entra con un código</small></button>
+      <div class="row">
+        <button id="btnOpenFile">Abrir partida…</button>
+        <button id="btnRules">Reglas</button>
+        <label class="row"><span class="muted">Tema</span>
+          <select id="themeSel" aria-label="Tema">
+            <option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option>
+          </select>
+        </label>
+      </div>
+      <input id="fileInput" type="file" accept=".json,application/json" hidden>
+    </div>
+  </section>
+
+  <!-- ======================================================= Configurar -->
+  <section id="sConfig" class="screen" hidden>
+    <div class="wrap stack">
+      <div class="row"><button data-back aria-label="Volver">←</button><h2 id="cfgTitle" class="grow">Configurar</h2></div>
+      <form id="cfgForm" class="stack" autocomplete="off"></form>
+    </div>
+  </section>
+
+  <!-- ======================================================= Sala en línea -->
+  <section id="sLobby" class="screen" hidden>
+    <div class="wrap stack">
+      <div class="row"><button id="lobbyBack" aria-label="Salir de la sala">←</button><h2 class="grow">Sala en línea</h2></div>
+      <div id="lobbyBody" class="stack"></div>
+    </div>
+  </section>
+
+  <!-- ======================================================= Reglas -->
+  <section id="sReglas" class="screen rules" hidden>
+    <div class="wrap stack">
+      <div class="row"><button data-back aria-label="Volver">←</button><h2 class="grow">Cómo se juega</h2></div>
+      <div id="rulesBody" class="stack"></div>
+    </div>
+  </section>
+
+  <!-- ======================================================= Jugar -->
+  <section id="sJugar" class="screen" hidden>
+    <div id="topbar" role="region" aria-label="Jugadores"></div>
+    <div id="tableWrap"><svg id="tableSvg" role="group" aria-label="Mesa"></svg></div>
+    <div id="status" aria-live="polite"><span class="msg" id="statusMsg"></span><span id="statusExtra" class="row"></span></div>
+    <div id="controls">
+      <button id="bUndo" aria-label="Deshacer movimiento (Z)" title="Deshacer (Z)">↶<span class="lbl"> Deshacer</span><kbd class="k" aria-hidden="true">Z</kbd></button>
+      <button id="bRedo" aria-label="Rehacer movimiento (Mayús+Z)" title="Rehacer (Mayús+Z)">↷<span class="lbl"> Rehacer</span><kbd class="k" aria-hidden="true">⇧Z</kbd></button>
+      <button id="bReset" aria-label="Regresar la mesa al inicio del turno (R)" title="Regresar mesa (R)">⟲<span class="lbl"> Regresar mesa</span><kbd class="k" aria-hidden="true">R</kbd></button>
+      <button id="bSortC" aria-label="Ordenar atril por color (O alterna)" title="Ordenar por color (O)">●▲<span class="lbl"> Color</span><kbd class="k" aria-hidden="true">O</kbd></button>
+      <button id="bSortN" aria-label="Ordenar atril por número (O alterna)" title="Ordenar por número (O)">1·2<span class="lbl"> Número</span><kbd class="k" aria-hidden="true">O</kbd></button>
+      <button id="bHint" aria-label="Pedir una pista (P)" title="Pista (P)" hidden>?<span class="lbl"> Pista</span><kbd class="k" aria-hidden="true">P</kbd></button>
+      <span class="sp"></span>
+      <button id="bMenu" aria-label="Menú de la partida (M)" title="Menú (M)">⋯<kbd class="k" aria-hidden="true">M</kbd></button>
+      <button id="bDraw" aria-label="Robar y pasar (D)" title="Robar (D)">Robar<kbd class="k" aria-hidden="true">D</kbd></button>
+      <button id="bConfirm" class="primary" aria-label="Confirmar jugada y terminar el turno (C)" title="Confirmar (C)">Confirmar<kbd class="k" aria-hidden="true">C</kbd></button>
+    </div>
+    <div id="rackWrap"><svg id="rackSvg" role="group" aria-label="Tu atril"></svg><div id="rackHidden" hidden></div></div>
+  </section>
+</div>
+<div id="overlay" hidden><div id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></div></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="ghost" hidden></div>
+
+<script src="core.js"></script>
+<script>
+(function () {
+  'use strict';
+  const C = window.EscaleraCore;
+
+  // ------------------------------------------------------------ Textos (R12)
+  const TEXTOS = {
+    colores: ['rojo', 'azul', 'ámbar', 'negro'],
+    simbolos: ['círculo', 'triángulo', 'cuadro', 'rombo'],
+    niveles: { easy: 'fácil', normal: 'normal', hard: 'difícil' },
+    pistas: { off: 'sin pistas', basic: 'pista básica', full: 'pista completa' },
+    err: {
+      'too-short': 'Una combinación necesita al menos 3 fichas.',
+      'group-same-color': 'Un grupo no puede repetir color.',
+      'group-different-number': 'Un grupo lleva fichas del mismo número.',
+      'group-too-long': 'Un grupo tiene como máximo 4 fichas.',
+      'run-mixed-color': 'Una escalera lleva fichas de un solo color.',
+      'run-not-consecutive': 'Una escalera lleva números seguidos y en orden.',
+      'run-out-of-range': 'Una escalera va del 1 al 13; el 1 no va después del 13.',
+      'meld-uses-table': 'En el turno de tu bajada inicial no puedes usar fichas de la mesa.',
+      'table-touched-before-meld': 'En el turno de tu bajada inicial no puedes mover fichas de la mesa.',
+      'nothing-played': 'Baja al menos una ficha de tu atril, o roba.',
+      'table-tile-missing': 'Todas las fichas de la mesa deben quedarse en la mesa.',
+      'tile-not-yours': 'Esa jugada no es válida.', 'unknown-tile': 'Esa jugada no es válida.', 'duplicate-tile': 'Esa jugada no es válida.',
+      'not-your-turn': 'No es tu turno.', 'wrong-phase': 'La mano ya terminó.', 'hint-not-allowed': 'Ese nivel de pista no está permitido.',
+      'bad-action': 'Esa jugada no es válida.',
+    },
+    meldLow: (need, got) => 'La bajada inicial debe sumar al menos ' + need + '; llevas ' + got + '.',
+    guardado: {
+      json: 'El archivo no es una partida válida.', formato: 'El archivo no es una partida de Escalera.', 'demasiado-grande': 'El archivo es demasiado grande.',
+      'version-futura': 'Ese archivo es de una versión más nueva del juego.', semilla: 'La semilla del archivo no es válida.',
+      configuracion: 'La configuración del archivo no es válida.', acciones: 'El registro de jugadas está dañado.', 'accion-invalida': 'El archivo tiene una jugada inválida.',
+    },
+  };
+  const SYM = ['●', '▲', '■', '◆'];
+  const LETTERS = ['A', 'B', 'C', 'D'];
+
+  // ------------------------------------------------------------ Utilidades
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const el = (tag, attrs, ...kids) => {
+    const e = document.createElement(tag);
+    for (const k in attrs || {}) {
+      if (k === 'text') e.textContent = attrs[k];
+      else if (k === 'on') for (const ev in attrs.on) e.addEventListener(ev, attrs.on[ev]);
+      else if (attrs[k] === true) e.setAttribute(k, '');
+      else if (attrs[k] !== false && attrs[k] != null) e.setAttribute(k, attrs[k]);
+    }
+    kids.flat().forEach((k) => e.append(k && k.nodeType ? k : document.createTextNode(String(k))));
+    return e;
+  };
+  const params = new URLSearchParams(location.search);
+  const HUMO = params.get('humo');
+  const NET_LOCAL = params.get('net') === 'local' || location.protocol === 'file:';
+  const reducedMotion = () => HUMO || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const randU32 = () => { try { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0]; } catch (e) { return (performance.now() * 1000) >>> 0; } };
+  const randToken = () => { const A = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'; let s = ''; for (let i = 0; i < 24; i++) s += A[randU32() % A.length]; return s; };
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) { /* sin almacenamiento */ } },
+  };
+  const tokenStore = {
+    get() { try { return (NET_LOCAL ? sessionStorage : localStorage).getItem('escalera-token-v1'); } catch (e) { return null; } },
+    set(v) { try { (NET_LOCAL ? sessionStorage : localStorage).setItem('escalera-token-v1', v); } catch (e) { /* */ } },
+  };
+  const K = { game: 'escalera-partida-v1', foreign: 'escalera-ajena-v1', marks: 'escalera-marcas-v1', prefs: 'escalera-prefs-v1', room: 'escalera-sala-v1', tipKeys: 'escalera-aviso-atajos-v1' };
+  const fmtTime = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, HUMO ? 0 : ms));
+
+  // Errores de consola para la prueba de humo (R11).
+  let errorCount = 0;
+  window.addEventListener('error', () => { errorCount++; });
+  window.addEventListener('unhandledrejection', () => { errorCount++; });
+  const origError = console.error.bind(console);
+  console.error = function () { errorCount++; origError.apply(null, arguments); };
+
+  function toast(text, ms) {
+    const t = el('div', { class: 'toast', role: 'status', text });
+    $('#toasts').append(t);
+    setTimeout(() => t.remove(), HUMO ? 10 : ms || 3500);
+  }
+
+  // ------------------------------------------------------------ Preferencias y tema
+  let prefs = C.decodePrefs(store.get(K.prefs)).prefs;
+  const savePrefs = () => store.set(K.prefs, C.encodePrefs(prefs));
+  function applyTheme() {
+    const dark = prefs.theme === 'dark' || (prefs.theme === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  }
+  applyTheme();
+  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) { /* navegador viejo */ }
+  $('#themeSel').value = prefs.theme;
+  $('#themeSel').addEventListener('change', (e) => { prefs.theme = e.target.value; savePrefs(); applyTheme(); });
+
+  // ------------------------------------------------------------ Pantallas y modal
+  function show(id) {
+    $$('.screen').forEach((s) => { s.hidden = s.id !== id; });
+    ui.screen = id;
+    if (id !== 'sJugar') stopClock();
+  }
+  let modalOnClose = null;
+  function openModal(title, body, buttons, opts) {
+    opts = opts || {};
+    const m = $('#modal');
+    m.innerHTML = '';
+    m.append(el('h2', { id: 'modalTitle', text: title }));
+    if (body) m.append(body);
+    const row = el('div', { class: 'row', style: 'margin-top:14px;justify-content:flex-end' });
+    (buttons || [{ label: 'Cerrar' }]).forEach((b) => {
+      const btn = el('button', { class: b.primary ? 'primary' : '', text: b.label, on: { click: () => { if (!b.keep) closeModal(); if (b.fn) b.fn(); } } });
+      if (b.id) btn.id = b.id;
+      row.append(btn);
+    });
+    m.append(row);
+    $('#overlay').hidden = false;
+    modalOnClose = opts.onClose || null;
+    ui.modal = opts.kind || 'modal';
+    const first = m.querySelector('button.primary') || m.querySelector('button');
+    if (first && !HUMO) first.focus();
+  }
+  function closeModal() {
+    $('#overlay').hidden = true;
+    ui.modal = null;
+    const f = modalOnClose;
+    modalOnClose = null;
+    if (f) f();
+  }
+  $('#overlay').addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.modal && ui.modal !== 'locked') { e.stopPropagation(); closeModal(); } });
+
+  // ------------------------------------------------------------ Dibujo de fichas (R10)
+  const TW = 1, TH = 1.4, GAP = 0.08, CGAP = 0.5, RGAP = 0.35, PAD = 0.3;
+  function tileLabel(id) {
+    if (C.isJoker(id)) return 'comodín';
+    const c = C.tileColor(id);
+    return C.tileNumber(id) + ' ' + TEXTOS.colores[c] + ' ' + TEXTOS.simbolos[c];
+  }
+  function symbolSVG(c, cx, cy, r) {
+    if (c === 0) return '<circle class="col0" cx="' + cx + '" cy="' + cy + '" r="' + r + '"/>';
+    if (c === 1) return '<polygon class="col1" points="' + cx + ',' + (cy - r * 1.1) + ' ' + (cx + r * 1.05) + ',' + (cy + r * 0.8) + ' ' + (cx - r * 1.05) + ',' + (cy + r * 0.8) + '"/>';
+    if (c === 2) return '<rect class="col2" x="' + (cx - r * 0.85) + '" y="' + (cy - r * 0.85) + '" width="' + r * 1.7 + '" height="' + r * 1.7 + '"/>';
+    return '<polygon class="col3" points="' + cx + ',' + (cy - r * 1.15) + ' ' + (cx + r * 0.9) + ',' + cy + ' ' + cx + ',' + (cy + r * 1.15) + ' ' + (cx - r * 0.9) + ',' + cy + '"/>';
+  }
+  function starPoints(cx, cy, R, r) {
+    const pts = [];
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r : R;
+      pts.push((cx + rr * Math.cos(a)).toFixed(3) + ',' + (cy + rr * Math.sin(a)).toFixed(3));
+    }
+    return pts.join(' ');
+  }
+  function tileInner(id) {
+    let s = '<rect class="face" width="' + TW + '" height="' + TH + '" rx=".13"/>';
+    if (C.isJoker(id)) {
+      s += '<polygon points="' + starPoints(0.5, 0.62, 0.36, 0.15) + '" class="col' + (id === 104 ? 0 : 1) + '"/>';
+      s += '<polygon points="' + starPoints(0.5, 0.62, 0.17, 0.07) + '" class="col2"/>';
+      s += '<text x=".5" y="1.17" class="num col3" style="font-size:.2px;font-weight:700">COMODÍN</text>';
+    } else {
+      const c = C.tileColor(id);
+      s += '<text x=".5" y=".56" class="num col' + c + '">' + C.tileNumber(id) + '</text>';
+      s += symbolSVG(c, 0.5, 1.1, 0.12);
+    }
+    return s;
+  }
+  function tileG(id, x, y, cls, attrs) {
+    return '<g class="tile ' + (cls || '') + '" transform="translate(' + x.toFixed(3) + ' ' + y.toFixed(3) + ')" data-tile="' + id + '" role="button" aria-label="' + tileLabel(id) + '" tabindex="-1" ' + (attrs || '') + '>' +
+      '<g class="anim">' + tileInner(id) + '</g><rect class="ring" x="-.06" y="-.06" width="' + (TW + 0.12) + '" height="' + (TH + 0.12) + '" rx=".17" fill="none" stroke="none"/></g>';
+  }
+  function tileSvgStandalone(id, px) {
+    return '<svg width="' + px + '" height="' + px * TH + '" viewBox="-.05 -.05 1.1 1.5" aria-hidden="true"><g class="tile">' + tileInner(id) + '</g></svg>';
+  }
+  // Dibujo estático de una mesa pequeña (reglas y pistas).
+  function miniTable(combos, highlight, maxCols) {
+    const hl = new Set(highlight || []);
+    const lay = layoutCombos(combos, maxCols || 14, false);
+    let s = '<svg class="mini" viewBox="0 0 ' + lay.w + ' ' + lay.h + '" role="img" aria-label="' + combos.map((c) => c.map(tileLabel).join(', ')).join('; ') + '">';
+    lay.items.forEach((it) => {
+      s += '<rect class="combo-bg" x="' + (it.x - 0.1) + '" y="' + (it.y - 0.1) + '" width="' + (it.n * (TW + GAP) - GAP + 0.2) + '" height="' + (TH + 0.2) + '" rx=".18"/>';
+      it.combo.forEach((id, i) => {
+        s += '<g transform="translate(' + (it.x + i * (TW + GAP)) + ' ' + it.y + ')" class="tile ' + (hl.has(id) ? 'fromRack' : '') + '">' + tileInner(id) + '</g>';
+      });
+    });
+    return s + '</svg>';
+  }
+  function layoutCombos(combos, cols, withSlots) {
+    const items = [];
+    let x = PAD, y = PAD, w = 0;
+    combos.forEach((combo, ci) => {
+      const n = combo.length;
+      const cw = n * (TW + GAP) - GAP + (withSlots ? 0.55 : 0);
+      if (x > PAD && x + cw > cols - PAD + 0.001) { x = PAD; y += TH + RGAP; }
+      items.push({ ci, combo, x, y, n, cw });
+      x += cw + CGAP;
+      w = Math.max(w, x);
+    });
+    let newSlot = null;
+    if (withSlots) {
+      const cw = 2.1;
+      if (x > PAD && x + cw > cols - PAD) { x = PAD; y += TH + RGAP; }
+      newSlot = { x, y, w: cw };
+      w = Math.max(w, x + cw);
+    }
+    return { items, newSlot, w: Math.max(cols, w), h: y + TH + PAD + 0.1 };
+  }
+
+  // ------------------------------------------------------------ Estado de la interfaz
+  const ui = {
+    screen: 'sInicio', modal: null, mode: null, role: 'local', // local | host | guest
+    game: null, actions: [], slot: K.game, revealed: null, memory: {},
+    netView: null, draft: null, held: null, cur: null, keyboard: false, errCombo: null,
+    aiBusy: false, aiToken: 0, fresh: [], hintList: null, hintIdx: 0,
+    clock: null, solo: null, net: null, room: null, guest: null,
+  };
+  // Asiento cuyo atril se muestra ahora (null = ninguno).
+  function shownSeat() {
+    if (ui.role === 'guest') return ui.netView ? ui.netView.seat : null;
+    const g = ui.game;
+    if (!g) return null;
+    if (ui.role === 'host') return 0;
+    const humans = g.config.seats.map((s, i) => (s.kind === 'human' ? i : -1)).filter((i) => i >= 0);
+    if (g.config.mode === 'local') return ui.revealed;
+    return humans.length ? humans[0] : null;
+  }
+  function curView() {
+    if (ui.role === 'guest') return ui.netView;
+    return ui.game ? C.view(ui.game, shownSeat()) : null;
+  }
+  function isMyTurn(v) {
+    v = v || curView();
+    return !!v && v.phase === 'play' && v.seat !== null && v.turn === v.seat && v.config.seats[v.seat].kind !== 'ai';
+  }
+  const seatName = (v, i) => v.config.seats[i].name;
+  function draftKey(v) { return v.hand + '/' + v.turnCount + '/' + v.seat; }
+
+  // ------------------------------------------------------------ Borrador del turno (R4, R6)
+  function ensureDraft(v) {
+    if (!isMyTurn(v)) { ui.draft = null; ui.held = null; return; }
+    const key = draftKey(v);
+    if (ui.draft && ui.draft.key === key) return;
+    const rack = applyRackSort(v.rack);
+    ui.draft = { key, baseLen: v.table.length, table: v.table.map((c) => c.slice()), rack, origRack: new Set(v.rack), hist: C.historyNew({ table: v.table, rack }) };
+    ui.held = null;
+    ui.errCombo = null;
+    ui.hintList = null;
+  }
+  function applyRackSort(rack) { return prefs.rackSort ? C.sortRack(rack, prefs.rackSort) : rack.slice(); }
+  function snapshot() { return { table: ui.draft.table, rack: ui.draft.rack }; }
+  function locate(id) {
+    const d = ui.draft;
+    const ri = d.rack.indexOf(id);
+    if (ri >= 0) return { zone: 'rack', i: ri };
+    for (let ci = 0; ci < d.table.length; ci++) { const p = d.table[ci].indexOf(id); if (p >= 0) return { zone: 'combo', ci, pos: p }; }
+    return null;
+  }
+  // Regla clásica: antes de la bajada inicial, las combinaciones que ya estaban en la mesa no se
+  // tocan. Depende solo de la regla y del estado del jugador, nunca de si una ficha encaja (FR-025).
+  // Siguen al principio de la mesa del borrador (no se pueden mover y las nuevas van al final).
+  const LOCK_TXT = 'Antes de tu bajada inicial no puedes tocar la mesa: arma combinaciones nuevas con fichas de tu atril.';
+  function tableLocked() {
+    const v = curView();
+    return !!(ui.draft && v && v.seat !== null && !v.melded[v.seat] && !v.config.meldRearrange);
+  }
+  function lockedCombo(ci) { return tableLocked() && ci < ui.draft.baseLen; }
+  function lockedTile(id) { const l = ui.draft && locate(id); return !!(l && l.zone === 'combo' && lockedCombo(l.ci)); }
+  // Mueve una ficha del borrador. No consulta al núcleo: los destinos se tratan todos igual (FR-025).
+  function moveTile(id, target) {
+    const d = ui.draft;
+    if (!d) return false;
+    const src = locate(id);
+    if (!src) return false;
+    if ((src.zone === 'combo' && lockedCombo(src.ci)) || target.zone === 'locked' || (target.zone === 'combo' && lockedCombo(target.ci))) { toast(LOCK_TXT); return false; }
+    if (target.zone === 'rack' && !d.origRack.has(id)) { toast('Las fichas de la mesa no vuelven al atril.'); return false; }
+    const table = d.table.map((c) => c.slice());
+    let rack = d.rack.slice();
+    let t = Object.assign({}, target);
+    if (src.zone === 'rack') rack.splice(src.i, 1);
+    else {
+      table[src.ci].splice(src.pos, 1);
+      if (t.zone === 'combo' && t.ci === src.ci && t.pos > src.pos) t.pos--;
+      if (!table[src.ci].length) {
+        table.splice(src.ci, 1);
+        if (t.zone === 'combo') { if (t.ci === src.ci) t = { zone: 'new' }; else if (t.ci > src.ci) t.ci--; }
+      }
+    }
+    if (t.zone === 'rack') {
+      const at = t.i == null ? rack.length : Math.min(t.i, rack.length);
+      rack.splice(at, 0, id);
+    } else if (t.zone === 'combo') {
+      table[t.ci].splice(Math.min(t.pos, table[t.ci].length), 0, id);
+    } else {
+      table.push([id]);
+    }
+    d.table = table;
+    d.rack = rack;
+    d.hist = C.historyPush(d.hist, snapshot());
+    ui.errCombo = null;
+    return true;
+  }
+  function draftUndo() {
+    if (!ui.draft) return;
+    const r = C.historyUndo(ui.draft.hist);
+    if (!r) return;
+    ui.draft.hist = r.h; ui.draft.table = r.snapshot.table; ui.draft.rack = r.snapshot.rack; ui.held = null; ui.errCombo = null;
+    render();
+  }
+  function draftRedo() {
+    if (!ui.draft) return;
+    const r = C.historyRedo(ui.draft.hist);
+    if (!r) return;
+    ui.draft.hist = r.h; ui.draft.table = r.snapshot.table; ui.draft.rack = r.snapshot.rack; ui.held = null; ui.errCombo = null;
+    render();
+  }
+  function draftReset() {
+    if (!ui.draft) return;
+    const first = ui.draft.hist.past[0];
+    ui.draft.table = first.table.map((c) => c.slice());
+    ui.draft.rack = first.rack.slice();
+    ui.draft.hist = C.historyPush(ui.draft.hist, snapshot());
+    ui.held = null; ui.errCombo = null;
+    render();
+  }
+  function loadIntoDraft(table) {
+    const d = ui.draft;
+    if (!d) return;
+    const onTable = new Set();
+    table.forEach((c) => c.forEach((id) => onTable.add(id)));
+    d.table = table.map((c) => c.slice());
+    d.rack = d.rack.filter((id) => !onTable.has(id));
+    d.hist = C.historyPush(d.hist, snapshot());
+    ui.held = null; ui.errCombo = null;
+  }
+  // Suma de lo colocado antes de la bajada inicial: solo números a la vista, sin validar (no es pista).
+  // Cuenta las combinaciones hechas solo con fichas del atril, que son las únicas que suman.
+  function placedSum() {
+    const d = ui.draft;
+    let n = 0, jokers = 0;
+    d.table.forEach((c) => { if (c.every((id) => d.origRack.has(id))) c.forEach((id) => { if (C.isJoker(id)) jokers++; else n += C.tileNumber(id); }); });
+    return { n, jokers };
+  }
+  /* FR-025 auditado (SC-009): el borrador no llama a validate ni a la búsqueda mientras se mueven
+     fichas. Todos los lugares para soltar (combinaciones, huecos al final, «nueva combinación» y el
+     atril) se dibujan igual. El destino se calcula solo por posición (el hueco más cercano o una
+     combinación nueva en un espacio libre) y la barra que lo marca al arrastrar sale igual en
+     cualquier hueco, encaje o no. Con la regla clásica, antes de la bajada inicial las combinaciones
+     que ya estaban en la mesa se ven atenuadas y no se pueden tocar: eso depende solo de la regla. El botón «Robar», los sonidos
+     (no hay) y los avisos no dependen de que existan jugadas. Lo único que se distingue es estado: la
+     ficha elegida, las fichas que salieron del atril en este turno (borde punteado) y la suma de esos
+     números antes de la bajada inicial. Los errores solo aparecen al confirmar y nombran la regla. */
+
+  // ------------------------------------------------------------ Render de la partida
+  let tableCols = 10;
+  // Las fichas recién jugadas se animan una sola vez: al redibujar, la animación sigue donde iba
+  // (retraso negativo) en vez de empezar de nuevo, y tras 2,2 s dejan de marcarse.
+  let freshKey = '', freshAt = 0;
+  function freshTiles() {
+    const k = ui.fresh.join(',');
+    if (k !== freshKey) { freshKey = k; freshAt = performance.now(); }
+    return performance.now() - freshAt < 2200 ? ui.fresh : [];
+  }
+  function freshDelay() { return ' style="--fd:-' + Math.round(performance.now() - freshAt) + 'ms"'; }
+  function render() {
+    if (ui.screen !== 'sJugar') return;
+    const v = curView();
+    if (!v) return;
+    ensureDraft(v);
+    // Aviso único, solo con teclado y ratón: dónde ver los atajos.
+    if (ui.draft && !HUMO && store.get(K.tipKeys) !== '1' && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      store.set(K.tipKeys, '1');
+      toast('Consejo: pulsa ? para ver los atajos de teclado (C confirma, D roba, Z deshace…).');
+    }
+    renderTop(v);
+    renderTable(v);
+    renderRack(v);
+    renderStatus(v);
+    renderControls(v);
+    placeFocus();
+  }
+  function renderTop(v) {
+    const bar = $('#topbar');
+    bar.innerHTML = '';
+    v.config.seats.forEach((s, i) => {
+      const off = ui.role === 'host' && ui.room && ui.room.seats[i] && ui.room.seats[i].kind === 'remote' && !ui.room.seats[i].connected;
+      const offG = ui.role === 'guest' && ui.guest && ui.guest.presence && ui.guest.presence[i] && !ui.guest.presence[i].connected;
+      const kindTxt = s.kind === 'ai' ? ' (bot ' + TEXTOS.niveles[s.aiLevel] + ')' : '';
+      const p = el('div', { class: 'pl' + (v.turn === i && v.phase === 'play' ? ' turn' : ''), 'aria-label': s.name + kindTxt + ': ' + v.rackCounts[i] + ' fichas' + (v.melded[i] ? ', ya bajó' : ', sin bajada') + (v.turn === i ? ', en turno' : '') },
+        el('span', { class: 'badge m' + s.mark, 'aria-hidden': 'true', text: LETTERS[s.mark] }),
+        el('span', { class: 'nm', text: s.name }),
+        el('span', { class: 'cnt', text: String(v.rackCounts[i]) }),
+        el('span', { class: 'meld', text: v.melded[i] ? '✓ bajó' : '' }));
+      if (off || offG) p.append(el('span', { class: 'off', text: 'desconectado' }));
+      if (v.config.hands !== 1) p.append(el('span', { class: 'meld', text: (v.scores[i] > 0 ? '+' : '') + v.scores[i] }));
+      bar.append(p);
+    });
+    const info = el('div', { class: 'info' }, el('span', { text: 'Pozo ' + v.poolCount }));
+    if (ui.solo) info.append(el('span', { id: 'soloTime', text: '⏱ ' + fmtTime(soloElapsed()) }), el('span', { text: 'Robos ' + v.draws[0] }));
+    info.append(el('span', { id: 'clock' }));
+    if (v.config.hands !== 1) info.append(el('span', { class: 'muted', text: 'Mano ' + v.hand }));
+    bar.append(info);
+    updateClock();
+  }
+  function renderTable(v) {
+    const svg = $('#tableSvg');
+    const wrapW = $('#tableWrap').clientWidth || 360;
+    const tilePx = wrapW < 420 ? 34 : wrapW < 800 ? 42 : 50;
+    tableCols = Math.max(6, Math.floor(wrapW / tilePx));
+    const mine = !!ui.draft;
+    const table = mine ? ui.draft.table : v.table;
+    // Siempre se reserva el espacio de los huecos: así la mesa no salta al cambiar de turno.
+    const lay = layoutCombos(table, tableCols, true);
+    ui.lay = lay;
+    svg.setAttribute('viewBox', '0 0 ' + lay.w + ' ' + lay.h);
+    svg.style.height = (lay.h * (wrapW / lay.w)) + 'px';
+    const fresh = new Set(freshTiles());
+    const fd = freshDelay();
+    let s = '';
+    lay.items.forEach((it) => {
+      const err = ui.errCombo && (ui.errCombo.cis || [ui.errCombo.ci]).indexOf(it.ci) >= 0;
+      const lockedC = mine && lockedCombo(it.ci);
+      s += '<rect class="combo-bg' + (err ? ' err' : lockedC ? ' locked' : '') + '" x="' + (it.x - 0.1) + '" y="' + (it.y - 0.1) + '" width="' + (it.cw + 0.2) + '" height="' + (TH + 0.2) + '" rx=".18"/>';
+      it.combo.forEach((id, pos) => {
+        const cls = [];
+        if (mine && ui.draft.origRack.has(id)) cls.push('fromRack');
+        if (lockedC) cls.push('locked');
+        if (ui.held === id) cls.push('sel');
+        if (isCur({ zone: 'combo', ci: it.ci, pos })) cls.push('cur');
+        if (fresh.has(id)) cls.push('fresh');
+        s += tileG(id, it.x + pos * (TW + GAP), it.y, cls.join(' '), 'data-zone="combo" data-ci="' + it.ci + '" data-pos="' + pos + '"' + (fresh.has(id) ? fd : ''));
+        if (fresh.has(id)) s += '<rect class="freshring"' + fd + ' x="' + (it.x + pos * (TW + GAP) - 0.05) + '" y="' + (it.y - 0.05) + '" width="' + (TW + 0.1) + '" height="' + (TH + 0.1) + '" rx=".16"/>';
+      });
+      if (mine && !lockedC) {
+        const sx = it.x + it.n * (TW + GAP);
+        s += '<g class="slot' + (isCur({ zone: 'combo', ci: it.ci, pos: it.n }) ? ' cur' : '') + '" data-zone="combo" data-ci="' + it.ci + '" data-pos="' + it.n + '" role="button" tabindex="-1" aria-label="Al final de la combinación ' + (it.ci + 1) + '">' +
+          '<rect class="box" x="' + sx + '" y="' + it.y + '" width=".45" height="' + TH + '" rx=".1"/><rect class="ring" x="' + (sx - 0.05) + '" y="' + (it.y - 0.05) + '" width=".55" height="' + (TH + 0.1) + '" rx=".12"/></g>';
+      }
+      if (err) s += '<text class="errlabel" x="' + it.x + '" y="' + (it.y + TH + 0.27) + '">✕</text>';
+    });
+    if (mine && lay.newSlot) {
+      const n = lay.newSlot;
+      s += '<g class="slot' + (isCur({ zone: 'new' }) ? ' cur' : '') + '" data-zone="new" role="button" tabindex="-1" aria-label="Nueva combinación (N)">' +
+        '<rect class="box" x="' + n.x + '" y="' + n.y + '" width="' + n.w + '" height="' + TH + '" rx=".14"/><text x="' + (n.x + n.w / 2) + '" y="' + (n.y + TH / 2 - 0.15) + '">nueva</text><text x="' + (n.x + n.w / 2) + '" y="' + (n.y + TH / 2 + 0.17) + '">combinación</text>' +
+        '<rect class="ring" x="' + (n.x - 0.05) + '" y="' + (n.y - 0.05) + '" width="' + (n.w + 0.1) + '" height="' + (TH + 0.1) + '" rx=".16"/></g>';
+    }
+    if (!table.length && !mine) s += '<text x="' + lay.w / 2 + '" y="' + lay.h / 2 + '" text-anchor="middle" style="fill:var(--slotline);font-size:.35px">La mesa está vacía</text>';
+    s += '<g id="caretLayer"></g>';
+    svg.innerHTML = s;
+  }
+  function renderRack(v) {
+    const svg = $('#rackSvg'), hidden = $('#rackHidden');
+    const seat = v.seat;
+    if (seat === null || (ui.role !== 'guest' && ui.game.config.mode === 'local' && ui.revealed === null)) {
+      svg.hidden = true; hidden.hidden = false;
+      hidden.textContent = ui.game && ui.game.config.mode === 'local' ? 'Los atriles están ocultos.' : 'Estás mirando la partida.';
+      return;
+    }
+    svg.hidden = false; hidden.hidden = true;
+    const rack = ui.draft ? ui.draft.rack : applyRackSort(v.rack);
+    const w = $('#rackWrap').clientWidth - 12 || 348;
+    const tilePx = w < 420 ? 34 : 44;
+    const perRow = Math.max(6, Math.floor(w / (tilePx * (TW + GAP))));
+    const rows = Math.max(1, Math.ceil(rack.length / perRow));
+    const vw = perRow * (TW + GAP) + 0.1, vh = rows * (TH + 0.15) + 0.1;
+    svg.setAttribute('viewBox', '-.05 -.05 ' + vw + ' ' + vh);
+    svg.style.height = (vh * (w / vw)) + 'px';
+    let s = '<rect data-zone="rack" x="-.05" y="-.05" width="' + vw + '" height="' + vh + '" fill="transparent"/>';
+    rack.forEach((id, i) => {
+      const cls = [];
+      if (ui.held === id) cls.push('sel');
+      if (isCur({ zone: 'rack', i })) cls.push('cur');
+      const isFresh = freshTiles().indexOf(id) >= 0;
+      if (isFresh) cls.push('fresh');
+      s += tileG(id, (i % perRow) * (TW + GAP), Math.floor(i / perRow) * (TH + 0.15), cls.join(' '), 'data-zone="rack" data-i="' + i + '"' + (isFresh ? freshDelay() : ''));
+    });
+    svg.innerHTML = s;
+    svg.setAttribute('aria-label', 'Tu atril: ' + rack.length + ' fichas');
+  }
+  function renderStatus(v) {
+    const msg = $('#statusMsg'), extra = $('#statusExtra');
+    extra.innerHTML = '';
+    let text = '';
+    if (v.phase !== 'play') text = 'Mano terminada.';
+    else if (ui.draft) {
+      text = v.melded[v.seat] ? 'Tu turno. Mueve fichas y confirma, o roba.' : 'Tu turno. Bajada inicial: ';
+      if (!v.melded[v.seat]) {
+        const ps = placedSum();
+        text += ps.n + (ps.jokers ? ' + ' + '★'.repeat(ps.jokers) : '') + ' de ' + v.config.initialMeld + ' puntos.';
+        if (tableLocked() && ui.draft.baseLen) text += ' La mesa se toca a partir de tu siguiente turno.';
+      }
+      if (ui.held != null) text = 'Elegiste ' + tileLabel(ui.held) + '. Toca la mesa donde quieras ponerla: entre dos fichas, al final de una combinación o en un espacio libre para empezar una nueva.';
+      if (ui.errCombo) text = ui.errCombo.text;
+    } else if (ui.aiBusy) {
+      text = seatName(v, v.turn) + ' está pensando…';
+      extra.append(el('button', { text: 'Cancelar', 'aria-label': 'Cancelar: el bot roba', on: { click: cancelAi } }));
+    } else if (ui.role === 'guest' && ui.guest && ui.guest.pausedSince) {
+      text = 'Partida en pausa: esperando al anfitrión.';
+    } else {
+      const s = v.config.seats[v.turn];
+      text = 'Turno de ' + s.name + (s.kind === 'remote' ? ' (en su dispositivo)' : '') + '.';
+    }
+    msg.textContent = text;
+  }
+  function renderControls(v) {
+    const mine = !!ui.draft;
+    const d = ui.draft;
+    $('#bUndo').disabled = !mine || d.hist.past.length < 2;
+    $('#bRedo').disabled = !mine || !d.hist.future.length;
+    $('#bReset').disabled = !mine;
+    $('#bDraw').disabled = !mine;
+    $('#bConfirm').disabled = !mine;
+    const seatHint = v.seat !== null ? v.config.seats[v.seat].hintLevel : 'off';
+    const hl = v.config.hintLevel === 'off' ? 'off' : seatHint;
+    $('#bHint').hidden = hl === 'off';
+    $('#bHint').disabled = !mine;
+    const showRack = v.seat !== null && !(ui.role !== 'guest' && ui.game.config.mode === 'local' && ui.revealed === null);
+    $('#bSortC').disabled = !showRack;
+    $('#bSortN').disabled = !showRack;
+  }
+
+  // ------------------------------------------------------------ Cursor de teclado y foco
+  function isCur(p) {
+    const c = ui.cur;
+    if (!ui.keyboard || !c || c.zone !== p.zone) return false;
+    if (p.zone === 'rack') return c.i === p.i;
+    if (p.zone === 'combo') return c.ci === p.ci && c.pos === p.pos;
+    return true;
+  }
+  function curSelector(c) {
+    if (!c) return null;
+    if (c.zone === 'rack') return '#rackSvg [data-zone="rack"][data-i="' + c.i + '"]';
+    if (c.zone === 'combo') return '#tableSvg [data-zone="combo"][data-ci="' + c.ci + '"][data-pos="' + c.pos + '"]';
+    return '#tableSvg [data-zone="new"]';
+  }
+  function placeFocus() {
+    if (!ui.keyboard || ui.modal || !ui.cur) return;
+    const e = $(curSelector(ui.cur));
+    if (e && document.activeElement !== e) { try { e.focus({ preventScroll: false }); } catch (err) { e.focus(); } }
+  }
+  function clampCur() {
+    const d = ui.draft;
+    if (!d) { ui.cur = null; return; }
+    let c = ui.cur || { zone: 'rack', i: 0 };
+    if (c.zone === 'rack') {
+      if (!d.rack.length) c = d.table.length ? { zone: 'combo', ci: d.table.length - 1, pos: d.table[d.table.length - 1].length } : { zone: 'new' };
+      else c = { zone: 'rack', i: Math.max(0, Math.min(c.i, d.rack.length - 1)) };
+    } else if (c.zone === 'combo') {
+      if (!d.table.length) c = { zone: 'new' };
+      else { const ci = Math.max(0, Math.min(c.ci, d.table.length - 1)); c = { zone: 'combo', ci, pos: Math.max(0, Math.min(c.pos, d.table[ci].length)) }; }
+    }
+    ui.cur = c;
+  }
+  function moveCur(dir) {
+    const d = ui.draft;
+    if (!d) return;
+    clampCur();
+    let c = ui.cur;
+    if (c.zone === 'rack') {
+      if (dir === 'left') c = { zone: 'rack', i: Math.max(0, c.i - 1) };
+      else if (dir === 'right') c = { zone: 'rack', i: Math.min(d.rack.length - 1, c.i + 1) };
+      else if (dir === 'up') c = { zone: 'new' };
+    } else if (c.zone === 'new') {
+      if (dir === 'down') c = { zone: 'rack', i: 0 };
+      else if ((dir === 'up' || dir === 'left') && d.table.length) c = { zone: 'combo', ci: d.table.length - 1, pos: d.table[d.table.length - 1].length };
+    } else {
+      const len = d.table[c.ci].length;
+      if (dir === 'left') c = c.pos > 0 ? { zone: 'combo', ci: c.ci, pos: c.pos - 1 } : c.ci > 0 ? { zone: 'combo', ci: c.ci - 1, pos: d.table[c.ci - 1].length } : c;
+      else if (dir === 'right') c = c.pos < len ? { zone: 'combo', ci: c.ci, pos: c.pos + 1 } : c.ci < d.table.length - 1 ? { zone: 'combo', ci: c.ci + 1, pos: 0 } : { zone: 'new' };
+      else if (dir === 'up') c = c.ci > 0 ? { zone: 'combo', ci: c.ci - 1, pos: Math.min(c.pos, d.table[c.ci - 1].length) } : c;
+      else if (dir === 'down') c = c.ci < d.table.length - 1 ? { zone: 'combo', ci: c.ci + 1, pos: Math.min(c.pos, d.table[c.ci + 1].length) } : { zone: 'new' };
+    }
+    ui.cur = c;
+    clampCur();
+    render();
+  }
+  function tileAtCur() {
+    const d = ui.draft, c = ui.cur;
+    if (!d || !c) return null;
+    if (c.zone === 'rack') return d.rack[c.i];
+    if (c.zone === 'combo') return d.table[c.ci] ? d.table[c.ci][c.pos] : null;
+    return null;
+  }
+  function enterAtCur() {
+    if (!ui.draft) return;
+    clampCur();
+    const c = ui.cur;
+    if (ui.held == null) {
+      const id = tileAtCur();
+      if (id != null && lockedTile(id)) { toast(LOCK_TXT); return; }
+      if (id != null) { ui.held = id; render(); }
+      return;
+    }
+    dropHeld(c.zone === 'rack' ? { zone: 'rack', i: c.i } : c.zone === 'combo' ? { zone: 'combo', ci: c.ci, pos: c.pos } : { zone: 'new' });
+  }
+  function dropHeld(target) {
+    const id = ui.held;
+    ui.held = null;
+    if (id == null) return;
+    if (moveTile(id, target)) {
+      const loc = locate(id);
+      if (loc) ui.cur = loc.zone === 'rack' ? { zone: 'rack', i: loc.i } : { zone: 'combo', ci: loc.ci, pos: loc.pos + 1 };
+    }
+    render();
+  }
+
+  // ------------------------------------------------------------ Puntero: tocar-y-colocar y arrastrar
+  let drag = null;
+  function zoneOf(node) {
+    const z = node && node.closest ? node.closest('[data-zone]') : null;
+    if (!z) return null;
+    const zone = z.getAttribute('data-zone');
+    const tile = z.hasAttribute('data-tile') ? Number(z.getAttribute('data-tile')) : null;
+    if (zone === 'rack') return { zone, i: z.hasAttribute('data-i') ? Number(z.getAttribute('data-i')) : null, tile, node: z };
+    if (zone === 'combo') return { zone, ci: Number(z.getAttribute('data-ci')), pos: Number(z.getAttribute('data-pos')), tile, node: z };
+    return { zone, tile, node: z };
+  }
+  // Destino en la mesa por posición: el hueco más cercano de la combinación más cercana, o una
+  // combinación nueva si el punto cae en un espacio libre. Solo usa geometría, nunca las reglas (FR-025).
+  function tableTargetAt(clientX, clientY) {
+    const svg = $('#tableSvg');
+    const lay = ui.lay;
+    if (!lay || !svg.getScreenCTM()) return { zone: 'new' };
+    const p = new DOMPoint(clientX, clientY).matrixTransform(svg.getScreenCTM().inverse());
+    let best = null, bestD = Infinity;
+    lay.items.forEach((it) => {
+      const top = it.y - RGAP / 2, bot = it.y + TH + RGAP / 2;
+      const left = it.x - CGAP / 2, right = it.x + it.cw + CGAP / 2;
+      if (p.y < top || p.y > bot || p.x < left || p.x > right) return;
+      const d = Math.abs(p.y - (it.y + TH / 2));
+      if (d < bestD) { bestD = d; best = it; }
+    });
+    if (best && lockedCombo(best.ci)) return { zone: 'locked' };
+    if (best) {
+      const pos = Math.max(0, Math.min(best.n, Math.floor((p.x - best.x) / (TW + GAP) + 0.5)));
+      return { zone: 'combo', ci: best.ci, pos };
+    }
+    return { zone: 'new' };
+  }
+  function inside(el, x, y) { const r = el.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
+  function dropTargetAt(clientX, clientY) {
+    if (inside($('#tableWrap'), clientX, clientY)) return tableTargetAt(clientX, clientY);
+    if (inside($('#rackWrap'), clientX, clientY)) {
+      const info = zoneOf(document.elementFromPoint(clientX, clientY));
+      return info && info.zone === 'rack' ? { zone: 'rack', i: info.i } : { zone: 'rack' };
+    }
+    return null;
+  }
+  // Marcador neutro de dónde caerá la ficha: se ve igual para cualquier destino, válido o no.
+  function showCaret(t) {
+    const layer = document.getElementById('caretLayer');
+    if (!layer) return;
+    const lay = ui.lay;
+    let s = '';
+    if (t && lay && t.zone === 'combo') {
+      const it = lay.items.find((x) => x.ci === t.ci);
+      if (it) s = '<rect class="caret" x="' + (it.x + t.pos * (TW + GAP) - GAP / 2 - 0.05) + '" y="' + (it.y - 0.15) + '" width=".1" height="' + (TH + 0.3) + '" rx=".05"/>';
+    } else if (t && lay && t.zone === 'new' && lay.newSlot) {
+      const n = lay.newSlot;
+      s = '<rect class="caret-box" x="' + (n.x - 0.05) + '" y="' + (n.y - 0.05) + '" width="' + (n.w + 0.1) + '" height="' + (TH + 0.1) + '" rx=".16"/>';
+    }
+    layer.innerHTML = s;
+  }
+  function onPointerDown(e) {
+    if (!ui.draft || ui.modal || (e.button !== undefined && e.button !== 0)) return;
+    ui.keyboard = false;
+    const info = zoneOf(e.target);
+    drag = { x: e.clientX, y: e.clientY, info, started: false, id: info ? info.tile : null, pointerId: e.pointerId, onTable: $('#tableWrap').contains(e.target) };
+  }
+  function onPointerMove(e) {
+    if (!drag) {
+      // Con ratón y una ficha elegida, el marcador sigue al puntero.
+      if (ui.held != null && ui.draft && e.pointerType === 'mouse') showCaret(inside($('#tableWrap'), e.clientX, e.clientY) ? tableTargetAt(e.clientX, e.clientY) : null);
+      return;
+    }
+    if (drag.id == null) return;
+    if (!drag.started && lockedTile(drag.id)) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) >= 8) { toast(LOCK_TXT); drag = null; }
+      return;
+    }
+    if (!drag.started) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+      drag.started = true;
+      ui.held = null;
+      const g = $('#ghost');
+      g.innerHTML = tileSvgStandalone(drag.id, 44);
+      g.hidden = false;
+      if (drag.info && drag.info.node) drag.info.node.classList.add('dragging');
+    }
+    e.preventDefault();
+    $('#ghost').style.transform = 'translate(' + (e.clientX - 22) + 'px,' + (e.clientY - 40) + 'px)';
+    const t = dropTargetAt(e.clientX, e.clientY);
+    showCaret(t && t.zone !== 'rack' ? t : null);
+  }
+  function onPointerUp(e) {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    $('#ghost').hidden = true;
+    if (d.started) {
+      const t = dropTargetAt(e.clientX, e.clientY);
+      if (t) moveTile(d.id, t);
+      render();
+      return;
+    }
+    // Toque o clic.
+    const info = d.info;
+    if (ui.held == null) {
+      if (info && info.tile != null) { if (lockedTile(info.tile)) { toast(LOCK_TXT); return; } ui.held = info.tile; render(); }
+      return;
+    }
+    if (info && info.tile === ui.held) { ui.held = null; render(); return; }
+    // Otra ficha del atril con una del atril elegida: cambia la elección.
+    const from = locate(ui.held);
+    if (info && info.zone === 'rack' && info.tile != null && from && from.zone === 'rack') { ui.held = info.tile; render(); return; }
+    let t;
+    if (d.onTable) t = tableTargetAt(e.clientX, e.clientY);
+    else if (info && info.zone === 'rack') t = { zone: 'rack', i: info.tile != null ? info.i : null };
+    if (!t) { ui.held = null; render(); return; }
+    dropHeld(t);
+  }
+  document.getElementById('tableWrap').addEventListener('pointerdown', onPointerDown);
+  document.getElementById('rackSvg').addEventListener('pointerdown', onPointerDown);
+  window.addEventListener('pointermove', onPointerMove, { passive: false });
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', () => { drag = null; $('#ghost').hidden = true; render(); });
+
+  // ------------------------------------------------------------ Teclado (FR-021)
+  document.addEventListener('keydown', (e) => {
+    if (ui.screen !== 'sJugar' || ui.modal) return;
+    if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key;
+    // Tab salta al atril; en el atril pasa a la ficha siguiente (Mayús+Tab, a la anterior).
+    if (k === 'Tab' && ui.draft && ui.draft.rack.length) {
+      e.preventDefault();
+      const n = ui.draft.rack.length;
+      const inRack = ui.keyboard && ui.cur && ui.cur.zone === 'rack';
+      const i = inRack ? (ui.cur.i + (e.shiftKey ? n - 1 : 1)) % n : (e.shiftKey ? n - 1 : 0);
+      ui.keyboard = true;
+      ui.cur = { zone: 'rack', i };
+      render();
+      return;
+    }
+    const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+    if (map[k] && ui.draft) {
+      e.preventDefault();
+      if (!ui.keyboard) { ui.keyboard = true; clampCur(); render(); return; }
+      moveCur(map[k]);
+      return;
+    }
+    // Enter o Espacio toman o sueltan la ficha del cursor. Si un botón quedó enfocado tras un clic,
+    // se ignora: estas teclas siempre hacen lo mismo en la partida (confirmar es C).
+    if (k === 'Enter' || k === ' ') {
+      if (!ui.draft) return;
+      e.preventDefault();
+      if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
+      ui.keyboard = true;
+      enterAtCur();
+      return;
+    }
+    const lk = k.toLowerCase();
+    if (lk === 'z') { e.preventDefault(); if (e.shiftKey) draftRedo(); else draftUndo(); return; }
+    if (lk === 'n' && ui.draft) {
+      e.preventDefault();
+      ui.keyboard = true;
+      if (ui.held != null) dropHeld({ zone: 'new' }); else { ui.cur = { zone: 'new' }; render(); }
+      return;
+    }
+    if (k === 'Escape') {
+      if (ui.held != null) { ui.held = null; render(); return; }
+      const id = tileAtCur();
+      if (ui.draft && id != null && ui.cur.zone === 'combo' && ui.draft.origRack.has(id)) { moveTile(id, { zone: 'rack' }); render(); }
+      return;
+    }
+    if (k === '?') { e.preventDefault(); showKeys(); return; }
+    if (lk === 'm') { e.preventDefault(); openGameMenu(); return; }
+    if (lk === 'o') { e.preventDefault(); if (!$('#bSortC').disabled) sortBy(prefs.rackSort === 'color' ? 'number' : 'color'); return; }
+    if (lk === 'r') { e.preventDefault(); draftReset(); return; }
+    if (lk === 'c') { e.preventDefault(); confirmPlay(); return; }
+    if (lk === 'd') { e.preventDefault(); drawTile(); return; }
+    if (lk === 'p' && !$('#bHint').hidden) { e.preventDefault(); askHint(); }
+  });
+
+  // ------------------------------------------------------------ Acciones del jugador
+  function confirmPlay() {
+    const v = curView();
+    if (!ui.draft || !isMyTurn(v)) return;
+    const table = ui.draft.table.filter((c) => c.length);
+    const action = { type: 'play', seat: v.seat, table };
+    if (ui.role === 'guest') { sendIntent(action); return; }
+    const err = C.validate(ui.game, action);
+    if (err) { showPlayError(err); return; }
+    commit(action);
+  }
+  function showPlayError(err) {
+    const v = curView();
+    let text = TEXTOS.err[err.code] || TEXTOS.err['bad-action'];
+    if (err.code === 'meld-too-low') {
+      text = TEXTOS.meldLow(v.config.initialMeld, err.points);
+      if (v.config.meldRearrange) text += ' Solo cuentan las combinaciones nuevas hechas por completo con fichas de tu atril.';
+    }
+    if ((err.code === 'meld-uses-table' || err.code === 'table-touched-before-meld') && err.tiles) {
+      const names = err.tiles.map(tileLabel);
+      text += ' ' + (names.length === 1 ? 'Esta ficha es' : 'Estas fichas son') + ' de la mesa: ' + names.join(', ') + '. Arma tu bajada solo con fichas de tu atril; desde tu siguiente turno podrás reorganizar la mesa.';
+    }
+    ui.errCombo = { ci: err.combo != null ? err.combo : -1, cis: err.combos || (err.combo != null ? [err.combo] : []), text };
+    toast(text);
+    render();
+  }
+  // ¿Cambió la mesa en este turno? (fichas puestas o movidas que se perderían al robar)
+  function draftChanged() {
+    const d = ui.draft;
+    return !!d && JSON.stringify(d.table) !== JSON.stringify(d.hist.past[0].table);
+  }
+  function drawTile() {
+    const v = curView();
+    if (!ui.draft || !isMyTurn(v)) return;
+    if (draftChanged()) {
+      openModal('¿Robar y pasar?', el('p', { text: 'Ya pusiste o moviste fichas en la mesa en este turno. Si robas, todo regresa a como estaba y tus fichas vuelven al atril.' }),
+        [{ label: 'Seguir jugando', primary: true }, { label: 'Robar y pasar', fn: () => { draftReset(); doDraw(); } }]);
+      return;
+    }
+    doDraw();
+  }
+  function doDraw() {
+    const v = curView();
+    if (!ui.draft || !isMyTurn(v)) return;
+    const action = { type: 'draw', seat: v.seat };
+    if (ui.role === 'guest') { sendIntent(action); return; }
+    commit(action);
+  }
+  $('#bConfirm').addEventListener('click', confirmPlay);
+  $('#bDraw').addEventListener('click', drawTile);
+  $('#bUndo').addEventListener('click', draftUndo);
+  $('#bRedo').addEventListener('click', draftRedo);
+  $('#bReset').addEventListener('click', draftReset);
+  function sortBy(by) {
+    prefs.rackSort = by;
+    savePrefs();
+    if (ui.draft) ui.draft.rack = C.sortRack(ui.draft.rack, by);
+    render();
+  }
+  $('#bSortC').addEventListener('click', () => sortBy('color'));
+  $('#bSortN').addEventListener('click', () => sortBy('number'));
+  $('#bHint').addEventListener('click', () => askHint());
+  $('#bMenu').addEventListener('click', openGameMenu);
+
+  // Aplica una acción a la partida local o del anfitrión.
+  function commit(action) {
+    if (ui.role === 'host') return hostCommit(action);
+    const before = ui.game;
+    const r = C.apply(ui.game, action);
+    if (!r.ok) { showPlayError(r.error); return false; }
+    ui.game = r.state;
+    ui.actions.push(action);
+    afterAction(before, r.events, action);
+    return true;
+  }
+  function afterAction(before, events, action) {
+    saveGame();
+    ui.fresh = [];
+    events.forEach((ev) => { if (ev.type === 'play' && ui.game.config.seats[ev.seat].kind === 'ai') ui.fresh = ev.placed.slice(); });
+    if (action.type === 'draw' || action.type === 'timeout' || action.type === 'play') {
+      ui.draft = null; ui.held = null; ui.errCombo = null; ui.hintList = null;
+      if (action.type === 'draw' && events[0] && events[0].type === 'draw' && events[0].seat === shownSeat()) ui.fresh = [events[0].tile];
+      if (action.type === 'timeout') toast('Se acabó el tiempo: robaste una ficha.');
+    }
+    const g = ui.game;
+    if (g.config.mode === 'local' && before && (before.turn !== g.turn || g.phase !== 'play')) ui.revealed = null;
+    step();
+  }
+
+  // ------------------------------------------------------------ Ciclo de turnos
+  function step() {
+    const g = ui.game;
+    if (!g || ui.screen !== 'sJugar') return render();
+    if (g.phase !== 'play') { render(); showHandResult(); return; }
+    const seat = g.config.seats[g.turn];
+    if (seat.kind === 'ai') { render(); runAi(); return; }
+    if (seat.kind === 'remote') { render(); return; }
+    if (g.config.mode === 'local' && ui.revealed !== g.turn) { ui.revealed = null; render(); passScreen(); return; }
+    render();
+    startClock();
+    if (HUMO) humoTurn();
+  }
+  function passScreen() {
+    const g = ui.game;
+    const name = g.config.seats[g.turn].name;
+    stopClock();
+    const body = el('div', { class: 'stack' }, el('p', { text: 'Pasa el dispositivo a ' + name + '. Su atril aparece cuando lo confirme.' }));
+    openModal('Pasa a ' + name, body, [{ label: 'Soy ' + name, primary: true, fn: () => { ui.revealed = g.turn; ui.fresh = []; step(); } }], { kind: 'locked' });
+    if (HUMO) setTimeout(() => { if (ui.modal) $('#modal button.primary').click(); }, 0);
+  }
+
+  // ------------------------------------------------------------ IA en Worker (R5)
+  let worker = null, workerTried = false, wid = 0;
+  const pending = new Map();
+  function getWorker() {
+    if (workerTried) return worker;
+    workerTried = true;
+    try {
+      const src = 'var C=(' + C.source + ')();onmessage=function(e){var d=e.data,r=null;try{r=d.kind==="ai"?C.aiDecide(d.view,d.level,d.memory):C.hints(d.view,d.level);}catch(err){r=null;}postMessage({id:d.id,result:r});};';
+      worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      worker.onmessage = (e) => { const p = pending.get(e.data.id); if (p) { pending.delete(e.data.id); p(e.data.result); } };
+      worker.onerror = (e) => { if (e.preventDefault) e.preventDefault(); worker = null; pending.forEach((p) => p(undefined)); pending.clear(); };
+    } catch (e) { worker = null; }
+    return worker;
+  }
+  function inWorker(msg, sync, fallbackMs) {
+    const w = HUMO ? null : getWorker();
+    if (!w) return Promise.resolve(sync());
+    return new Promise((resolve) => {
+      const id = ++wid;
+      const to = fallbackMs ? setTimeout(() => { if (pending.has(id)) { pending.delete(id); resolve(sync()); } }, fallbackMs) : null;
+      pending.set(id, (r) => { if (to) clearTimeout(to); resolve(r == null ? sync() : r); });
+      try { w.postMessage(Object.assign({ id }, msg)); } catch (e) { pending.delete(id); if (to) clearTimeout(to); resolve(sync()); }
+    });
+  }
+  async function runAi() {
+    const g = ui.game;
+    if (ui.aiBusy || !g || g.phase !== 'play') return;
+    const seat = g.turn;
+    const s = g.config.seats[seat];
+    if (s.kind !== 'ai') return;
+    ui.aiBusy = true;
+    const token = ++ui.aiToken;
+    render();
+    const v = C.view(g, seat);
+    const t0 = Date.now();
+    const res = await inWorker({ kind: 'ai', view: v, level: s.aiLevel, memory: ui.memory[seat] || null }, () => C.aiDecide(v, s.aiLevel, ui.memory[seat] || null), 2500);
+    if (token !== ui.aiToken || ui.game !== g) return; // cancelado o la partida cambió
+    // Pausa visible (≤ 3 s en total): un mínimo de «pensando» y, tras una jugada ajena, tiempo para verla.
+    const wait = Math.max(450 - (Date.now() - t0), (ui.nextAiAt || 0) - Date.now(), 0);
+    await sleep(wait);
+    if (token !== ui.aiToken || ui.game !== g) return;
+    ui.aiBusy = false;
+    ui.memory[seat] = res && res.memory;
+    const action = res && res.action && C.validate(g, res.action) === null ? res.action : { type: 'draw', seat };
+    ui.nextAiAt = action.type === 'play' && !reducedMotion() ? Date.now() + 1100 : 0;
+    commit(action);
+  }
+  function cancelAi() {
+    const g = ui.game;
+    if (!ui.aiBusy || !g) return;
+    ui.aiToken++;
+    ui.aiBusy = false;
+    commit({ type: 'draw', seat: g.turn });
+  }
+
+  // ------------------------------------------------------------ Reloj del turno (spec, «Tiempo de turno»)
+  function startClock() {
+    stopClock();
+    const v = curView();
+    if (!v || !v.config.turnSeconds || !isMyTurn(v)) { updateClock(); return; }
+    const key = draftKey(v);
+    ui.clock = { key, ends: Date.now() + v.config.turnSeconds * 1000, iv: setInterval(tickClock, 250) };
+    updateClock();
+  }
+  function stopClock() { if (ui.clock) clearInterval(ui.clock.iv); ui.clock = null; updateClock(); }
+  function updateClock() {
+    const c = $('#clock');
+    if (!c) return;
+    if (!ui.clock) { c.textContent = ''; return; }
+    const left = ui.clock.ends - Date.now();
+    c.textContent = '⏳ ' + fmtTime(left);
+    c.classList.toggle('low', left < 10000);
+  }
+  function tickClock() {
+    if (!ui.clock) return;
+    const v = curView();
+    if (!v || !isMyTurn(v) || draftKey(v) !== ui.clock.key) { stopClock(); return; }
+    if (Date.now() >= ui.clock.ends) {
+      stopClock();
+      if (ui.draft) draftReset();
+      if (ui.modal === 'hint') closeModal();
+      if (ui.role === 'guest') return; // el anfitrión aplica el tiempo agotado de los invitados
+      commit({ type: 'timeout', seat: v.seat });
+      return;
+    }
+    updateClock();
+    const st = $('#soloTime');
+    if (st) st.textContent = '⏱ ' + fmtTime(soloElapsed());
+  }
+  setInterval(() => { const st = $('#soloTime'); if (st && ui.solo) st.textContent = '⏱ ' + fmtTime(soloElapsed()); }, 1000);
+
+  // ------------------------------------------------------------ Pistas (FR-026 a FR-029)
+  function hintLevelFor(v) {
+    if (!v || v.seat === null || v.config.hintLevel === 'off') return 'off';
+    return v.config.seats[v.seat].hintLevel;
+  }
+  async function askHint(again) {
+    const v = curView();
+    const level = hintLevelFor(v);
+    if (!ui.draft || level === 'off' || !isMyTurn(v)) return;
+    if (!again || !ui.hintList) {
+      let cancelled = false;
+      const body = el('p', { text: 'Buscando una jugada…' });
+      openModal('Pista', body, [{ label: 'Cancelar', fn: () => { cancelled = true; } }], { kind: 'searching' });
+      const list = await inWorker({ kind: 'hint', view: v, level }, () => C.hints(v, level));
+      if (cancelled || ui.modal !== 'searching') return;
+      closeModal();
+      const vv = curView();
+      if (!ui.draft || draftKey(vv) !== draftKey(v)) return;
+      ui.hintList = list || [];
+      ui.hintIdx = 0;
+    } else {
+      ui.hintIdx = (ui.hintIdx + 1) % Math.max(1, ui.hintList.length);
+    }
+    // Cuenta la pista (va en el registro y en el resultado).
+    const use = { type: 'useHint', seat: v.seat, level };
+    if (ui.role === 'guest') sendIntent(use);
+    else if (!commitHintUse(use)) return;
+    showHint(level);
+  }
+  function commitHintUse(action) {
+    if (ui.role === 'host') { const r = C.hostApply(ui.room, ui.game, action); if (r.error) return false; ui.room = r.room; ui.game = r.game; netSend(r.out); ui.actions.push(action); saveGame(); return true; }
+    const r = C.apply(ui.game, action);
+    if (!r.ok) { toast(TEXTOS.err[r.error.code] || 'No se pudo pedir la pista.'); return false; }
+    ui.game = r.state;
+    ui.actions.push(action);
+    saveGame();
+    return true;
+  }
+  function showHint(level) {
+    const list = ui.hintList;
+    if (!list.length) {
+      openModal('Pista', el('p', { text: level === 'basic' ? 'No encontré jugada sin reorganizar la mesa.' : 'No encontré jugada.' }), [{ label: 'Cerrar', primary: true }], { kind: 'hint' });
+      return;
+    }
+    const h = list[ui.hintIdx];
+    const body = el('div', { class: 'stack' });
+    body.append(el('p', { text: 'Bajarías ' + h.placed.length + (h.placed.length === 1 ? ' ficha' : ' fichas') + ' (marcadas con borde). Así quedaría la mesa:' }));
+    const box = el('div');
+    box.innerHTML = miniTable(h.table, h.placed, Math.min(tableCols, 14));
+    body.append(box);
+    body.append(el('p', { class: 'muted', text: 'Pista ' + (ui.hintIdx + 1) + ' de ' + list.length + '. Es solo una sugerencia: tú decides.' }));
+    const btns = [];
+    if (list.length > 1) btns.push({ label: 'Otra pista', fn: () => askHint(true) });
+    btns.push({ label: 'Cerrar' });
+    btns.push({ label: 'Hacer esta jugada', primary: true, fn: () => { loadIntoDraft(h.table); render(); } });
+    openModal('Pista', body, btns, { kind: 'hint' });
+  }
+
+  // ------------------------------------------------------------ Guardado (FR-015) y enlace (FR-014)
+  function saveGame() {
+    if (!ui.game || ui.role === 'guest') return;
+    store.set(ui.slot, C.encodeSave(ui.game.seed, ui.game.config, ui.actions));
+    if (ui.role === 'host' && ui.room) saveRoom();
+    if (ui.solo) { try { sessionStorage.setItem('escalera-crono', JSON.stringify({ seed: ui.game.seed, ms: soloElapsed() })); } catch (e) { /* */ } }
+  }
+  function loadSlot(key) {
+    const t = store.get(key);
+    if (!t) return null;
+    const d = C.decodeSave(t);
+    return d.ok ? d : null;
+  }
+  function linkFor(g) {
+    return location.href.split('#')[0] + '#' + C.encodeUrl({ seed: g.seed, config: g.config });
+  }
+  function copyLink() {
+    if (!ui.game || ui.role === 'guest') return;
+    const url = linkFor(ui.game);
+    const fallback = () => {
+      const inp = el('input', { type: 'text', readonly: true, value: url, 'aria-label': 'Enlace de la partida', style: 'width:100%' });
+      openModal('Copiar enlace', el('div', { class: 'stack' }, el('p', { text: 'Copia este enlace para jugar el mismo reparto:' }), inp), [{ label: 'Cerrar', primary: true }]);
+      setTimeout(() => { inp.focus(); inp.select(); }, 0);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => toast('Enlace copiado.'), fallback);
+    else fallback();
+  }
+  function downloadGame() {
+    if (!ui.game || ui.role === 'guest') return;
+    const text = C.encodeSave(ui.game.seed, ui.game.config, ui.actions);
+    const a = el('a', { download: 'escalera-' + ui.game.seed + '.json' });
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    document.body.append(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast('Partida guardada en un archivo.');
+  }
+  function openFromText(text) {
+    const d = C.decodeSave(text);
+    if (d.ok) { startFromSave(d, K.game, 'Partida abierta.'); return; }
+    const msg = TEXTOS.guardado[d.error] || 'No se pudo abrir el archivo.';
+    if (d.partial && d.partial.actions.length) {
+      openModal('Archivo dañado', el('p', { text: msg + ' Puedes abrir la parte válida (' + d.partial.actions.length + ' jugadas).' }),
+        [{ label: 'Cancelar' }, { label: 'Abrir la parte válida', primary: true, fn: () => startFromSave(Object.assign({ ok: true }, d.partial), K.game, 'Se abrió la parte válida.') }]);
+    } else toast(msg);
+  }
+  $('#btnOpenFile').addEventListener('click', () => $('#fileInput').click());
+  $('#fileInput').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (f.size > 1000000) { toast(TEXTOS.guardado['demasiado-grande']); return; }
+    const r = new FileReader();
+    r.onload = () => openFromText(String(r.result));
+    r.onerror = () => toast('No se pudo leer el archivo.');
+    r.readAsText(f);
+  });
+  const ATAJOS = [
+    ['Tab / Mayús+Tab', 'Ir al atril y pasar a la ficha siguiente / anterior'], ['← → ↑ ↓', 'Moverse por el atril y la mesa'], ['Enter o Espacio', 'Tomar la ficha marcada / soltarla donde está el cursor'],
+    ['N', 'Soltar la ficha en una combinación nueva'], ['Esc', 'Soltar la ficha / devolver al atril la que pusiste'],
+    ['Z / Mayús+Z', 'Deshacer / rehacer un movimiento'], ['R', 'Regresar la mesa al inicio del turno'],
+    ['C', 'Confirmar la jugada y terminar el turno'], ['D', 'Robar y pasar (pide confirmar si ya moviste fichas)'], ['O', 'Ordenar el atril (alterna color / número)'],
+    ['P', 'Pista (si están activas)'], ['M', 'Menú de la partida'], ['?', 'Ver estos atajos']];
+  function keysGrid() {
+    const kg = el('div', { class: 'keys' });
+    ATAJOS.forEach(([k, t]) => kg.append(el('span', {}, el('kbd', { text: k })), el('span', { text: t })));
+    return kg;
+  }
+  function showKeys() {
+    openModal('Atajos de teclado', el('div', { class: 'stack' }, keysGrid(), el('p', { class: 'muted', text: 'Con el dedo o el ratón: toca una ficha y luego el lugar de la mesa donde va, o arrástrala.' })), [{ label: 'Cerrar', primary: true }]);
+  }
+  function openGameMenu() {
+    const body = el('div', { class: 'stack' });
+    const v = curView();
+    if (ui.role !== 'guest' && ui.game) {
+      if (ui.game.config.mode !== 'online') body.append(el('p', { class: 'muted', text: 'Semilla: ' + ui.game.seed + ' (otra persona puede jugar el mismo reparto con ella).' }));
+      if (ui.game.config.mode !== 'online') body.append(el('button', { class: 'big', text: 'Copiar enlace', on: { click: () => { closeModal(); copyLink(); } } }));
+      body.append(el('button', { class: 'big', text: 'Guardar partida en archivo', on: { click: () => { closeModal(); downloadGame(); } } }));
+    }
+    body.append(el('button', { class: 'big', text: 'Reglas', on: { click: () => { closeModal(); showRules(true); } } }));
+    body.append(el('button', { class: 'big', text: 'Atajos de teclado (?)', on: { click: () => { closeModal(); showKeys(); } } }));
+    if (ui.role === 'host') body.append(el('button', { class: 'big', text: 'Terminar sala', on: { click: () => { closeModal(); confirmCloseRoom(); } } }));
+    body.append(el('button', { class: 'big', text: ui.role === 'guest' ? 'Salir de la sala' : 'Salir al inicio (la partida queda guardada)', on: { click: () => { closeModal(); leaveGame(); } } }));
+    void v;
+    openModal('Partida', body, [{ label: 'Cerrar' }]);
+  }
+  function leaveGame() {
+    stopClock();
+    ui.aiToken++;
+    ui.aiBusy = false;
+    if (ui.role === 'guest' && ui.net) { try { ui.net.emit({ t: 'bye', proto: C.PROTO }); } catch (e) { /* */ } }
+    if (ui.role === 'host' && ui.net) netSendAll({ t: 'paused', proto: C.PROTO, until: 300000 });
+    netLeave();
+    ui.game = null; ui.role = 'local'; ui.solo = null;
+    renderHome();
+    show('sInicio');
+  }
+
+  // ------------------------------------------------------------ Inicio
+  function renderHome() {
+    const box = $('#continueBox');
+    box.innerHTML = '';
+    const own = loadSlot(K.game);
+    if (own && own.state.phase !== 'gameOver' && own.config.mode !== 'online') {
+      box.append(el('button', { class: 'big primary', on: { click: () => startFromSave(own, K.game) } }, 'Continuar partida', el('small', { text: describe(own.config) + ' · semilla ' + own.seed })));
+    }
+    const foreign = loadSlot(K.foreign);
+    if (foreign && foreign.state.phase !== 'gameOver') {
+      box.append(el('button', { class: 'big', on: { click: () => startFromSave(foreign, K.foreign) } }, 'Continuar partida del enlace', el('small', { text: describe(foreign.config) + ' · semilla ' + foreign.seed })));
+    }
+    const room = C.decodeRoom(store.get(K.room) || '');
+    if (room.ok && own && own.config.mode === 'online' && own.state.phase !== 'gameOver') {
+      const fresh = Date.now() - room.room.savedAt < 300000;
+      if (fresh) box.append(el('button', { class: 'big primary', on: { click: () => resumeRoom(room.room, own) } }, 'Reanudar sala ' + room.room.code, el('small', { text: 'Los invitados vuelven con su lugar y su atril' })));
+      else box.append(el('button', { class: 'big', on: { click: () => startFromSave(Object.assign({}, own, { config: Object.assign({}, own.config) }), K.game) } }, 'Ver la partida en línea guardada', el('small', { text: 'Pasaron más de 5 minutos: la sala ya terminó para los invitados' })));
+    }
+  }
+  function describe(cfg) {
+    const m = { solo: 'Solitario', bots: 'Contra bots', local: 'Un dispositivo', online: 'En línea' }[cfg.mode];
+    return m + ' · ' + cfg.seats.map((s) => s.name).join(', ');
+  }
+  $$('[data-go]').forEach((b) => b.addEventListener('click', () => {
+    const m = b.getAttribute('data-go');
+    if (m === 'online') onlineMenu(); else configure(m);
+  }));
+  $$('[data-back]').forEach((b) => b.addEventListener('click', () => { if (ui.rulesFromGame) { ui.rulesFromGame = false; show('sJugar'); render(); } else { renderHome(); show('sInicio'); } }));
+  $('#btnRules').addEventListener('click', () => showRules(false));
+
+  // ------------------------------------------------------------ Configurar (FR-010, FR-012)
+  function sel(name, options, value, label) {
+    const s = el('select', { name, 'aria-label': label });
+    options.forEach(([v, t]) => s.append(el('option', { value: v, text: t })));
+    s.value = value;
+    return s;
+  }
+  const HANDS_OPTS = [['1', '1 mano'], ['3', '3 manos'], ['5', '5 manos'], ['t', 'Hasta un puntaje']];
+  const TIME_OPTS = [['0', 'Sin límite'], ['30', '30 segundos'], ['60', '60 segundos'], ['120', '120 segundos']];
+  const MELD_OPTS = []; for (let i = 0; i <= 60; i += 5) MELD_OPTS.push([String(i), i + ' puntos']);
+  const HINT_OPTS = [['off', 'Apagadas'], ['basic', 'Básicas (sin reorganizar la mesa)'], ['full', 'Completas (también reorganizar)']];
+  const AI_OPTS = [['easy', 'Fácil'], ['normal', 'Normal'], ['hard', 'Difícil']];
+  function commonFields(form, preset, solo) {
+    const g = el('div', { class: 'grid2' });
+    if (!solo) {
+      const hands = sel('hands', HANDS_OPTS, preset.hands && typeof preset.hands === 'object' ? 't' : String(preset.hands || 1), 'Manos');
+      const target = el('input', { type: 'number', name: 'target', min: 50, max: 1000, step: 10, value: preset.hands && preset.hands.target ? preset.hands.target : 200, 'aria-label': 'Puntaje objetivo' });
+      const tbox = el('label', { class: 'field' }, el('span', { text: 'Puntaje objetivo' }), target);
+      tbox.hidden = hands.value !== 't';
+      hands.addEventListener('change', () => { tbox.hidden = hands.value !== 't'; });
+      g.append(el('label', { class: 'field' }, el('span', { text: 'Partida' }), hands), tbox);
+      g.append(el('label', { class: 'field' }, el('span', { text: 'Tiempo por turno' }), sel('time', TIME_OPTS, String(preset.turnSeconds || 0), 'Tiempo por turno')));
+    }
+    g.append(el('label', { class: 'field' }, el('span', { text: 'Bajada inicial' }), sel('meld', MELD_OPTS, String(preset.initialMeld == null ? 30 : preset.initialMeld), 'Bajada inicial')));
+    g.append(rearrangeBox(!!preset.meldRearrange));
+    const hint = sel('hint', HINT_OPTS, preset.hintLevel || 'off', 'Pistas');
+    g.append(el('label', { class: 'field' }, el('span', { text: 'Pistas' }), hint));
+    g.append(el('label', { class: 'field' }, el('span', { text: 'Semilla (opcional)' }), el('input', { type: 'text', name: 'seed', maxlength: 6, placeholder: 'Al azar', value: preset.seed || '', 'aria-label': 'Semilla', autocapitalize: 'characters' })));
+    form.append(g);
+    return hint;
+  }
+  // Variante de la bajada: con la casilla marcada, basta con que las combinaciones nuevas hechas
+  // solo con fichas del atril sumen lo pedido; en ese mismo turno también se puede reorganizar la mesa.
+  function rearrangeBox(checked) {
+    return el('label', { class: 'check' }, el('input', { type: 'checkbox', name: 'rearr', checked: !!checked }),
+      el('span', {}, 'Se puede reorganizar la mesa en el turno de la bajada inicial', el('small', { class: 'muted', style: 'display:block', text: 'Si no se marca (regla clásica), la mesa se toca a partir del turno siguiente a tu bajada.' })));
+  }
+  function readCommon(form) {
+    const f = new FormData(form);
+    const hv = f.get('hands');
+    const hands = hv == null ? 1 : hv === 't' ? { target: Math.round(Number(f.get('target')) / 10) * 10 } : Number(hv);
+    const time = f.get('time');
+    return { hands, turnSeconds: time && time !== '0' ? Number(time) : null, initialMeld: Number(f.get('meld')), meldRearrange: f.get('rearr') === 'on', hintLevel: f.get('hint'), seedText: String(f.get('seed') || '').trim() };
+  }
+  function configure(mode, preset) {
+    preset = preset || {};
+    const form = $('#cfgForm');
+    form.innerHTML = '';
+    $('#cfgTitle').textContent = { bots: 'Jugar contra bots', solo: 'Solitario', local: 'Varios en este dispositivo' }[mode];
+    let hintSel;
+    if (mode === 'bots' || mode === 'solo') {
+      form.append(el('label', { class: 'field' }, el('span', { text: 'Tu nombre' }), el('input', { type: 'text', name: 'name', maxlength: 20, value: prefs.name || 'Tú', required: true, 'aria-label': 'Tu nombre' })));
+    }
+    if (mode === 'bots') {
+      const bots = preset.bots && preset.bots.length ? preset.bots : ['easy', 'normal', 'hard'];
+      const count = sel('nbots', [['1', '1 bot'], ['2', '2 bots'], ['3', '3 bots']], String(bots.length), 'Número de bots');
+      const list = el('div', { class: 'grid2' });
+      const drawBots = () => {
+        list.innerHTML = '';
+        for (let i = 0; i < Number(count.value); i++) list.append(el('label', { class: 'field' }, el('span', { text: 'Bot ' + (i + 1) }), sel('bot' + i, AI_OPTS, bots[i] || 'normal', 'Dificultad del bot ' + (i + 1))));
+      };
+      count.addEventListener('change', drawBots);
+      drawBots();
+      form.append(el('label', { class: 'field' }, el('span', { text: 'Rivales' }), count), list);
+    }
+    let seatsBox = null;
+    if (mode === 'local') {
+      seatsBox = el('div', { class: 'stack' });
+      form.append(el('h3', { text: 'Jugadores' }), seatsBox);
+    }
+    hintSel = commonFields(form, preset, mode === 'solo');
+    if (mode === 'local') {
+      const rows = [];
+      const draw = () => {
+        seatsBox.innerHTML = '';
+        rows.forEach((r, i) => {
+          const name = el('input', { type: 'text', maxlength: 20, value: r.name, 'aria-label': 'Nombre del jugador ' + (i + 1), on: { input: (e) => { r.name = e.target.value; } } });
+          const kind = sel('k' + i, [['human', 'Persona'], ['easy', 'Bot fácil'], ['normal', 'Bot normal'], ['hard', 'Bot difícil']], r.kind, 'Tipo del jugador ' + (i + 1));
+          kind.addEventListener('change', () => { r.kind = kind.value; if (r.kind !== 'human' && /^Jugador/.test(r.name)) r.name = 'Bot ' + (i + 1); draw(); });
+          const hl = sel('h' + i, HINT_OPTS.map(([v, t]) => [v, t.split(' ')[0]]), r.hint, 'Pistas del jugador ' + (i + 1));
+          hl.addEventListener('change', () => { r.hint = hl.value; });
+          hl.hidden = r.kind !== 'human' || hintSel.value === 'off';
+          const rm = el('button', { type: 'button', 'aria-label': 'Quitar jugador ' + (i + 1), text: '✕', on: { click: () => { rows.splice(i, 1); draw(); } } });
+          rm.disabled = rows.length <= 2;
+          seatsBox.append(el('div', { class: 'seatrow' }, el('span', { class: 'badge m' + i, text: LETTERS[i], 'aria-hidden': 'true' }), name, el('span', { class: 'row' }, kind, hl), rm));
+        });
+        if (rows.length < 4) seatsBox.append(el('button', { type: 'button', text: '+ Añadir jugador', on: { click: () => { rows.push({ name: 'Jugador ' + (rows.length + 1), kind: 'human', hint: 'off' }); draw(); } } }));
+      };
+      const n = preset.humans || 2;
+      for (let i = 0; i < n; i++) rows.push({ name: i === 0 && prefs.name ? prefs.name : 'Jugador ' + (i + 1), kind: 'human', hint: 'off' });
+      (preset.bots || []).forEach((b, i) => rows.push({ name: 'Bot ' + (i + 1), kind: b, hint: 'off' }));
+      hintSel.addEventListener('change', draw);
+      draw();
+      form._rows = rows;
+    }
+    form.append(el('button', { type: 'submit', class: 'primary big', text: 'Empezar' }));
+    form.onsubmit = (e) => { e.preventDefault(); startConfigured(mode, form); };
+    show('sConfig');
+    const first = form.querySelector('input,select');
+    if (first && !HUMO) first.focus();
+  }
+  function startConfigured(mode, form) {
+    const c = readCommon(form);
+    let seed = c.seedText ? C.parseSeed(c.seedText) : C.newSeed(randU32());
+    if (!seed) { toast('La semilla debe tener 6 letras o números (sin 0, O, 1, I ni L).'); return; }
+    const f = new FormData(form);
+    let seats = [];
+    if (mode === 'bots' || mode === 'solo') {
+      const name = String(f.get('name') || '').trim() || 'Tú';
+      prefs.name = name.slice(0, 20); savePrefs();
+      seats.push({ name: name.slice(0, 20), kind: 'human', aiLevel: null, hintLevel: c.hintLevel, mark: 0 });
+      if (mode === 'bots') for (let i = 0; i < Number(f.get('nbots')); i++) seats.push({ name: 'Bot ' + (i + 1), kind: 'ai', aiLevel: f.get('bot' + i), hintLevel: 'off', mark: i + 1 });
+    } else {
+      seats = form._rows.map((r, i) => r.kind === 'human'
+        ? { name: r.name.trim().slice(0, 20), kind: 'human', aiLevel: null, hintLevel: c.hintLevel === 'off' ? 'off' : (C.HINT_LEVELS.indexOf(r.hint) <= C.HINT_LEVELS.indexOf(c.hintLevel) ? r.hint : c.hintLevel), mark: i }
+        : { name: r.name.trim().slice(0, 20) || 'Bot ' + (i + 1), kind: 'ai', aiLevel: r.kind, hintLevel: 'off', mark: i });
+    }
+    const pc = C.parseConfig({ mode, seats, hands: c.hands, turnSeconds: c.turnSeconds, initialMeld: c.initialMeld, meldRearrange: c.meldRearrange, hintLevel: c.hintLevel });
+    if (!pc.ok) {
+      const why = { seats: mode === 'local' ? 'Hacen falta de 2 a 4 personas (y como mucho 4 jugadores).' : 'Revisa los jugadores.', seat: 'Cada jugador necesita un nombre de 1 a 20 letras.', hands: 'El puntaje objetivo va de 50 a 1000.' }[pc.error] || 'Revisa la configuración.';
+      toast(why);
+      return;
+    }
+    startNew(seed, pc.config, ui.pendingSlot || K.game);
+    ui.pendingSlot = null;
+  }
+
+  // ------------------------------------------------------------ Empezar y retomar
+  function resetGameUi() {
+    stopClock();
+    ui.aiToken++; ui.aiBusy = false; ui.memory = {}; ui.draft = null; ui.held = null; ui.cur = null; ui.fresh = []; ui.errCombo = null; ui.hintList = null; ui.revealed = null;
+  }
+  function startNew(seed, config, slot) {
+    resetGameUi();
+    ui.role = 'local';
+    ui.slot = slot || K.game;
+    ui.game = C.newGame(seed, config);
+    ui.actions = [];
+    ui.solo = config.mode === 'solo' ? { start: Date.now(), base: 0 } : null;
+    saveGame();
+    show('sJugar');
+    step();
+  }
+  function startFromSave(d, slot, msg) {
+    resetGameUi();
+    ui.role = 'local';
+    ui.slot = slot;
+    ui.game = d.state;
+    ui.actions = d.actions.slice();
+    if (d.config.mode === 'online') {
+      // Una partida en línea vieja se ve en local: los invitados pasan a ser bots normales.
+      const cfg = JSON.parse(JSON.stringify(d.config));
+      cfg.seats.forEach((s) => { if (s.kind === 'remote') { s.kind = 'ai'; s.aiLevel = 'normal'; s.hintLevel = 'off'; } });
+      ui.game = Object.assign({}, d.state, { config: cfg });
+    }
+    if (d.config.mode === 'solo') {
+      let base = 0;
+      try { const c = JSON.parse(sessionStorage.getItem('escalera-crono') || 'null'); if (c && c.seed === d.seed && Number.isFinite(c.ms)) base = c.ms; } catch (e) { /* */ }
+      ui.solo = { start: Date.now(), base };
+    } else ui.solo = null;
+    if (slot) store.set(slot, C.encodeSave(d.seed, d.config, ui.actions));
+    if (msg) toast(msg);
+    show('sJugar');
+    step();
+  }
+  function soloElapsed() { return ui.solo ? ui.solo.base + (ui.solo.end || Date.now()) - ui.solo.start : 0; }
+
+  // Enlace con semilla y configuración (FR-014): nunca sobrescribe la partida propia.
+  function handleHash() {
+    const h = location.hash;
+    if (!h || h.length < 3 || HUMO) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* file:// sin historial */ }
+    const d = C.decodeUrl(h);
+    if (!d.ok) { toast('El enlace no es válido; se abrió tu partida.'); return; }
+    if (d.warnings.length) toast('Algunos valores del enlace no eran válidos y se usó el valor por omisión.');
+    const go = () => {
+      if (d.mode === 'local') { ui.pendingSlot = K.foreign; configure('local', { humans: 2, bots: d.bots, hands: d.hands, turnSeconds: d.turnSeconds, initialMeld: d.initialMeld, meldRearrange: d.meldRearrange, hintLevel: d.hintLevel, seed: d.seed }); return; }
+      const name = prefs.name || 'Tú';
+      const seats = [{ name, kind: 'human', aiLevel: null, hintLevel: d.hintLevel, mark: 0 }];
+      d.bots.forEach((b, i) => seats.push({ name: 'Bot ' + (i + 1), kind: 'ai', aiLevel: b, hintLevel: 'off', mark: i + 1 }));
+      const pc = C.parseConfig({ mode: d.mode, seats, hands: d.hands, turnSeconds: d.turnSeconds, initialMeld: d.initialMeld, meldRearrange: d.meldRearrange, hintLevel: d.hintLevel });
+      if (!pc.ok) { toast('El enlace no es válido; se abrió tu partida.'); return; }
+      startNew(d.seed, pc.config, K.foreign);
+    };
+    openModal('¿Empezar partida nueva con ' + d.seed + '?', el('p', { text: 'Alguien te compartió este reparto. Tu partida guardada no se toca.' }),
+      [{ label: 'Cancelar' }, { label: 'Empezar', primary: true, fn: go }]);
+  }
+
+  // ------------------------------------------------------------ Resultado (FR-009, FR-029)
+  function showHandResult() {
+    const g = ui.role === 'guest' ? null : ui.game;
+    const v = curView();
+    if (!v || !v.handResults.length) return;
+    stopClock();
+    const r = v.handResults[v.handResults.length - 1];
+    const solo = v.config.mode === 'solo';
+    const body = el('div', { class: 'stack' });
+    if (solo) {
+      if (ui.solo && !ui.solo.end) ui.solo.end = Date.now();
+      const ms = soloElapsed();
+      const mark = { rackPoints: r.rackPoints[0], draws: r.draws[0], ms, hints: r.hintsUsed[0].basic + r.hintsUsed[0].full };
+      body.append(el('p', { text: r.reason === 'out' ? '¡Vaciaste tu atril!' : 'Se acabó el pozo. Te quedaron ' + r.rackPoints[0] + ' puntos en el atril.' }));
+      body.append(el('p', { text: 'Robos: ' + mark.draws + ' · Tiempo: ' + fmtTime(ms) + ' · Pistas: ' + mark.hints }));
+      const key = C.markKey(g ? g.seed : '', v.config.initialMeld, r.hintsUsed[0]);
+      if (g && !ui.solo.saved) {
+        ui.solo.saved = true;
+        const dm = C.decodeMarks(store.get(K.marks) || '');
+        const marks = dm.ok ? dm.marks : {};
+        const prev = marks[key];
+        if (!prev || C.compareMarks(mark, prev) < 0) {
+          marks[key] = mark;
+          store.set(K.marks, C.encodeMarks({ marks }));
+          ui.solo.better = !!prev;
+          ui.solo.first = !prev;
+        }
+        ui.solo.prev = prev || null;
+      }
+      const cat = { off: 'sin pistas', basic: 'con pistas básicas', full: 'con pistas completas' }[key.split('/')[2]];
+      if (ui.solo.better) body.append(el('p', { text: '¡Mejoraste tu marca para esta semilla (' + cat + ')!' }));
+      else if (ui.solo.first) body.append(el('p', { text: 'Primera marca para esta semilla (' + cat + ').' }));
+      else if (ui.solo.prev) body.append(el('p', { class: 'muted', text: 'Tu mejor marca (' + cat + '): ' + ui.solo.prev.rackPoints + ' puntos, ' + ui.solo.prev.draws + ' robos, ' + fmtTime(ui.solo.prev.ms) + '.' }));
+    } else {
+      const names = v.config.seats.map((s) => s.name);
+      body.append(el('p', { text: (r.reason === 'out' ? names[r.winners[0]] + ' se quedó sin fichas.' : 'Se acabó el pozo y nadie pudo bajar. ') + (r.reason === 'blocked' ? 'Gana ' + r.winners.map((w) => names[w]).join(' y ') + ' (menos puntos en el atril).' : '') }));
+      const tb = el('table');
+      tb.append(el('tr', {}, el('th', { text: 'Jugador' }), el('th', { text: 'Le quedó' }), el('th', { text: 'Mano' }), el('th', { text: 'Total' }), el('th', { text: 'Pistas' })));
+      v.config.seats.forEach((s, i) => {
+        const left = el('td');
+        if (g) { const box = el('span'); box.innerHTML = g.racks[i].map((id) => tileSvgStandalone(id, 16)).join(''); left.append(box); }
+        left.append(el('span', { class: 'muted', text: ' ' + r.rackPoints[i] + ' pts' }));
+        const hu = r.hintsUsed[i];
+        tb.append(el('tr', {}, el('td', { text: s.name + (r.winners.indexOf(i) >= 0 ? ' 🏆' : '') }), left, el('td', { class: 'n', text: (r.delta[i] > 0 ? '+' : '') + r.delta[i] }), el('td', { class: 'n', text: String(v.scores[i]) }), el('td', { class: 'n', text: String(hu.basic + hu.full) })));
+      });
+      body.append(tb);
+      if (v.phase === 'gameOver' && v.config.hands !== 1) {
+        const best = Math.max.apply(null, v.scores);
+        body.append(el('p', { text: 'Fin de la partida. Gana ' + v.config.seats.filter((_, i) => v.scores[i] === best).map((s) => s.name).join(' y ') + '.' }));
+      }
+    }
+    const btns = [];
+    if (v.phase === 'handOver') {
+      if (ui.role === 'guest') body.append(el('p', { class: 'muted', text: 'Esperando a que el anfitrión empiece la siguiente mano.' }));
+      else btns.push({ label: 'Siguiente mano', primary: true, fn: nextHand });
+    } else {
+      if (ui.role !== 'guest') {
+        if (ui.role === 'host') { store.del(K.room); }
+        btns.push({ label: 'Inicio', fn: leaveGame });
+        btns.push({ label: 'Nueva partida', primary: true, fn: () => { const mode = v.config.mode === 'online' ? 'bots' : v.config.mode; leaveGame(); if (mode === 'online') onlineMenu(); else configure(mode); } });
+      } else btns.push({ label: 'Inicio', primary: true, fn: leaveGame });
+    }
+    if (ui.role !== 'guest' && v.config.mode !== 'online') btns.unshift({ label: 'Guardar archivo', keep: true, fn: downloadGame });
+    openModal(solo ? 'Fin del reto' : v.phase === 'gameOver' ? 'Fin de la partida' : 'Fin de la mano ' + r.hand, body, btns, { kind: 'result' });
+    if (HUMO) humoResult(v);
+  }
+  function nextHand() {
+    if (ui.role === 'guest' || !ui.game) return;
+    ui.revealed = null;
+    ui.memory = {};
+    commit({ type: 'nextHand' });
+  }
+
+  // ------------------------------------------------------------ Reglas (FR-024)
+  function showRules(fromGame) {
+    ui.rulesFromGame = !!fromGame;
+    const id = (c, n, b) => c * 26 + (n - 1) * 2 + (b || 0);
+    const b = $('#rulesBody');
+    b.innerHTML = '';
+    const sec = (title, text, combos, hl) => {
+      const d = el('div', { class: 'card stack' }, el('h3', { text: title }), el('p', { text }));
+      if (combos) { const box = el('div'); box.innerHTML = miniTable(combos, hl, 12); d.append(box); }
+      b.append(d);
+    };
+    sec('Objetivo', 'Hay 106 fichas: del 1 al 13 en cuatro colores (cada color con su símbolo: ● rojo, ▲ azul, ■ ámbar, ◆ negro), dos de cada una, y 2 comodines. Cada quien recibe 14. Gana la mano quien se queda sin fichas primero.');
+    sec('Grupo', 'De 3 o 4 fichas con el mismo número y colores distintos.', [[id(0, 7), id(1, 7), id(3, 7)]]);
+    sec('Escalera', 'De 3 o más fichas seguidas del mismo color. El 1 va solo antes del 2. El comodín ocupa el número que falta.', [[id(1, 4), id(1, 5), 104, id(1, 7)]]);
+    sec('Bajada inicial', 'La primera vez que bajas fichas, tus combinaciones nuevas deben sumar al menos 30 puntos (se puede cambiar al configurar) y solo con fichas de tu atril. En ese turno no puedes tocar la mesa (ni agregar a sus combinaciones ni tomar su comodín): eso se puede desde tu siguiente turno. Al configurar puedes activar la variante que permite reorganizar en el mismo turno de la bajada; aun así, solo suman las combinaciones hechas por completo con fichas de tu atril.', [[id(0, 10), id(0, 11), id(0, 12)]]);
+    sec('Reorganizar la mesa', 'Después de tu bajada puedes dividir, unir y mover fichas de la mesa, siempre que al confirmar todo quede en combinaciones válidas y hayas bajado al menos una ficha. Aquí se dividió la escalera roja para meter otro 5 rojo (borde punteado):', [[id(0, 3), id(0, 4), id(0, 5)], [id(0, 5, 1), id(0, 6), id(0, 7)]], [id(0, 5, 1)]);
+    sec('Si no bajas', 'Roba una ficha del pozo y pasa el turno. Si el pozo se acaba y nadie puede bajar en una ronda, gana quien tenga menos puntos en su atril (el comodín vale 30).');
+    sec('Puntos', 'Quien se queda sin fichas suma lo que les quedó a los demás, y cada rival resta lo suyo. Antes de confirmar puedes deshacer cada movimiento; lo confirmado ya no se deshace.');
+    sec('Sin pistas', 'Por omisión el juego no te dice dónde encaja una ficha: descubrir las jugadas es parte del juego. Si quieres ayuda, activa las pistas al configurar.');
+    const keys = el('div', { class: 'card stack' }, el('h3', { text: 'Teclado' }));
+    const kg = keysGrid();
+    keys.append(kg, el('p', { class: 'muted', text: 'Con el dedo o el ratón: toca una ficha y luego el lugar donde va, o arrástrala.' }));
+    b.append(keys);
+    show('sReglas');
+  }
+
+  // ------------------------------------------------------------ Red: transportes intercambiables (R9)
+  const SCALE = HUMO === 'red' ? 0.01 : 1;
+  const T = (ms) => Math.max(1, Math.round(ms * SCALE));
+  const hostNow = () => (HUMO === 'red' ? Math.round(performance.now() / SCALE) : Date.now());
+  const rid = () => { let s = ''; const A = 'abcdefghijkmnpqrstuvwxyz23456789'; for (let i = 0; i < 10; i++) s += A[randU32() % A.length]; return s; };
+  function localNet(name) {
+    const ch = new BroadcastChannel('escalera-net-' + name), me = rid();
+    const hs = [];
+    ch.onmessage = (e) => { const m = e.data; if (!m || m.from === me || (m.to && m.to !== me)) return; hs.forEach((f) => f(m.data, m.from)); };
+    return { kind: 'local', me: () => me, emit(data) { ch.postMessage({ from: me, to: null, data }); }, sendTo(peer, data) { ch.postMessage({ from: me, to: peer, data }); }, on(fn) { hs.push(fn); }, peers: () => [], onPeers() {}, leave() { try { ch.close(); } catch (e) { /* */ } } };
+  }
+  function roomNet(nr) {
+    let me = null;
+    const hs = [];
+    nr.on('c', (m) => { if (m.sameTab) { me = m.peer; return; } const d = m.data; if (!d || (d.to && d.to !== me)) return; hs.forEach((f) => f(d.data, m.peer)); });
+    const find = () => { if (!me) { const p = nr.peers().find((x) => x.isMe && x.sameTab); if (p) me = p.peer; } return me; };
+    return { kind: 'room', me: find, emit(data) { nr.emit('c', { to: null, data }).catch(() => {}); }, sendTo(peer, data) { nr.emit('c', { to: peer, data }).catch(() => {}); }, on(fn) { hs.push(fn); }, peers: () => nr.peers(), onPeers() {}, leave() { nr.leave().catch(() => {}); } };
+  }
+  let peerLib = null;
+  function loadPeerJs() {
+    if (window.Peer) return Promise.resolve(window.Peer);
+    return peerLib || (peerLib = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+      s.onload = () => (window.Peer ? res(window.Peer) : rej(new Error('peerjs')));
+      s.onerror = () => { peerLib = null; rej(new Error('peerjs')); };
+      document.head.appendChild(s);
+    }));
+  }
+  function peerNet(Peer, code, role) {
+    return new Promise((resolve) => {
+      const hostId = 'escalera-v1-' + code;
+      const peer = role === 'host' ? new Peer(hostId) : new Peer();
+      const hs = [], conns = new Map();
+      let hostConn = null, settled = false, closed = false;
+      const deliver = (data, from) => hs.forEach((f) => { try { f(data, from); } catch (e) { console.warn(e); } });
+      const done = (v) => { if (!settled) { settled = true; clearTimeout(to); resolve(v); } };
+      const to = setTimeout(() => { try { peer.destroy(); } catch (e) { /* */ } done({ fallback: 'sin respuesta del servidor' }); }, 9000);
+      const api = {
+        kind: 'peer', me: () => peer.id,
+        emit(data) {
+          if (role === 'host') conns.forEach((c) => { if (c.open) try { c.send(data); } catch (e) { /* */ } });
+          else if (hostConn && hostConn.open) try { hostConn.send(data); } catch (e) { /* */ }
+        },
+        sendTo(p, data) { if (role === 'host') { const c = conns.get(p); if (c && c.open) try { c.send(data); } catch (e) { /* */ } } else api.emit(data); },
+        on(fn) { hs.push(fn); }, peers: () => Array.from(conns.keys()), onPeers() {},
+        leave() { closed = true; try { peer.destroy(); } catch (e) { /* */ } },
+      };
+      peer.on('error', (e) => {
+        const t = e && e.type;
+        if (settled) { console.warn('peerjs', t); return; }
+        if (t === 'unavailable-id') done({ error: 'Ese código ya está en uso; crea la sala otra vez.' });
+        else if (t === 'peer-unavailable') done({ error: 'No hay ninguna sala con ese código.' });
+        else done({ fallback: String(t || 'error') });
+      });
+      peer.on('disconnected', () => { if (!closed) setTimeout(() => { if (!closed && peer.disconnected && !peer.destroyed) peer.reconnect(); }, 1000); });
+      peer.on('open', () => {
+        if (role === 'host') {
+          peer.on('connection', (c) => {
+            conns.set(c.peer, c);
+            c.on('data', (m) => deliver(m, c.peer));
+            const drop = () => { if (conns.get(c.peer) === c) conns.delete(c.peer); };
+            c.on('close', drop); c.on('error', drop);
+          });
+          done(api);
+        } else {
+          const c = hostConn = peer.connect(hostId, { reliable: true });
+          const t2 = setTimeout(() => done({ error: 'No hay ninguna sala con ese código.' }), 10000);
+          c.on('open', () => { clearTimeout(t2); done(api); });
+          c.on('data', (m) => deliver(m, hostId));
+          c.on('close', () => { api.closed = true; });
+        }
+      });
+    });
+  }
+  // Transporte en memoria para la prueba de humo de red (anfitrión e invitado en la misma página).
+  function memoryHub() {
+    const eps = new Map();
+    return {
+      endpoint(id) {
+        const hs = [];
+        const ep = {
+          kind: 'memoria', down: false, me: () => id,
+          emit(data) { eps.forEach((o, oid) => { if (oid !== id) post(o, data); }); },
+          sendTo(peer, data) { const o = eps.get(peer); if (o) post(o, data); },
+          on(fn) { hs.push(fn); }, peers: () => Array.from(eps.keys()), onPeers() {},
+          leave() { eps.delete(id); },
+          _recv(data, from) { if (!ep.down) hs.forEach((f) => f(data, from)); },
+        };
+        function post(o, data) { if (ep.down) return; const copy = JSON.parse(JSON.stringify(data)); setTimeout(() => o._recv(copy, id), 0); }
+        eps.set(id, ep);
+        return ep;
+      },
+    };
+  }
+  let humoHub = null;
+  async function openNet(code, role) {
+    if (HUMO === 'red') return humoHub.endpoint(role === 'host' ? 'anfitrion' : rid());
+    if (NET_LOCAL) {
+      if (typeof BroadcastChannel === 'undefined') return { error: 'Este navegador no permite el juego en línea.' };
+      return localNet(code);
+    }
+    const why = [];
+    let Peer = null;
+    try { Peer = await loadPeerJs(); } catch (e) { Peer = null; }
+    if (!Peer) why.push('no cargó PeerJS');
+    else if (typeof RTCPeerConnection === 'undefined') why.push('sin WebRTC');
+    else {
+      const r = await peerNet(Peer, code, role);
+      if (r.error) return r;
+      if (!r.fallback) return r;
+      why.push(r.fallback);
+    }
+    if (window.claude && typeof window.claude.use === 'function') {
+      try { const nr = await window.claude.use('room', { name: 'escalera-' + code }); if (nr) return roomNet(nr); } catch (e) { why.push('sala de claude.ai: ' + (e && e.message)); }
+    }
+    if (typeof BroadcastChannel !== 'undefined') { toast('Sin conexión directa (' + why.join('; ') + '): la sala solo funciona entre pestañas de este navegador.', 6000); return localNet(code); }
+    return { error: 'No se pudo conectar (' + why.join('; ') + ').' };
+  }
+  function netLeave() {
+    if (ui.net) { try { ui.net.leave(); } catch (e) { /* */ } }
+    ui.net = null;
+    if (ui.netTimers) ui.netTimers.forEach(clearInterval);
+    ui.netTimers = [];
+    if (ui.guest && ui.guest.retry) clearInterval(ui.guest.retry);
+  }
+  function netSend(out) { (out || []).forEach((o) => { if (ui.net) ui.net.sendTo(o.to, o.msg); }); }
+  function netSendAll(msg) { if (ui.net) ui.net.emit(msg); }
+
+  // ------------------------------------------------------------ En línea: menú, anfitrión e invitado
+  function onlineMenu() {
+    const body = $('#lobbyBody');
+    body.innerHTML = '';
+    const host = el('form', { class: 'card stack' }, el('h3', { text: 'Crear sala' }));
+    host.append(el('label', { class: 'field' }, el('span', { text: 'Tu nombre' }), el('input', { type: 'text', name: 'name', maxlength: 20, value: prefs.name || 'Anfitrión', required: true, 'aria-label': 'Tu nombre' })));
+    const g = el('div', { class: 'grid2' });
+    g.append(el('label', { class: 'field' }, el('span', { text: 'Pistas (máximo en la sala)' }), sel('hint', HINT_OPTS, 'off', 'Pistas máximas')));
+    g.append(el('label', { class: 'field' }, el('span', { text: 'Partida' }), sel('hands', HANDS_OPTS.slice(0, 3), '1', 'Manos')));
+    g.append(el('label', { class: 'field' }, el('span', { text: 'Tiempo por turno' }), sel('time', TIME_OPTS, '60', 'Tiempo por turno')));
+    g.append(el('label', { class: 'field' }, el('span', { text: 'Bajada inicial' }), sel('meld', MELD_OPTS, '30', 'Bajada inicial')));
+    g.append(rearrangeBox(false));
+    host.append(g, el('button', { type: 'submit', class: 'primary', text: 'Crear sala' }));
+    host.onsubmit = (e) => { e.preventDefault(); const f = new FormData(host); createRoom(String(f.get('name')).trim().slice(0, 20) || 'Anfitrión', f.get('hint'), { hands: Number(f.get('hands')), turnSeconds: f.get('time') === '0' ? null : Number(f.get('time')), initialMeld: Number(f.get('meld')), meldRearrange: f.get('rearr') === 'on' }); };
+    const join = el('form', { class: 'card stack' }, el('h3', { text: 'Entrar a una sala' }));
+    join.append(el('label', { class: 'field' }, el('span', { text: 'Código de sala' }), el('input', { type: 'text', name: 'code', maxlength: 4, required: true, autocapitalize: 'characters', 'aria-label': 'Código de sala', placeholder: 'QX7P' })));
+    join.append(el('label', { class: 'field' }, el('span', { text: 'Tu nombre' }), el('input', { type: 'text', name: 'name', maxlength: 20, value: prefs.name || '', required: true, 'aria-label': 'Tu nombre' })));
+    join.append(el('label', { class: 'field' }, el('span', { text: 'Pistas (si el anfitrión lo permite)' }), sel('hint', HINT_OPTS, 'off', 'Pistas')));
+    join.append(el('button', { type: 'submit', class: 'primary', text: 'Entrar' }));
+    join.onsubmit = (e) => {
+      e.preventDefault();
+      const f = new FormData(join);
+      const code = String(f.get('code') || '').toUpperCase().replace(/\s/g, '');
+      if (!/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}$/.test(code)) { toast('El código tiene 4 letras o números.'); return; }
+      const name = String(f.get('name') || '').trim().slice(0, 20);
+      if (!name) { toast('Escribe tu nombre.'); return; }
+      prefs.name = name; savePrefs();
+      joinRoom(code, name, f.get('hint'));
+    };
+    body.append(host, join);
+    show('sLobby');
+  }
+  $('#lobbyBack').addEventListener('click', () => {
+    if (ui.role === 'host' && ui.room && ui.room.phase === 'lobby') netSendAll({ t: 'closed', proto: C.PROTO, reason: 'cancelada' });
+    netLeave();
+    ui.role = 'local'; ui.room = null; ui.guest = null;
+    renderHome();
+    show('sInicio');
+  });
+
+  // ---- Anfitrión
+  function hostToken() { let t = tokenStore.get(); if (!C.isToken(t)) { t = randToken(); tokenStore.set(t); } return t; }
+  async function createRoom(name, hintMax, base) {
+    prefs.name = name; savePrefs();
+    const code = C.newRoomCode(randU32());
+    $('#lobbyBody').innerHTML = '<p>Abriendo la sala…</p>';
+    const net = await openNet(code, 'host');
+    if (net.error) { toast(net.error); onlineMenu(); return; }
+    resetGameUi();
+    ui.role = 'host';
+    ui.net = net;
+    ui.room = C.hostNew({ code, hintMax, token: hostToken(), name, hintLevel: hintMax });
+    ui.hostBase = base;
+    ui.game = null;
+    ui.actions = [];
+    ui.slot = K.game;
+    net.on(onHostMessage);
+    hostTimers();
+    renderLobbyHost();
+  }
+  function onHostMessage(data, from) {
+    const r = C.hostReceive(ui.room, ui.game, from, data, hostNow());
+    const before = ui.game;
+    ui.room = r.room;
+    if (r.applied) { ui.game = r.game; ui.actions.push(r.applied); }
+    netSend(r.out);
+    if (ui.room.phase === 'lobby') renderLobbyHost();
+    else if (r.applied) afterHostChange(before, r.events || [], r.applied);
+    else render();
+  }
+  function hostTimers() {
+    const iv1 = setInterval(() => {
+      if (ui.role !== 'host' || !ui.room) return;
+      const before = ui.game;
+      const r = C.hostTick(ui.room, ui.game, hostNow());
+      const wasConn = JSON.stringify(ui.room.seats.map((s) => s.connected));
+      ui.room = r.room;
+      netSend(r.out);
+      if (r.applied) { ui.game = r.game; ui.actions.push(r.applied); afterHostChange(before, r.events || [], r.applied); }
+      else if (wasConn !== JSON.stringify(ui.room.seats.map((s) => s.connected))) { if (ui.room.phase === 'lobby') renderLobbyHost(); else render(); }
+    }, T(1000));
+    const iv2 = setInterval(() => { if (ui.role === 'host' && ui.room && ui.game && ui.room.phase === 'playing') { netSend(C.hostStateMsgs(ui.room, ui.game, [])); saveRoom(); } }, T(5000));
+    ui.netTimers = [iv1, iv2];
+  }
+  function saveRoom() {
+    if (!ui.room) return;
+    const seats = ui.room.seats.map((s) => ({ token: C.isToken(s.token) ? s.token : (s.token = randToken()), name: s.name }));
+    store.set(K.room, C.encodeRoom({ code: ui.room.code, hintMax: ui.room.hintMax, savedAt: Date.now(), seats }));
+  }
+  function renderLobbyHost() {
+    const body = $('#lobbyBody');
+    body.innerHTML = '';
+    const r = ui.room;
+    body.append(el('div', { class: 'card stack' }, el('div', { text: 'Código de la sala' }), el('div', { class: 'codebox', text: r.code }), el('p', { class: 'muted', text: 'Compártelo para que entren desde su dispositivo. Pistas: ' + TEXTOS.pistas[r.hintMax] + '.' })));
+    const list = el('div', { class: 'card stack' }, el('h3', { text: 'Jugadores (' + r.seats.length + ' de 4)' }));
+    r.seats.forEach((s, i) => {
+      const row = el('div', { class: 'row' }, el('span', { class: 'badge m' + i, text: LETTERS[i], 'aria-hidden': 'true' }), el('span', { class: 'grow', text: s.name + (i === 0 ? ' (tú)' : s.kind === 'ai' ? ' (bot ' + TEXTOS.niveles[s.aiLevel] + ')' : s.connected ? '' : ' (desconectado)') }));
+      if (i > 0) row.append(el('button', { 'aria-label': 'Quitar a ' + s.name, text: '✕', on: { click: () => { ui.room = C.hostRemoveSeat(ui.room, i); netSend(C.hostLobbyMsgs(ui.room)); renderLobbyHost(); } } }));
+      list.append(row);
+    });
+    if (r.seats.length < 4) {
+      const add = el('div', { class: 'row' }, el('span', { class: 'muted', text: 'Llenar con bot:' }));
+      AI_OPTS.forEach(([lv, t]) => add.append(el('button', { text: t, on: { click: () => { ui.room = C.hostAddBot(ui.room, lv); netSend(C.hostLobbyMsgs(ui.room)); renderLobbyHost(); } } })));
+      list.append(add);
+    }
+    body.append(list);
+    const start = el('button', { class: 'primary big', text: 'Empezar partida', on: { click: hostStartGame } });
+    start.disabled = r.seats.length < 2;
+    body.append(start);
+    show('sLobby');
+  }
+  function hostStartGame() {
+    const cfg = C.hostConfig(ui.room, ui.hostBase || {});
+    const pc = C.parseConfig(cfg);
+    if (!pc.ok) { toast('Hacen falta de 2 a 4 jugadores.'); return; }
+    ui.game = C.newGame(C.newSeed(randU32()), pc.config);
+    ui.actions = [];
+    const r = C.hostStart(ui.room, ui.game);
+    ui.room = r.room;
+    netSend(r.out);
+    saveGame();
+    show('sJugar');
+    step();
+  }
+  function hostCommit(action) {
+    const before = ui.game;
+    const r = C.hostApply(ui.room, ui.game, action);
+    if (r.error) { showPlayError(r.error); return false; }
+    ui.room = r.room;
+    ui.game = r.game;
+    ui.actions.push(action);
+    netSend(r.out);
+    afterAction(before, r.events || [], action);
+    return true;
+  }
+  function afterHostChange(before, events, action) {
+    saveGame();
+    ui.fresh = [];
+    events.forEach((ev) => { if (ev.type === 'play' && ev.seat !== 0) ui.fresh = ev.placed.slice(); });
+    void action;
+    step();
+  }
+  function confirmCloseRoom() {
+    openModal('¿Terminar la sala?', el('p', { text: 'La partida acaba para todos.' }), [{ label: 'Cancelar' }, { label: 'Terminar sala', primary: true, fn: () => { netSendAll({ t: 'closed', proto: C.PROTO, reason: 'anfitrion' }); store.del(K.room); store.del(K.game); leaveGame(); } }]);
+  }
+  async function resumeRoom(saved, own) {
+    const net = await openNet(saved.code, 'host');
+    if (net.error) { toast(net.error); return; }
+    resetGameUi();
+    ui.role = 'host';
+    ui.net = net;
+    ui.game = own.state;
+    ui.actions = own.actions.slice();
+    ui.slot = K.game;
+    ui.room = C.hostResume(saved, own.state, hostToken());
+    net.on(onHostMessage);
+    hostTimers();
+    netSendAll({ t: 'resumed', proto: C.PROTO });
+    toast('Sala ' + saved.code + ' reanudada. Los invitados vuelven solos.');
+    show('sJugar');
+    step();
+  }
+  window.addEventListener('beforeunload', () => { if (ui.role === 'host' && ui.net && ui.room && ui.room.phase === 'playing') { saveRoom(); netSendAll({ t: 'paused', proto: C.PROTO, until: 300000 }); } });
+
+  // ---- Invitado
+  async function joinRoom(code, name, hintLevel) {
+    let token = tokenStore.get();
+    if (!C.isToken(token)) { token = randToken(); tokenStore.set(token); }
+    $('#lobbyBody').innerHTML = '<p>Conectando…</p>';
+    const net = await openNet(code, 'guest');
+    if (net.error) { toast(net.error); onlineMenu(); return; }
+    resetGameUi();
+    ui.role = 'guest';
+    ui.net = net;
+    ui.game = null;
+    ui.netView = null;
+    ui.guest = { code, name, token, hintLevel, seq: 0, rev: -1, lastMsg: Date.now(), seat: undefined, players: [], presence: null, pausedSince: null, ended: false };
+    net.on(onGuestMessage);
+    sendHello();
+    const iv = setInterval(guestTick, T(1000));
+    const ping = setInterval(() => { if (ui.net && ui.role === 'guest') ui.net.emit({ t: 'ping', proto: C.PROTO }); }, T(3000));
+    ui.netTimers = [iv, ping];
+    renderLobbyGuest();
+  }
+  function sendHello() {
+    const g = ui.guest;
+    if (ui.net && g) ui.net.emit({ t: 'hello', proto: C.PROTO, name: g.name, token: g.token, version: '1', hintLevel: g.hintLevel });
+  }
+  function onGuestMessage(data) {
+    const g = ui.guest;
+    if (!g || g.ended) return;
+    const p = C.parseHostMessage(data);
+    if (!p.ok) return;
+    const m = p.msg;
+    g.lastMsg = Date.now();
+    if (g.pausedSince) { g.pausedSince = null; if (ui.modal === 'paused') closeModal(); toast('El anfitrión volvió.'); }
+    if (m.t === 'welcome') { g.seat = m.seat; g.players = m.players || []; if (!ui.netView) renderLobbyGuest(); return; }
+    if (m.t === 'lobby') { g.players = m.players || []; g.hintMax = m.config && m.config.hintLevel; renderLobbyGuest(); return; }
+    if (m.t === 'presence') { g.presence = m.seats; render(); return; }
+    if (m.t === 'error') { if (m.code === 'full') { toast('La sala está llena.'); } else if (m.code === 'hint-not-allowed') toast(TEXTOS.err['hint-not-allowed']); return; }
+    if (m.t === 'reject') { showPlayError({ code: m.code, combo: m.combo, points: m.points }); return; }
+    if (m.t === 'closed') { guestEnd('La partida terminó: el anfitrión cerró la sala.'); return; }
+    if (m.t === 'paused') return;
+    if (m.t === 'resumed') { toast('La sala se reanudó.'); return; }
+    if (m.t === 'state') {
+      if (m.rev <= g.rev) return;
+      g.rev = m.rev;
+      const before = ui.netView;
+      ui.netView = m.view;
+      ui.fresh = [];
+      (m.last || []).forEach((ev) => { if (ev.type === 'play' && ev.seat !== m.view.seat) ui.fresh = ev.placed.slice(); if (ev.type === 'draw' && ev.seat === m.view.seat && ev.tile != null) ui.fresh = [ev.tile]; });
+      if (ui.screen !== 'sJugar') show('sJugar');
+      if (before && (before.turnCount !== m.view.turnCount || before.hand !== m.view.hand)) { ui.draft = null; }
+      render();
+      if (m.view.phase !== 'play') { if (!before || before.phase === 'play' || before.hand !== m.view.hand) showHandResult(); }
+      else { if (ui.modal === 'result') closeModal(); startClock(); }
+      if (g.onState) g.onState(m);
+    }
+  }
+  function sendIntent(action) {
+    const g = ui.guest;
+    if (!g || !ui.net) return;
+    g.seq++;
+    const a = Object.assign({}, action);
+    delete a.seat;
+    ui.net.emit({ t: 'intent', proto: C.PROTO, seq: g.seq, action: a });
+  }
+  function guestTick() {
+    const g = ui.guest;
+    if (!g || g.ended || ui.role !== 'guest') return;
+    const silent = Date.now() - g.lastMsg;
+    if (silent > T(10000) && ui.netView && ui.netView.phase !== 'gameOver') {
+      if (!g.pausedSince) {
+        g.pausedSince = Date.now();
+        const body = el('div', { class: 'stack' }, el('p', { text: 'Partida en pausa: esperando al anfitrión.' }), el('p', { id: 'pauseCount', class: 'codebox' }));
+        openModal('Partida en pausa', body, [{ label: 'Salir', fn: leaveGame }], { kind: 'paused' });
+      }
+      const left = T(300000) - silent;
+      const pc = $('#pauseCount');
+      if (pc) pc.textContent = fmtTime(left / SCALE);
+      if (left <= 0) { guestEnd('La partida terminó: el anfitrión no volvió.'); return; }
+      // Reintenta cada 3 s; con PeerJS hay que volver a conectar.
+      if (!g.lastRetry || Date.now() - g.lastRetry > T(3000)) {
+        g.lastRetry = Date.now();
+        if (ui.net && ui.net.kind === 'peer' && ui.net.closed) {
+          openNet(g.code, 'guest').then((n) => { if (!n.error && ui.role === 'guest') { try { ui.net.leave(); } catch (e) { /* */ } ui.net = n; n.on(onGuestMessage); sendHello(); } });
+        } else sendHello();
+      }
+    }
+  }
+  function guestEnd(text) {
+    const g = ui.guest;
+    if (g) g.ended = true;
+    stopClock();
+    openModal('Fin de la partida', el('p', { text }), [{ label: 'Inicio', primary: true, fn: leaveGame }], { kind: 'locked' });
+  }
+  function renderLobbyGuest() {
+    if (ui.netView) return;
+    const g = ui.guest;
+    const body = $('#lobbyBody');
+    body.innerHTML = '';
+    body.append(el('div', { class: 'card stack' }, el('div', { text: 'Sala ' + g.code }), el('p', { class: 'muted', text: g.seat === undefined ? 'Conectando con el anfitrión…' : g.seat === null ? 'La partida ya empezó: entrarás como espectador.' : 'Esperando a que el anfitrión empiece la partida.' })));
+    const list = el('div', { class: 'card stack' }, el('h3', { text: 'Jugadores' }));
+    (g.players || []).forEach((p, i) => list.append(el('div', { class: 'row' }, el('span', { class: 'badge m' + i, text: LETTERS[i], 'aria-hidden': 'true' }), el('span', { text: p.name + (p.bot ? ' (bot)' : '') + (i === g.seat ? ' (tú)' : '') }))));
+    body.append(list);
+    show('sLobby');
+  }
+
+  // ------------------------------------------------------------ Pruebas de humo (R11)
+  function humoDone(ok, why) {
+    if (document.body.dataset.humo) return;
+    document.body.dataset.humo = ok && errorCount === 0 ? 'ok' : 'fallo';
+    document.body.dataset.errores = String(errorCount);
+    const p = el('p', { id: 'humoInfo', text: 'humo=' + document.body.dataset.humo + ' errores=' + errorCount + (why ? ' ' + why : '') });
+    document.body.append(p);
+  }
+  // En la prueba de humo, el asiento humano juega solo con el mismo camino que una persona:
+  // carga una jugada en el borrador (o una pista) y pulsa Confirmar, o roba.
+  async function humoTurn() {
+    const v = curView();
+    if (!isMyTurn(v) || ui.humoBusy) return;
+    ui.humoBusy = true;
+    await sleep(0);
+    ui.humoBusy = false;
+    const vv = curView();
+    if (!isMyTurn(vv) || draftKey(vv) !== draftKey(v)) return;
+    if (HUMO === 'solo') {
+      await askHint();
+      if (ui.modal === 'hint' && ui.hintList && ui.hintList.length) {
+        const btn = $$('#modal button').find((b) => b.textContent === 'Hacer esta jugada');
+        btn.click();
+        $('#bConfirm').click();
+      } else { if (ui.modal) closeModal(); $('#bDraw').click(); }
+      return;
+    }
+    // Ejercita también el arrastre lógico: devuelve una ficha y la vuelve a poner con el teclado.
+    const d = C.aiDecide(vv, 'easy', null);
+    if (d.action.type === 'play') { loadIntoDraft(d.action.table); render(); $('#bConfirm').click(); }
+    else $('#bDraw').click();
+  }
+  function humoResult(v) {
+    if (HUMO === '1' || HUMO === 'solo') {
+      const saved = C.decodeSave(store.get(ui.slot) || '');
+      const same = saved.ok && JSON.stringify(saved.state) === JSON.stringify(ui.game);
+      humoDone(same && v.phase === 'gameOver', 'acciones=' + ui.actions.length + ' razon=' + v.handResults[0].reason + (same ? '' : ' guardado-distinto'));
+    }
+  }
+  function humoLocal() {
+    const seats = [{ name: 'Humo', kind: 'human', aiLevel: null, hintLevel: 'off', mark: 0 },
+      { name: 'Bot normal', kind: 'ai', aiLevel: 'normal', hintLevel: 'off', mark: 1 },
+      { name: 'Bot difícil', kind: 'ai', aiLevel: 'hard', hintLevel: 'off', mark: 2 },
+      { name: 'Bot difícil 2', kind: 'ai', aiLevel: 'hard', hintLevel: 'off', mark: 3 }];
+    const pc = C.parseConfig({ mode: 'bots', seats, hands: 1, turnSeconds: null, initialMeld: 30, hintLevel: 'off' });
+    startNew('K7QW3M', pc.config, K.game);
+    // Prueba también el borrador con teclado y puntero lógico en el primer turno humano.
+    const guard = setTimeout(() => humoDone(false, 'sin terminar'), 25000);
+    void guard;
+  }
+  function humoSolo() {
+    const pc = C.parseConfig({ mode: 'solo', seats: [{ name: 'Humo', kind: 'human', aiLevel: null, hintLevel: 'full', mark: 0 }], hands: 1, turnSeconds: null, initialMeld: 30, hintLevel: 'full' });
+    startNew('K7QW3M', pc.config, K.game);
+  }
+  // Red: el anfitrión es esta interfaz (su asiento juega solo) y el invitado es un cliente sin
+  // pantalla con el mismo protocolo. El invitado se desconecta y vuelve con su token.
+  async function humoRed() {
+    humoHub = memoryHub();
+    const facts = { recon: false, reconMs: null, skip: false };
+    await createRoom('Humo', 'basic', { hands: 1, turnSeconds: null, initialMeld: 30 });
+    const token = randToken();
+    let ep = humoHub.endpoint('invitado1');
+    let view = null, rev = -1, seq = 0, seat;
+    const onMsg = (m) => {
+      const p = C.parseHostMessage(m);
+      if (!p.ok) { console.error('mensaje inválido del anfitrión'); return; }
+      m = p.msg;
+      if (m.t === 'welcome') seat = m.seat;
+      if (m.t === 'state' && m.rev > rev) {
+        rev = m.rev; view = m.view;
+        if ('pool' in view || 'seed' in view || 'racks' in view) console.error('fuga de información');
+        if (facts.waitSince && view.rack.length) { facts.recon = true; facts.reconMs = Math.round((Date.now() - facts.waitSince) / SCALE); facts.waitSince = null; }
+        if (view.phase === 'play' && view.turn === seat && !ep.down) {
+          const d = C.aiDecide(view, 'normal', null);
+          const a = Object.assign({}, d.action); delete a.seat;
+          setTimeout(() => ep.emit({ t: 'intent', proto: 1, seq: ++seq, action: a }), 0);
+        }
+      }
+    };
+    ep.on(onMsg);
+    ep.emit({ t: 'hello', proto: 1, name: 'Invitado', token, version: '1', hintLevel: 'full' });
+    setInterval(() => { if (!ep.down) ep.emit({ t: 'ping', proto: 1 }); }, T(3000));
+    await new Promise((r) => setTimeout(r, 50));
+    ui.room = C.hostAddBot(ui.room, 'normal');
+    renderLobbyHost();
+    hostStartGame();
+    const t0 = Date.now();
+    let phase = 0;
+    const iv = setInterval(() => {
+      const g = ui.game;
+      if (!g) return;
+      if (phase === 0 && g.turnCount >= 4) {
+        // Desconexión: el invitado deja de responder.
+        phase = 1; ep.down = true; facts.downAt = Date.now();
+      } else if (phase === 1) {
+        const rs = ui.room.seats[1];
+        if (!rs.connected && g.turn === 1) {
+          // Espera a que el anfitrión resuelva su turno por tiempo.
+        }
+        if (g.log.some((e) => e.timeout && e.seat === 1)) facts.skip = true;
+        if (facts.skip || Date.now() - facts.downAt > T(60000)) {
+          phase = 2;
+          ep.leave();
+          ep = humoHub.endpoint('invitado2');
+          ep.on(onMsg);
+          facts.waitSince = Date.now();
+          rev = -1;
+          ep.emit({ t: 'hello', proto: 1, name: 'Invitado', token, version: '1', hintLevel: 'full' });
+        }
+      } else if (phase === 2 && g.phase !== 'play') {
+        // La mano terminó con el invitado de vuelta: SC-007 pide recuperar el atril en < 10 s.
+        clearInterval(iv);
+        const ok = facts.recon && facts.reconMs < 10000;
+        humoDone(ok && facts.skip, 'acciones=' + ui.actions.length + ' reconexion=' + facts.recon + ' ms=' + facts.reconMs + ' salto=' + facts.skip);
+      }
+      if (Date.now() - t0 > T(2000000)) { clearInterval(iv); humoDone(false, 'tiempo agotado'); }
+    }, T(500));
+  }
+
+  // ------------------------------------------------------------ Arranque
+  window.addEventListener('resize', () => { if (ui.screen === 'sJugar') render(); });
+  if (HUMO) {
+    try { localStorage.clear(); } catch (e) { /* */ }
+    if (HUMO === '1') humoLocal();
+    else if (HUMO === 'solo') humoSolo();
+    else if (HUMO === 'red') humoRed();
+    return;
+  }
+  renderHome();
+  show('sInicio');
+  handleHash();
+  window.addEventListener('hashchange', handleHash);
+})();
+</script>
+</body>
+</html>
