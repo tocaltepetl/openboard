@@ -1,0 +1,2362 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rebote</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+  /* Taller: panel de herramientas | tablero | impresión. Neutros pizarra fríos; el tablero conserva su tono cartón. */
+  :root {
+    --bg: #edf0f3; --panel: #fafbfc; --ink: #1d232a; --muted: #616b77; --line: #d3d9e0; --hover: #aab3bf;
+    --accent: #2563d6; --accent-soft: #e4edfd; --field: #ffffff; --preview: #e3e7ec; --on-ink: #ffffff;
+    --cell-a: #e9e4d8; --cell-b: #dfd8c8; --wall: #262a2f; --block: #4b4f55; --block-ink: #f2f4f6; --warn: #b3412e;
+    --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --gutter-l: max(16px, env(safe-area-inset-left, 0px)); --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #12161b; --panel: #1a1f26; --ink: #e4e8ed; --muted: #97a2af; --line: #2f3742; --hover: #4a5563;
+    --accent: #6d9cf2; --accent-soft: #1f2f4d; --field: #12161b; --preview: #0f1317; --on-ink: #12161b;
+    --cell-a: #3b3832; --cell-b: #34312b; --wall: #ece7da; --block: #6b6f76; --block-ink: #12161b; --warn: #f08a74;
+    color-scheme: dark; } }
+  :root[data-theme="dark"] {
+    --bg: #12161b; --panel: #1a1f26; --ink: #e4e8ed; --muted: #97a2af; --line: #2f3742; --hover: #4a5563;
+    --accent: #6d9cf2; --accent-soft: #1f2f4d; --field: #12161b; --preview: #0f1317; --on-ink: #12161b;
+    --cell-a: #3b3832; --cell-b: #34312b; --wall: #ece7da; --block: #6b6f76; --block-ink: #12161b; --warn: #f08a74;
+    color-scheme: dark; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 14px/1.45 var(--font-body); background: var(--bg); color: var(--ink); }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-block: 10px; padding-left: var(--gutter-l); padding-right: var(--gutter-r); border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font: 600 18px/1.2 var(--font-display); margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+  header .sp { flex: 1; }
+  .tabs { display: flex; gap: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .tabs button { border: 0; border-radius: 0; border-right: 1px solid var(--line); padding: 6px 14px; }
+  .tabs button:last-child { border-right: 0; }
+  .tabs button.on { background: var(--ink); color: var(--on-ink); box-shadow: none; }
+  main { display: grid; grid-template-columns: 250px minmax(0, 1fr) 300px; gap: 10px; padding-block: 10px; padding-left: var(--gutter-l); padding-right: var(--gutter-r); height: calc(100vh - 55px); }
+  body.no3d:not([data-mode="print"]) main { grid-template-columns: 250px minmax(0, 1fr); }
+  body.no3d:not([data-mode="print"]) #sidePanel, body.no3d #preview, body.no3d #previewTitle { display: none; }
+  body[data-mode="play"] #viewNote { display: none; }
+  #center { position: relative; }
+  /* Avisos tipo chat: abajo a la izquierda, sobre el hueco libre del panel izquierdo, sin tapar el tablero. */
+  #toasts { position: fixed; left: calc(var(--gutter-l) + 8px); bottom: 18px; width: 234px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; pointer-events: none; z-index: 5; }
+  .toast { display: flex; align-items: center; gap: 8px; background: var(--ink); color: var(--on-ink); font: 600 14px/1.3 var(--font-body); padding: 9px 13px; border-radius: 12px 12px 12px 3px; box-shadow: 0 6px 18px rgba(0,0,0,.25); animation: toastIn .35s cubic-bezier(.2,1.4,.4,1), toastOut .6s ease-in 5.4s forwards; }
+  .toast.pc { color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.25); }
+  .toast.warn { background: #c2410c; color: #fff; }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(-16px) scale(.85); } }
+  @keyframes toastOut { to { opacity: 0; } }
+  .bid-row.flash { animation: rowFlash 1.6s ease-out both; }
+  .bid-row.flash .bid { animation: bidPop .6s cubic-bezier(.2,1.6,.4,1) both; animation-delay: inherit; }
+  @keyframes rowFlash { 0%, 35% { background: color-mix(in srgb, var(--pc) 30%, transparent); box-shadow: inset 0 0 0 2px var(--pc); } }
+  @keyframes bidPop { 0% { transform: scale(1.9); color: var(--pc); } }
+  #gameBar.hurry { animation: barHurry 1s ease-in-out infinite; }
+  @keyframes barHurry { 50% { border-color: #ea580c; box-shadow: 0 0 0 3px rgba(234,88,12,.35); } }
+  #gameSub .hurry { color: var(--warn); animation: pulse 1s ease-in-out infinite; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow: auto; min-width: 0; }
+  h2 { font: 600 11px/1.3 var(--font-display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 14px 0 8px; }
+  h2:first-child { margin-top: 0; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 7px; padding: 6px 10px; cursor: pointer; }
+  button:hover { border-color: var(--hover); }
+  /* Tecla de atajo dentro del botón; con CSS para que sobreviva a los cambios de texto del botón. */
+  button[data-key]::after { content: attr(data-key); margin-left: 6px; padding: 0 4px; border: 1px solid currentColor; border-radius: 4px; font-size: .78em; opacity: .6; }
+  @media (hover: none) { button[data-key]::after { display: none; } }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+  button.primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  button.primary:hover { opacity: .88; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .grid5 button { padding: 6px 0; min-width: 0; }
+  .tool { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+  .tool small { color: var(--muted); font-size: 11px; }
+  .swatch { width: 100%; height: 26px; border-radius: 7px; }
+  .robot-key { display: block; margin-top: 3px; font: 600 12px/1 var(--font-display); color: var(--muted); }
+  .robot-dot { width: 22px; height: 22px; border-radius: 50%; margin: auto; border: 2px solid rgba(0,0,0,.25); }
+  .shape-btn svg, #mirrorDirs svg { width: 22px; height: 22px; display: block; margin: auto; color: var(--ink); }
+  .hint { color: var(--muted); font-size: 12px; margin: 6px 0; }
+  #center { display: flex; flex-direction: column; gap: 10px; padding: 10px; }
+  #boardWrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  #board { width: 100%; height: 100%; touch-action: none; user-select: none; }
+  #viewNote { font-size: 12px; color: var(--muted); text-align: center; min-height: 1.2em; }
+  label.row { display: grid; grid-template-columns: 1fr 84px; align-items: center; gap: 8px; margin: 5px 0; }
+  label.row input, label.row select { width: 100%; font: inherit; font-variant-numeric: tabular-nums; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); }
+  label.row:has(select) { grid-template-columns: 1fr 130px; }
+  label.chk { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  #preview { width: 100%; max-width: 100%; aspect-ratio: 1 / 0.8; border-radius: 8px; background: var(--preview); overflow: hidden; position: relative; }
+  #preview .msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 12px; padding: 12px; text-align: center; }
+  body.main3d #preview { height: 100%; aspect-ratio: auto; }
+  body.main3d #sidePanel #board { height: auto; aspect-ratio: 1; }
+  .stats { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .warn { font-size: 12px; color: var(--warn); }
+  #exportMsg { min-height: 1.2em; }
+  .plan { margin: 6px 0; padding-left: 20px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .plan li { margin: 4px 0; }
+  .plan b { font-weight: 600; }
+  .plan .note { color: var(--muted); }
+  .hint code { font-family: ui-monospace, monospace; font-size: 12px; background: var(--line); padding: 1px 4px; border-radius: 3px; display: inline-block; }
+  #colorWarn p { margin: 4px 0; }
+  .stack { display: flex; flex-direction: column; gap: 6px; }
+  #gameBar { display: none; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); }
+  #gameBar.on { display: grid; }
+  body[data-mode="print"] #gameBar { display: none; }
+  #gameBar.solved { border-color: #2fa84f; box-shadow: inset 0 0 0 1px #2fa84f; }
+  #gameIcon { width: 40px; height: 40px; }
+  #gameTitle { font: 600 15px/1.25 var(--font-display); }
+  #gameClock { float: right; margin-left: 10px; font: 600 15px/1.25 var(--font-display); font-variant-numeric: tabular-nums; }
+  #gameSub { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #gameBar.solved #gameSub { color: #23863f; font-weight: 600; }
+  #gameSub .eye { border: 0; background: none; padding: 0 3px; margin-left: 2px; vertical-align: -3px; color: var(--muted); box-shadow: none; }
+  #gameSub .eye:hover { color: var(--ink); }
+  #gameSub .min-val { color: var(--ink); font-weight: 600; letter-spacing: .02em; }
+  #gameBtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  #gameLog { margin: 6px 0 0; padding-left: 20px; font-size: 12px; font-variant-numeric: tabular-nums; max-height: 180px; overflow: auto; }
+  #gameLog li.skip { color: var(--muted); }
+  #bidBox { grid-column: 1 / -1; display: none; gap: 4px; }
+  #bidBox.on { display: grid; }
+  .bid-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) 54px auto; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 7px; font-size: 13px; }
+  .bid-row .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .bid-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bid-row .bid { font: 600 15px/1 var(--font-display); font-variant-numeric: tabular-nums; text-align: right; }
+  .bid-row form { display: flex; gap: 4px; }
+  .bid-row input { width: 54px; font: inherit; padding: 3px 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); }
+  .bid-row button { padding: 3px 8px; }
+  .bid-row.turn { background: var(--accent-soft); }
+  .bid-row.failed .nm, .bid-row.failed .bid { text-decoration: line-through; color: var(--muted); }
+  .bid-row.won { background: #e3f4e7; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bid-row.won { background: #1d3a26; } }
+  .bid-row .st { font-size: 12px; color: var(--muted); }
+  #playerList { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
+  #playerList li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+  #playerList .dot { width: 12px; height: 12px; border-radius: 50%; }
+  #playerList input { width: 100%; font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); }
+  #playerList .chips { font: 600 14px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+  #playerList button { padding: 2px 7px; }
+  #seedRow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; margin-top: 6px; }
+  #seed { width: 100%; font: inherit; text-transform: uppercase; text-overflow: ellipsis; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); color: var(--ink); }
+  #seed::placeholder, #seed.code { text-transform: none; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
+  .seg button { border: 0; border-radius: 0; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--ink); color: var(--on-ink); box-shadow: none; }
+  #netCodeShow { font: 600 22px/1 var(--font-display); letter-spacing: .12em; }
+  #netPeers { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
+  #netPeers li { display: flex; gap: 6px; align-items: center; }
+  #netPeers .tag { font-size: 11px; color: var(--muted); }
+  #netCode { width: 100%; font: 600 15px/1.2 var(--font-display); letter-spacing: .12em; text-transform: uppercase; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); color: var(--ink); }
+  #gameSol { grid-column: 1 / -1; font-size: 13px; display: none; }
+  #gameSol.on { display: block; }
+  #checkMsg { margin: 4px 0 0; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  @keyframes trailFade { from { opacity: .75; } to { opacity: 0; } }
+  .trail { animation: trailFade 2s ease-in forwards; }
+  .goal-ring { animation: pulse 1.2s ease-in-out infinite; }
+  .arrows { display: grid; grid-template-columns: repeat(3, 38px); gap: 4px; justify-content: center; }
+  .arrows button { padding: 4px 0; }
+  body[data-mode="print"] main { grid-template-columns: minmax(0, 1fr) 380px; }
+  .robot-acts:has(> [hidden]:first-child) { grid-template-columns: 1fr; }
+  #toggle3d.on { background: var(--accent-soft); border-color: var(--accent); }
+  body:not([data-mode="play"]) .play-only, body:not([data-mode="design"]) .design-only,
+  body:not([data-mode="print"]) .print-only, body[data-mode="print"] .not-print { display: none !important; }
+  #modes button { font-weight: 500; }
+  @media (max-width: 1100px) { main { grid-template-columns: minmax(0, 1fr); height: auto; } #boardWrap { height: min(90vw, 80vh); } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body data-mode="play">
+<header>
+  <h1>Rebote</h1>
+  <div class="tabs" id="modes">
+    <button data-mode="play" class="on">Jugar</button>
+    <button data-mode="design">Diseñar tablero</button>
+    <button data-mode="print">Imprimir en 3D</button>
+  </div>
+  <span class="sp"></span>
+  <button id="toggleSound" title="Sonido de los avisos">🔔</button>
+  <button id="toggleMain3d" class="play-only" title="Poner el tablero 3D como vista principal (el 2D pasa a un lado)">3D principal</button>
+  <button id="toggle3d" title="Mostrar u ocultar la vista 3D">Vista 3D</button>
+  <button id="undo" class="design-only" title="Deshacer (Ctrl+Z)">↶ Deshacer</button>
+  <button id="redo" class="design-only" title="Rehacer (Ctrl+Y)">↷ Rehacer</button>
+</header>
+<main>
+  <section class="panel play-only" id="playPanel">
+      <h2>Partida</h2>
+      <div class="seg" id="playersMode"><button data-pm="solo">Solo</button><button data-pm="multi">Varios</button><button data-pm="online">En línea</button></div>
+      <div id="playersBox">
+        <ul id="playerList"></ul>
+        <div class="grid2" id="playersEdit">
+          <button id="addPlayer">+ Jugador</button>
+          <label class="row" style="grid-template-columns:1fr 54px;margin:0" title="Segundos del reloj de arena, desde la primera apuesta">⏳ s <input type="number" id="bidTime" min="10" max="300" step="10"></label>
+        </div>
+      </div>
+      <div id="netBox" hidden>
+        <label class="row" style="grid-template-columns:1fr 150px">Tu nombre <input id="netName" maxlength="20"></label>
+        <div id="netIdle" class="stack">
+          <button id="netCreate">Crear sala</button>
+          <div class="grid2"><input id="netCode" maxlength="4" placeholder="CÓDIGO" autocomplete="off"><button id="netJoin">Unirse</button></div>
+        </div>
+        <div id="netOn" hidden>
+          <p style="margin:4px 0">Sala <span id="netCodeShow"></span> <span class="tag" id="netRole"></span></p>
+          <ul id="netPeers"></ul>
+          <button id="netLeave" style="width:100%">Salir de la sala</button>
+        </div>
+        <p class="hint" id="netInfo"></p>
+      </div>
+      <button class="primary" id="gameStart" style="width:100%">Empezar partida</button>
+      <p class="hint" id="gameHint">Los objetivos salen en orden aleatorio. Lleva cada uno con el robot de su color (al vórtice multicolor, cualquiera) en los menos movimientos posibles. Los robots avanzan hasta chocar con un muro u otro robot y se quedan donde terminan.</p>
+      <ol id="gameLog"></ol>
+      <h2>Robots</h2>
+      <p class="hint">Clic en un robot (o teclas 1–5) y deslízalo con las flechas o con un clic en su fila o columna. Fuera de la partida puedes arrastrarlos. Z deshace.</p>
+      <div class="grid5" id="robotBtns"></div>
+      <div class="arrows" style="margin-top:8px">
+        <span></span><button data-dir="up" title="Arriba (↑)">↑</button><span></span>
+        <button data-dir="left" title="Izquierda (←)">←</button><span></span><button data-dir="right" title="Derecha (→)">→</button>
+        <span></span><button data-dir="down" title="Abajo (↓)">↓</button><span></span>
+      </div>
+      <p class="stats" id="moves">Movimientos: 0</p>
+      <div class="grid2 robot-acts">
+        <button id="resetMoves">Volver al inicio</button>
+        <button id="randomRobots">Robots al azar</button>
+      </div>
+      <button id="playRandom" style="width:100%;margin-top:6px">🎲 Tablero nuevo al azar</button>
+      <button data-photo-open style="width:100%;margin-top:6px" title="Sube una foto de un tablero (oficial, impreso o hecho a mano) y juega en él">📷 Tablero desde una foto</button>
+      <div id="seedRow" title="La misma semilla da el mismo tablero, los mismos robots y los objetivos en el mismo orden. También acepta el código o el enlace que copia 🔗, con el tablero y la partida tal como estaban.">
+        <input id="seed" maxlength="4000" placeholder="Semilla o código" aria-label="Semilla o código" autocomplete="off" spellcheck="false">
+        <button id="seedPlay">Usar</button>
+        <button id="seedLink" title="Copiar el enlace a este tablero y a la partida tal como va" aria-label="Copiar el enlace a este tablero y a la partida tal como va">🔗</button>
+      </div>
+  </section>
+
+  <section class="panel design-only" id="designPanel">
+    <h2>Herramienta</h2>
+    <div class="stack" id="tools">
+      <button class="tool on" data-tool="wall">Muros <small>Clic cerca de un borde. Arrastra para pintar. Clic derecho borra.</small></button>
+      <button class="tool" data-tool="target">Objetivos <small>Coloca el color y la forma elegidos.</small></button>
+      <button class="tool" data-tool="block">Casillas bloqueadas <small>Como el bloque central.</small></button>
+      <button class="tool" data-tool="mirror">Espejos diagonales <small>Paredes diagonales de color: desvían 90° a los robots de otro color; el de su color pasa.</small></button>
+      <button class="tool" data-tool="erase">Borrador <small>Quita objetivos, espejos y bloqueos.</small></button>
+    </div>
+    <label class="chk"><input type="checkbox" id="showRobots"> Mostrar robots en el tablero</label>
+
+    <div id="targetOpts">
+      <h2>Color del objetivo</h2>
+      <div class="grid3" id="colors"></div>
+      <h2>Forma</h2>
+      <div class="grid3" id="shapes"></div>
+      <label class="chk"><input type="checkbox" id="autoL"> Añadir muros en L al colocar</label>
+    </div>
+
+    <div id="mirrorOpts">
+      <h2>Color del espejo</h2>
+      <div class="grid2" id="mirrorColors"></div>
+      <h2>Orientación</h2>
+      <div class="grid2" id="mirrorDirs">
+        <button data-mdir="/" title="De abajo-izquierda a arriba-derecha"><svg viewBox="0 0 20 20" width="22" height="22"><path d="M3 17L17 3" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+        <button data-mdir="\" title="De arriba-izquierda a abajo-derecha"><svg viewBox="0 0 20 20" width="22" height="22"><path d="M3 3L17 17" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+      </div>
+      <p class="hint">Clic en la misma casilla otra vez la gira; clic derecho la quita.</p>
+    </div>
+
+
+    <h2>Tablero</h2>
+    <label class="row">Casillas por lado <input type="number" id="size" min="4" max="32" step="2" value="16"></label>
+    <div class="stack">
+      <button id="random">🎲 Juego aleatorio</button>
+      <label class="chk"><input type="checkbox" id="randMirrors"> Con espejos diagonales</label>
+      <div class="grid2">
+        <button id="clearWalls">Quitar muros</button>
+        <button id="clearAll">Vaciar tablero</button>
+      </div>
+      <button id="resetCenter">Restaurar bloque central</button>
+      <button data-photo-open title="Sube una foto de un tablero (oficial, impreso o hecho a mano) y cárgalo aquí">📷 Tablero desde una foto</button>
+      <div id="photoRefBox" hidden>
+        <label class="chk"><input type="checkbox" id="photoRef" checked> Ver la foto debajo del tablero</label>
+        <label class="row">Transparencia <input type="range" id="photoRefOp" min="0.15" max="0.9" step="0.05" value="0.5"></label>
+      </div>
+      <button id="checkTargets" title="Busca la solución más corta de cada objetivo con los robots donde están ahora">Revisar objetivos</button>
+      <p class="hint" id="checkMsg"></p>
+    </div>
+
+    <h2>Archivo</h2>
+    <div class="grid2">
+      <button id="saveJson">Guardar .json</button>
+      <button id="loadJson">Abrir .json</button>
+    </div>
+    <input type="file" id="fileInput" accept=".json,application/json" hidden>
+    <p class="hint">El tablero y los robots se guardan solos en este navegador.</p>
+    <p class="stats" id="stats"></p>
+  </section>
+
+  <section class="panel" id="center">
+    <div id="toasts" aria-live="polite"></div>
+    <div id="gameBar">
+      <svg id="gameIcon" viewBox="-1.2 -1.2 2.4 2.4"></svg>
+      <div><span id="gameClock" title="Tiempo pensando la solución" hidden></span><div id="gameTitle"></div><div id="gameSub"></div></div>
+      <div id="gameBtns">
+        <button id="gameRetry" title="Devuelve los robots a donde estaban al empezar este objetivo">Reintentar</button>
+        <button id="gameBack" data-key="Z" title="Deshace el último movimiento (Z)">↶ Atrás</button>
+        <button id="gameShow" data-key="B" title="Vuelve al inicio del objetivo y reproduce la solución más corta (B)">Ver solución</button>
+        <button id="gameExplore" data-key="E" title="Prueba otras rutas desde el inicio del objetivo; no cambia el resultado (E)">Explorar otras</button>
+        <button id="gameReplay" data-key="B" title="Reproduce la solución óptima desde el inicio del objetivo; luego los robots vuelven a donde los dejaste (B)">▶ Ver la óptima</button>
+        <button id="bidDone" class="primary" title="Termina las apuestas sin esperar al reloj">¡A demostrar!</button>
+        <button id="demoFail" title="El jugador que demuestra se rinde: pasa el turno al siguiente">No lo logré</button>
+        <button id="gameNext" class="primary" title="Espacio, cuando ya está resuelto">Siguiente</button>
+        <button id="gameEnd">Terminar</button>
+      </div>
+      <div id="bidBox"></div>
+      <div id="gameSol"></div>
+    </div>
+    <div id="boardWrap"><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <div id="viewNote"></div>
+  </section>
+
+  <section class="panel" id="sidePanel">
+    <h2 id="previewTitle">Vista 3D</h2>
+    <div id="preview"><div class="msg" id="previewMsg">Cargando visor 3D…</div></div>
+    <div class="print-only">
+    <p class="stats" id="dims"></p>
+
+    <h2>Impresión (mm)</h2>
+    <label class="row">Dividir en
+      <select data-p="split"><option value="quad">4 cuadrantes</option><option value="full">1 pieza</option></select>
+    </label>
+    <label class="row">Tamaño de casilla <input type="number" data-p="cell" step="0.5" min="8"></label>
+    <label class="row">Grosor de la base <input type="number" data-p="baseT" step="0.2" min="0.6"></label>
+    <label class="row">Profundidad de ranuras <input type="number" data-p="groove" step="0.1" min="0"></label>
+    <label class="row">Ancho de ranuras <input type="number" data-p="gap" step="0.1" min="0"></label>
+    <label class="row">Grosor de muro <input type="number" data-p="wallT" step="0.2" min="0.8"></label>
+    <label class="row">Altura de muro <input type="number" data-p="wallH" step="0.2" min="0.2"></label>
+    <label class="row">Marco exterior <input type="number" data-p="frameW" step="0.5" min="0"></label>
+    <label class="chk"><input type="checkbox" data-p="frameMarks"> Marcas en el marco (punto / raya)</label>
+    <label class="row">Altura bloque central <input type="number" data-p="blockH" step="0.2" min="0"></label>
+    <label class="row">Relieve de objetivos <input type="number" data-p="targetH" step="0.1" min="0.2"></label>
+    <label class="row">Tamaño de objetivo (%) <input type="number" data-p="targetSize" step="5" min="20" max="90"></label>
+
+    <div id="jointOpts">
+      <label class="chk"><input type="checkbox" data-p="joints"> Uniones de cola de milano</label>
+      <label class="row">Largo <input type="number" data-p="jointDepth" step="0.5" min="3"></label>
+      <label class="row">Ancho <input type="number" data-p="jointWidth" step="0.5" min="4"></label>
+      <label class="row">Holgura lateral <input type="number" data-p="jointClear" step="0.05" min="0"></label>
+      <label class="row">Holgura vertical <input type="number" data-p="jointClearZ" step="0.1" min="0"></label>
+      <p class="hint">Todos los paneles llevan el mismo par: un macho en el borde que mira al siguiente panel (en sentido horario) y una hembra en el del anterior, así que cualquier panel va en cualquier posición girándolo. Los machos van en la mitad inferior de la base y no se ven desde arriba.<br><b>Para armar:</b> pon el primer panel y baja los dos siguientes en sentido horario, cada uno sobre el macho del anterior. Para el cuarto, levanta unos milímetros el lado exterior del primero, mete el cuarto por debajo (su hembra sobre el macho del tercero y su macho bajo el primero) y baja el primero. Si encajan muy duro de lado, sube la holgura lateral a 0.3; si quedan flojas, bájala. Si el panel queda levantado o cojea al encajar (el techo de la hembra se imprime en puente y suele combarse), sube la holgura vertical a 0.4 o 0.6: solo acorta la pestaña y no afloja la unión.</p>
+    </div>
+    <div>
+      <label class="chk"><input type="checkbox" data-p="labels"> Número del panel (1–4) hundido en el bloque central</label>
+    </div>
+    <h2>Color</h2>
+    <label class="row">Modo
+      <select data-p="colorMode">
+        <option value="inlay">Todos los colores en el tablero</option>
+        <option value="inserts">Insertos a presión</option>
+        <option value="relief">Objetivos en relieve</option>
+      </select>
+    </label>
+    <div id="inlayOpts">
+      <label class="chk"><input type="checkbox" data-p="gridColor"> Líneas de la cuadrícula de otro color</label>
+      <label class="row">Capas de color <input type="number" data-p="colorLayers" step="1" min="1" max="3"></label>
+      <p class="hint">Todo sale en una sola impresión. Las casillas, las líneas, los objetivos y los espejos quedan a ras, en la misma capa, cada uno como pieza aparte con su filamento. El vórtice multicolor sale en cuatro gajos. Encima van los muros, el borde y el bloque central. Se descarga un .3mf por panel con los filamentos ya asignados. Con 1 capa de color hay menos pausas; con 2 el color cubre mejor, pero las pausas casi se duplican.</p>
+    </div>
+    <div id="insertOpts">
+      <label class="row">Profundidad del hueco <input type="number" data-p="insertDepth" step="0.1" min="0.4"></label>
+      <label class="row">Holgura del encaje <input type="number" data-p="insertClear" step="0.05" min="0"></label>
+      <p class="hint">Los paneles salen en un solo color con huecos, y cada color sale en su propio archivo con todas sus piezas de todos los paneles: un solo cambio de filamento por color. Los objetivos quedan a ras de la superficie y los espejos entran en su ranura. Prueba primero una pieza: si entra muy dura, sube la holgura (0.2); si queda floja, bájala (0.1).</p>
+    </div>
+    <h2>Cambios de filamento</h2>
+    <p class="hint">Pon aquí las alturas de capa de tu slicer.</p>
+    <label class="row">Altura de capa <input type="number" id="p-layerH" data-p="layerH" step="0.02" min="0.04"></label>
+    <label class="row">Primera capa <input type="number" id="p-firstLayerH" data-p="firstLayerH" step="0.02" min="0.04"></label>
+    <div id="planInlay">
+      <p class="stats" id="inlaySummary"></p>
+      <ol class="plan" id="filamentList"></ol>
+      <p class="hint"><b>Configura OrcaSlicer una vez</b> (en tu perfil de impresora):<br>
+      1. En «Ajustes de la impresora → Multimaterial», activa <b>Cambio manual de filamento</b> («Manual filament change»). Así Orca no manda comandos T0…T6 ni pausa al inicio.<br>
+      2. En «G-code de la máquina → G-code de cambio de filamento» pon:<br><code>M117 Pon el filamento {next_extruder + 1}<br>M600</code><br>La pantalla te dirá qué número poner en cada pausa.<br>
+      3. Añade 7 filamentos en la barra lateral, en el orden de la lista. Si no tienes un color, repite otro.<br>
+      <b>Para imprimir:</b> abre el .3mf del panel (para poner dos en la cama, agrega el otro con «Archivo → Importar») e imprime con el filamento 1 cargado. En cada pausa, cambia al filamento indicado, purga hasta que salga limpio, retira el hilo y reanuda. Si activas la torre de purga, Orca limpia el color solo, a cambio de algo más de filamento.</p>
+    </div>
+    <div id="planLayers">
+      <p class="stats" id="colorStart"></p>
+      <ol class="plan" id="colorPlan"></ol>
+      <p class="hint">En OrcaSlicer: en la vista previa, clic derecho sobre esa capa en la barra vertical → «Añadir cambio de color». La impresora se pausa (M600) para que cambies el filamento.</p>
+    </div>
+    <div id="colorWarn"></div>
+    <div id="noInsertOpts">
+      <label class="chk"><input type="checkbox" data-p="separateTargets"> Objetivos y espejos en archivos aparte</label>
+      <label class="chk"><input type="checkbox" data-p="engrave"> FreeCAD: objetivos grabados</label>
+      <p class="hint">Los objetivos en relieve y los espejos salen del color de los muros.</p>
+    </div>
+
+    <h2>Robot</h2>
+    <label class="row">Diámetro de la peana <input type="number" data-p="robotDiam" step="0.5" min="5"></label>
+    <label class="row">Altura <input type="number" data-p="robotH" step="1" min="8"></label>
+    <p class="warn" id="robotWarn"></p>
+
+    <h2>Exportar</h2>
+    <div class="stack">
+      <button class="primary" id="exportStl">Descargar STL del tablero (.zip)</button>
+      <button id="exportRobot">Descargar STL del robot</button>
+      <button id="exportFc">Descargar macro de FreeCAD (.FCMacro)</button>
+    </div>
+    <p class="stats" id="exportMsg" role="status"></p>
+    <p class="hint">El robot es un solo archivo: imprímelo 5 veces, una en cada color (rojo, verde, azul, amarillo y gris/plata). La macro de FreeCAD crea los paneles, las piezas de color y el robot como sólidos editables.</p>
+    </div>
+    <p class="hint not-print">¿Quieres el tablero de verdad? En <b>Imprimir en 3D</b> lo exportas para tu impresora.</p>
+  </section>
+</main>
+
+<script src="core.js"></script>
+<script>
+(() => {
+  const C = window.RRCore;
+  const $ = (s) => document.querySelector(s);
+  const LS_PROJECT = 'rr-project-v2', LS_OLD = 'rr-board-v1', LS_PARAMS = 'rr-params-v2', LS_PARAMS_OLD = 'rr-params-v1';
+
+  // ---------- Almacenamiento (puede no estar disponible) ----------
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
+  };
+
+  // ---------- Estado ----------
+  let pr = null, params;
+  try {
+    const saved = store.get(LS_PROJECT) || store.get(LS_OLD);
+    if (saved) pr = C.deserializeProject(JSON.parse(saved));
+  } catch { pr = null; }
+  if (!pr) pr = C.newProject(16);
+  try {
+    const saved = store.get(LS_PARAMS);
+    if (saved) params = { ...C.DEFAULT_PARAMS, ...JSON.parse(saved) };
+    else params = { ...C.DEFAULT_PARAMS, ...JSON.parse(store.get(LS_PARAMS_OLD) || '{}') };
+  } catch { params = { ...C.DEFAULT_PARAMS }; }
+  // Migración: en la revisión 4 llega el modo «todo en el tablero» y pasa a ser el predeterminado.
+  delete params.exportB; // ya no hay tablero B
+  if ((params.paramsRev || 0) < 5 || params.colorMode === 'direct') { params.colorMode = 'inlay'; delete params.bandLayers; }
+  // Migración: los muros y el bloque central pasan a 2 capas (0.4 mm) en la revisión 3.
+  if ((params.paramsRev || 0) < 3) {
+    params.wallH = C.DEFAULT_PARAMS.wallH; params.blockH = C.DEFAULT_PARAMS.blockH;
+    params.paramsRev = 3; delete params.labelColor;
+  }
+  if ((params.paramsRev || 0) < 5) { params.paramsRev = 5; store.set(LS_PARAMS, JSON.stringify(params)); }
+  delete params.sides; delete params.joinType;
+
+  const PLAYER_COLORS = ['#7c3aed', '#0d9488', '#ea580c', '#db2777', '#65a30d', '#0369a1'];
+  const loadJSON = (k, d) => { try { const v = JSON.parse(store.get(k)); return v == null ? d : v; } catch { return d; } };
+  const ui = { players: loadJSON('rr-players', [{ name: 'Jugador 1' }, { name: 'Jugador 2' }]), pmode: store.get('rr-pmode') || (store.get('rr-multi') === '1' ? 'multi' : 'solo'), net: null, bidTime: +store.get('rr-bid-time') || 60, mode: 'play', game: null, check: null, showRobots: store.get('rr-show-robots') !== '0', tool: 'wall', color: 'rojo', shape: 'circulo', robot: 'rojo', mcolor: 'rojo', mdir: '/', hover: null, moves: 0, start: null };
+  const undoStack = [], redoStack = [];
+  const snap = () => JSON.stringify(C.serializeProject(pr));
+  function checkpoint() { undoStack.push(snap()); if (undoStack.length > 300) undoStack.shift(); redoStack.length = 0; }
+  function restore(s) { pr = C.deserializeProject(JSON.parse(s)); $('#size').value = pr.n; changed(); }
+
+
+  function changed() {
+    if (ui.check && !ui.game) { if (ui.check.running) Solver.cancel(); ui.check = null; $('#checkMsg').textContent = ''; $('#checkTargets').disabled = false; }
+    if (!(ui.net && ui.net.role === 'client')) {
+      if (ui.seed && boardSig() !== ui.seed.sig) setSeed(null); // se editó: ya no es el tablero de la semilla
+      if (!(ui.seed && ui.seed.fromUrl)) store.set(LS_PROJECT, snap()); // abrir un enlace no pisa el tablero guardado
+    }
+    render();
+    document.dispatchEvent(new Event('rr-change'));
+    netDirty();
+    syncUrl();
+  }
+
+  // ---------- Paletas ----------
+  const NAMES = { rojo: 'Rojo', verde: 'Verde', azul: 'Azul', amarillo: 'Amarillo', multicolor: 'Multicolor', plata: 'Plata',
+    circulo: 'Círculo', triangulo: 'Triángulo', cuadrado: 'Cuadrado', hexagono: 'Hexágono', estrella: 'Estrella', vortice: 'Vórtice' };
+  function shapeIcon(shape, fill) {
+    const pts = C.shapeUnit(shape).map(([x, y]) => `${(x * 10).toFixed(2)},${(-y * 10).toFixed(2)}`).join(' ');
+    return `<svg viewBox="-11 -11 22 22"><polygon points="${pts}" fill="${fill}"/></svg>`;
+  }
+  const fillFor = (color) => (color === 'multicolor' ? 'url(#multiGrad)' : C.COLORS[color].hex);
+
+  function buildPalette() {
+    $('#colors').innerHTML = Object.keys(C.COLORS).map((c) =>
+      `<button data-color="${c}" title="${NAMES[c]}"><div class="swatch" style="background:${c === 'multicolor' ? 'conic-gradient(#e0393e 0 25%,#f2c230 0 50%,#2fa84f 0 75%,#2d6fd8 0)' : C.COLORS[c].hex}"></div></button>`).join('');
+    $('#shapes').innerHTML = C.SHAPES.map((s) => `<button class="shape-btn" data-shape="${s}" title="${NAMES[s]}">${shapeIcon(s, 'currentColor')}</button>`).join('');
+    $('#mirrorColors').innerHTML = C.MIRROR_COLORS.map((c) => `<button data-mcolor="${c}" title="${NAMES[c]}"><div class="swatch" style="background:${C.COLORS[c].hex}"></div></button>`).join('');
+    $('#robotBtns').innerHTML = Object.keys(C.ROBOTS).map((r, i) => `<button data-robot="${r}" title="Robot ${NAMES[r].toLowerCase()} (tecla ${i + 1})"><div class="robot-dot" style="background:${C.ROBOTS[r].hex}"></div><span class="robot-key">${i + 1}</span></button>`).join('');
+    syncPalette();
+  }
+  function syncArrows() { const lock = robotsLocked(); document.querySelectorAll('[data-dir]').forEach((x) => { x.disabled = lock; }); }
+  function syncPalette() {
+    syncArrows();
+    document.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('on', b.dataset.color === ui.color));
+    document.querySelectorAll('[data-shape]').forEach((b) => b.classList.toggle('on', b.dataset.shape === ui.shape));
+    document.querySelectorAll('[data-robot]').forEach((b) => b.classList.toggle('on', b.dataset.robot === ui.robot));
+    document.querySelectorAll('[data-mcolor]').forEach((b) => b.classList.toggle('on', b.dataset.mcolor === ui.mcolor));
+    document.querySelectorAll('[data-mdir]').forEach((b) => b.classList.toggle('on', b.dataset.mdir === ui.mdir));
+    $('#mirrorOpts').style.display = ui.tool === 'mirror' ? '' : 'none';
+    document.querySelectorAll('[data-tool]').forEach((b) => {
+      b.classList.toggle('on', b.dataset.tool === ui.tool);
+      b.disabled = !!ui.game && b.dataset.tool !== 'robot';
+    });
+    $('#targetOpts').style.display = ui.tool === 'target' ? '' : 'none';
+    $('#showRobots').checked = ui.showRobots;
+    $('#showRobots').disabled = !!ui.game;
+    $('#undo').disabled = $('#redo').disabled = !!ui.game;
+    $('#gameStart').textContent = ui.game ? 'Partida en curso' : 'Empezar partida';
+    $('#gameStart').disabled = !!ui.game;
+    $('#resetMoves').hidden = !!ui.game;
+    ['random', 'clearWalls', 'clearAll', 'resetCenter'].forEach((id) => { $('#' + id).disabled = !!ui.game; });
+    $('#size').disabled = !!ui.game;
+    const netClient = !!(ui.net && ui.net.role === 'client');
+    $('#playRandom').disabled = !!ui.game || netClient;
+    $('#randomRobots').disabled = netClient || !!(ui.game && ui.game.multi && ui.game.phase !== 'bid');
+    $('#resetMoves').disabled = netClient;
+    $('#seed').disabled = $('#seedPlay').disabled = netClient || !!(ui.game && ui.game.multi && !ui.game.over);
+    document.querySelectorAll('[data-mode]').forEach((b) => { b.disabled = netClient && b.dataset.mode !== 'play'; });
+    $('#checkTargets').disabled = !!ui.game || !!(ui.check && ui.check.running);
+    $('#moves').textContent = `Movimientos: ${ui.moves}`;
+    if (ui.game && !ui.game.over) renderGame();
+  }
+  $('#colors').addEventListener('click', (e) => { const b = e.target.closest('[data-color]'); if (b) { ui.color = b.dataset.color; syncPalette(); } });
+  $('#shapes').addEventListener('click', (e) => { const b = e.target.closest('[data-shape]'); if (b) { ui.shape = b.dataset.shape; syncPalette(); } });
+  $('#mirrorColors').addEventListener('click', (e) => { const b = e.target.closest('[data-mcolor]'); if (b) { ui.mcolor = b.dataset.mcolor; syncPalette(); } });
+  $('#mirrorDirs').addEventListener('click', (e) => { const b = e.target.closest('[data-mdir]'); if (b) { ui.mdir = b.dataset.mdir; syncPalette(); } });
+  $('#robotBtns').addEventListener('click', (e) => { const b = e.target.closest('[data-robot]'); if (b) { ui.robot = b.dataset.robot; syncPalette(); render(); } });
+  $('#showRobots').addEventListener('change', (e) => {
+    ui.showRobots = e.target.checked; store.set('rr-show-robots', ui.showRobots ? '1' : '0');
+    if (!ui.showRobots && ui.tool === 'robot') ui.tool = 'wall';
+    syncPalette(); render();
+  });
+  function setMode(m) {
+    if (m === ui.mode) return;
+    if (ui.net && ui.net.role === 'client' && m !== 'play') return;
+    if (m === 'design' && ui.game) endGame(false);
+    ui.mode = m; document.body.dataset.mode = m;
+    if (m === 'play') ui.tool = 'robot';
+    else if (m === 'design') ui.tool = ui.tool && ui.tool !== 'robot' ? ui.tool : 'wall';
+    ui.hover = null;
+    document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+    layout3d();
+    syncPalette(); render();
+    document.dispatchEvent(new Event('rr-change'));
+  }
+  $('#modes').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); });
+  $('#tools').addEventListener('click', (e) => { const b = e.target.closest('[data-tool]'); if (b && !b.disabled) { ui.tool = b.dataset.tool; syncPalette(); render(); } });
+  // ---------- Dibujo del tablero ----------
+  const svg = $('#board');
+  const PAD = 0.5;
+  // Objetivo de la ronda, para mostrarlo sobre el bloque central (si sus 4 casillas siguen bloqueadas).
+  function centerGoal() {
+    const b = pr.board, h = b.n / 2;
+    if (ui.mode !== 'play' || ![[h - 1, h - 1], [h - 1, h], [h, h - 1], [h, h]].every(([r, c]) => b.blocked.has(`${r}:${c}`))) return null;
+    return goalTarget() || null;
+  }
+  function render() {
+    syncArrows();
+    const board = pr.board, N = board.n, h = N / 2;
+    svg.setAttribute('viewBox', `${-PAD} ${-PAD} ${N + 2 * PAD} ${N + 2 * PAD}`);
+    const parts = [];
+    parts.push(`<defs><linearGradient id="multiGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e0393e"/><stop offset=".25" stop-color="#e0393e"/>
+      <stop offset=".25" stop-color="#f2c230"/><stop offset=".5" stop-color="#f2c230"/>
+      <stop offset=".5" stop-color="#2fa84f"/><stop offset=".75" stop-color="#2fa84f"/>
+      <stop offset=".75" stop-color="#2d6fd8"/><stop offset="1" stop-color="#2d6fd8"/></linearGradient></defs>`);
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const blocked = board.blocked.has(`${r}:${c}`);
+      const fill = blocked ? 'var(--block)' : ((r + c) % 2 ? 'var(--cell-b)' : 'var(--cell-a)');
+      parts.push(`<rect x="${c + 0.02}" y="${r + 0.02}" width="0.96" height="0.96" rx="0.06" fill="${fill}"/>`);
+    }
+    if (ui.photo && ui.photo.n === N && ui.mode === 'design' && $('#photoRef').checked)
+      parts.push(`<image href="${ui.photo.url}" x="0" y="0" width="${N}" height="${N}" preserveAspectRatio="none" opacity="${+$('#photoRefOp').value}" pointer-events="none"/>`);
+    if (C.isSplit(params)) {
+      if (ui.mode !== 'play') parts.push(`<path d="M${h} 0V${N}M0 ${h}H${N}" stroke="#2d6fd8" stroke-width="0.03" stroke-dasharray="0.15 0.12" opacity=".6"/>`);
+      // Etiquetas de pieza
+      const labels = ui.mode === 'play' ? [] : [1, 2, 3, 4];
+      [[0, 0], [0, 1], [1, 0], [1, 1]].forEach(([qr, qc], i) => {
+        // Etiqueta sobre la casilla central del panel (como se imprime)
+        const r = qr ? h : h - 1, c = qc ? h : h - 1;
+        if (labels[i] && board.blocked.has(`${r}:${c}`)) parts.push(`<text x="${c + 0.5}" y="${r + 0.62}" text-anchor="middle" font-size="0.36" fill="var(--block-ink)" font-weight="700">${labels[i]}</text>`);
+      });
+    }
+    for (const [k, t] of Object.entries(board.targets)) {
+      const [r, c] = k.split(':').map(Number);
+      const R = 0.5 * params.targetSize;
+      const pts = C.shapeUnit(t.shape).map(([x, y]) => `${(c + 0.5 + x * R).toFixed(3)},${(r + 0.5 - y * R).toFixed(3)}`).join(' ');
+      const dim = ui.mode === 'play' && goalKey() && k !== goalKey();
+      parts.push(`<polygon points="${pts}" fill="${fillFor(t.color)}" stroke="rgba(0,0,0,.25)" stroke-width="0.02"${dim ? ' opacity="0.3"' : ''}/>`);
+    }
+    if (ui.mode === 'play' && goalKey()) {
+      const [r, c] = goalKey().split(':').map(Number);
+      parts.push(`<rect class="goal-ring" x="${c + 0.04}" y="${r + 0.04}" width="0.92" height="0.92" rx="0.12" fill="none" stroke="var(--ink)" stroke-width="0.07" pointer-events="none"/>`);
+    }
+    for (const [k, m] of Object.entries(board.mirrors || {})) {
+      const [r, c] = k.split(':').map(Number), i = 0.14;
+      const d = m.dir === '/' ? `M${c + i} ${r + 1 - i}L${c + 1 - i} ${r + i}` : `M${c + i} ${r + i}L${c + 1 - i} ${r + 1 - i}`;
+      parts.push(`<path d="${d}" stroke="rgba(0,0,0,.35)" stroke-width="0.17" stroke-linecap="round"/><path d="${d}" stroke="${C.COLORS[m.color].hex}" stroke-width="0.12" stroke-linecap="round"/>`);
+    }
+    const cg = centerGoal();
+    if (cg) {
+      const pts = C.shapeUnit(cg.shape).map(([x, y]) => `${(h + x * 0.58).toFixed(3)},${(h - y * 0.58).toFixed(3)}`).join(' ');
+      parts.push(`<g pointer-events="none"><circle cx="${h}" cy="${h}" r="0.82" fill="var(--cell-a)"/>
+        <polygon points="${pts}" fill="${fillFor(cg.color)}" stroke="rgba(0,0,0,.25)" stroke-width="0.03"/></g>`);
+    }
+    const wt = Math.max(0.08, Math.min(0.2, params.wallT / params.cell));
+    let d = '';
+    for (const [t, r, c] of C.allWallEdges(board)) d += t === 'h' ? `M${c} ${r}H${c + 1}` : `M${c} ${r}V${r + 1}`;
+    parts.push(`<path d="${d}" stroke="var(--wall)" stroke-width="${wt}" stroke-linecap="square"/>`);
+
+    // Marcas del marco: punto en las filas/columnas pares, raya en las impares, contadas desde el centro hacia
+    // fuera (como en el modelo impreso: así no cambian al girar un panel). Las del robot elegido van en su color.
+    const sel = (ui.tool === 'robot' && (ui.showRobots || ui.game || ui.mode === 'play') && pr.robots[ui.robot]) || null;
+    const off = PAD * 0.5, marks = [];
+    for (let i = 0; i < N; i++) {
+      const m = i + 0.5, even = C.markIsDot(N, i);
+      for (const [axis, side] of [['col', -off], ['col', N + off], ['row', -off], ['row', N + off]]) {
+        const hit = sel && (axis === 'row' ? sel[0] === i : sel[1] === i);
+        const col = hit ? C.ROBOTS[ui.robot].hex : 'var(--muted)', k = hit ? 1.5 : 1;
+        const [x, y] = axis === 'col' ? [m, side] : [side, m];
+        if (even) marks.push(`<circle cx="${x}" cy="${y}" r="${0.065 * k}" fill="${col}"/>`);
+        else {
+          const L = 0.13 * k, w = 0.045 * k;
+          marks.push(axis === 'col' ? `<path d="M${x} ${y - L}V${y + L}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`
+                                     : `<path d="M${x - L} ${y}H${x + L}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`);
+        }
+      }
+    }
+    parts.push(`<g pointer-events="none">${marks.join('')}</g>`);
+
+    // Robots
+    // Resultado de «Revisar objetivos»: mínimo de movimientos en cada objetivo
+    if (ui.check && !ui.game) for (const [k, res] of Object.entries(ui.check.results)) {
+      const [r, c] = k.split(':').map(Number), bad = res.status === 'impossible' || res.status === 'none';
+      const label = res.status === 'solved' ? res.moves.length : bad ? '✕' : '?';
+      parts.push(`<g transform="translate(${c + 0.8} ${r + 0.2})" pointer-events="none"><circle r="0.2" fill="${bad ? 'var(--warn)' : 'var(--ink)'}"/>
+        <text y="0.075" text-anchor="middle" font-size="0.22" font-weight="700" fill="var(--panel)">${label}</text></g>`);
+    }
+    // Trazas: el camino de cada movimiento se desvanece (el retraso negativo mantiene la animación al redibujar)
+    const now = performance.now();
+    trails = trails.filter((tr) => now - tr.t < TRAIL_MS);
+    const robotsOn = ui.showRobots || ui.game || ui.mode === 'play';
+    if (robotsOn) for (const tr of trails) {
+      const pts = tr.path.map(([r, c]) => `${c + 0.5},${r + 0.5}`).join(' ');
+      parts.push(`<polyline class="trail" style="animation-delay:-${Math.round(now - tr.t)}ms" points="${pts}" fill="none" stroke="${C.ROBOTS[tr.name].hex}" stroke-width="0.16" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`);
+      const [r0, c0] = tr.path[0];
+      parts.push(`<circle class="trail" style="animation-delay:-${Math.round(now - tr.t)}ms" cx="${c0 + 0.5}" cy="${r0 + 0.5}" r="0.2" fill="none" stroke="${C.ROBOTS[tr.name].hex}" stroke-width="0.06" pointer-events="none"/>`);
+    }
+    if (robotsOn) for (const [name, [r, c]] of Object.entries(pr.robots)) {
+      const sel = ui.tool === 'robot' && name === ui.robot;
+      const dragging = drag && drag.mode === 'robot' && drag.name === name && drag.to;
+      const [rr, cc] = dragging ? drag.to : [r, c];
+      parts.push(`<g transform="translate(${cc + 0.5} ${rr + 0.5})" opacity="${dragging ? 0.7 : 1}">
+        ${sel ? '<circle r="0.44" fill="none" stroke="var(--ink)" stroke-width="0.05" stroke-dasharray="0.12 0.08"/>' : ''}
+        <circle r="0.34" fill="${C.ROBOTS[name].hex}" stroke="rgba(0,0,0,.45)" stroke-width="0.04"/>
+        <rect x="-0.15" y="-0.2" width="0.3" height="0.2" rx="0.04" fill="rgba(255,255,255,.85)"/>
+        <circle cx="-0.07" cy="-0.1" r="0.035" fill="#2b2a27"/><circle cx="0.07" cy="-0.1" r="0.035" fill="#2b2a27"/></g>`);
+    }
+    // Si un robot tapa el objetivo de la ronda, se muestra en miniatura en la esquina de la casilla, encima del robot.
+    if (robotsOn && ui.mode === 'play' && goalKey()) {
+      const gk = goalKey(), t = board.targets[gk], [r, c] = gk.split(':').map(Number);
+      if (t && robotAt(r, c)) {
+        const R = 0.17, cx = c + 0.8, cy = r + 0.2;
+        const pts = C.shapeUnit(t.shape).map(([x, y]) => `${(cx + x * R).toFixed(3)},${(cy - y * R).toFixed(3)}`).join(' ');
+        parts.push(`<g pointer-events="none"><circle cx="${cx}" cy="${cy}" r="0.24" fill="var(--panel)" stroke="var(--ink)" stroke-width="0.035"/>
+          <polygon points="${pts}" fill="${fillFor(t.color)}" stroke="rgba(0,0,0,.3)" stroke-width="0.015"/></g>`);
+      }
+    }
+
+    if (ui.hover && ui.tool === 'wall') {
+      const e = ui.hover;
+      const hd = e.t === 'h' ? `M${e.c} ${e.r}H${e.c + 1}` : `M${e.c} ${e.r}V${e.r + 1}`;
+      parts.push(`<path d="${hd}" stroke="${board.walls.has(e.key) ? '#e0393e' : '#2d6fd8'}" stroke-width="${wt}" stroke-linecap="square" opacity=".55" pointer-events="none"/>`);
+    } else if (ui.hover && ui.hover.cell) {
+      const [r, c] = ui.hover.cell;
+      parts.push(`<rect x="${c}" y="${r}" width="1" height="1" fill="none" stroke="#2d6fd8" stroke-width="0.05" pointer-events="none"/>`);
+    }
+    svg.innerHTML = parts.join('');
+
+    const nT = Object.keys(board.targets).length;
+    const nM = Object.keys(board.mirrors || {}).length;
+    $('#stats').textContent = `${N}×${N} · ${board.walls.size} muros interiores · ${nT} objetivos · ${nM} espejos · ${board.blocked.size} casillas bloqueadas`;
+    $('#viewNote').textContent = ui.mode === 'play'
+      ? 'Teclas: 1–5 eligen robot, flechas lo mueven, Z deshace.'
+      : ui.mode === 'print' ? 'Así quedará impreso. Para cambiarlo, ve a Diseñar tablero.'
+      : C.isSplit(params) ? 'Editando el tablero (paneles 1–4 tal como se imprimen).' : 'Editando el tablero.';
+    $('#jointOpts').style.display = C.isSplit(params) ? '' : 'none';
+    const mode = params.colorMode;
+    $('#inlayOpts').hidden = mode !== 'inlay';
+    $('#planInlay').hidden = mode !== 'inlay';
+    $('#planLayers').hidden = mode === 'inlay';
+    $('#insertOpts').hidden = mode !== 'inserts';
+    $('#noInsertOpts').hidden = mode !== 'relief';
+    $('#exportFc').disabled = mode === 'inlay';
+    $('#exportFc').title = mode === 'inlay' ? 'La macro de FreeCAD no cubre el modo «todos los colores en el tablero»; usa el .3mf o cambia de modo.' : '';
+    $('#exportStl').textContent = mode === 'inlay' ? 'Descargar 3MF del tablero (.zip)' : 'Descargar STL del tablero (.zip)';
+    const plan = C.colorChangePlan(params, pr);
+    $('#colorStart').textContent = mode === 'inlay' ? '' : 'Empieza con el filamento de la base.';
+    if (plan.filaments) {
+      const cl = plan.colorLayers;
+      $('#inlaySummary').textContent = `Unas ${plan.pauses} pausas por impresión: ${cl.n > 1 ? `en las capas de ${(cl.from).toFixed(2)} a ${cl.to.toFixed(2)} mm` : `en la capa de ${cl.to.toFixed(2)} mm`} (los colores) y en la de ${plan.wallsAt.toFixed(2)} mm (los muros). Filamentos en Orca:`;
+      $('#filamentList').replaceChildren(...plan.filaments.map((f) => {
+        const li = document.createElement('li');
+        li.textContent = f.name + (f.used ? '' : ' (no se usa en tus paneles)');
+        if (!f.used) li.className = 'note';
+        return li;
+      }));
+    }
+    const plist = $('#colorPlan'), pwarn = $('#colorWarn');
+    plist.replaceChildren(...(plan.changes || []).map((ch) => {
+      const li = document.createElement('li');
+      li.append('En la capa que termina en ');
+      const b = document.createElement('b'); b.textContent = `${ch.layerTop.toFixed(2)} mm`; li.append(b);
+      li.append(`: pon el filamento ${ch.to}`);
+      const n = document.createElement('span'); n.className = 'note'; n.textContent = ` (${ch.note})`; li.append(n, '.');
+      return li;
+    }));
+    pwarn.replaceChildren(...plan.warnings.map((w) => { const el = document.createElement('p'); el.className = 'warn'; el.textContent = w; return el; }));
+    const L = N * params.cell + 2 * C.edgeM(params);
+    const q = (N / 2) * params.cell + C.edgeM(params);
+    const plate = C.surfaceZ(params);
+    const hi = Math.max(params.wallH, params.blockH);
+    $('#dims').textContent = `Tablero: ${L.toFixed(1)} × ${L.toFixed(1)} mm` + (C.isSplit(params) ? ` · pieza ≈ ${q.toFixed(1)} mm` : '') +
+      ` · alto ${(plate + hi).toFixed(1)} mm`;
+    const free = params.cell - params.wallT;
+    $('#robotWarn').textContent = params.robotDiam > free ? `El robot (${params.robotDiam} mm) no cabe entre muros (${free.toFixed(1)} mm libres).` : '';
+  }
+
+  // ---------- Interacción ----------
+  function toBoard(ev) {
+    const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    return [p.x, p.y];
+  }
+  function edgeAt(x, y) {
+    const N = pr.n;
+    const c = Math.min(N - 1, Math.max(0, Math.floor(x))), r = Math.min(N - 1, Math.max(0, Math.floor(y)));
+    const fx = x - c, fy = y - r;
+    const [dist, t, er, ec] = [[fy, 'h', r, c], [1 - fy, 'h', r + 1, c], [fx, 'v', r, c], [1 - fx, 'v', r, c + 1]].sort((a, b) => a[0] - b[0])[0];
+    const key = t === 'h' ? C.hKey(er, ec) : C.vKey(er, ec);
+    if (C.isOuter(pr.board, key)) return null;
+    return { t, r: er, c: ec, key, dist };
+  }
+  function cellAt(x, y) {
+    const N = pr.n, c = Math.floor(x), r = Math.floor(y);
+    return r >= 0 && c >= 0 && r < N && c < N ? [r, c] : null;
+  }
+  const robotAt = (r, c) => Object.keys(pr.robots).find((n) => pr.robots[n][0] === r && pr.robots[n][1] === c);
+
+  const TRAIL_MS = 2000;
+  let trails = [];
+  // Con varios jugadores (o en línea) los robots solo se mueven en la demostración.
+  const lobbyLock = () => ui.mode === 'play' && !ui.game && ui.pmode !== 'solo';
+  function robotsLocked() {
+    const g = ui.game;
+    if (lobbyLock()) return true;
+    if (g && g.explore) return false;
+    if (g && !g.over && g.solved && !g.playing) return true; // ya resuelto: solo se mueve al explorar
+    if (!g || !g.multi || g.playing) return false;
+    if (g.phase !== 'demo' || g.solved) return true;
+    return !!(g.net && !netMyTurn());
+  }
+  function moveRobot(dir) {
+    const name = ui.robot; if (!pr.robots[name]) return;
+    const gm = ui.game;
+    if (lobbyLock()) return; // con varios jugadores, nadie mueve hasta que empiece la partida
+    const exploring = !!(gm && gm.explore);
+    if (gm && !gm.over && gm.solved && !gm.playing && !exploring) return;
+    if (gm && gm.multi && !gm.playing && !exploring && gm.phase !== 'demo') return; // en las apuestas nadie toca los robots
+    if (gm && gm.net && !gm.playing && !exploring && !ui.netRemote) {
+      // En línea mueve solo quien demuestra: los demás envían su movimiento al anfitrión, que lo aplica.
+      if (!netMyTurn()) return;
+      if (ui.net.role === 'client') { ui.net.conn.emit('act', { a: 'move', robot: name, dir }); return; }
+    }
+    const path = C.slidePath(pr.board, pr.robots, name, dir), to = path[path.length - 1];
+    if (to[0] === pr.robots[name][0] && to[1] === pr.robots[name][1]) return;
+    trails.push({ name, path, t: performance.now() });
+    if (!exploring) ui.lastTrail = { id: (ui.lastTrail ? ui.lastTrail.id : 0) + 1, name, path };
+    if (gm && (exploring ? !gm.playing : !gm.solved)) gm.hist.push(JSON.stringify(pr.robots));
+    if (!ui.start) ui.start = JSON.stringify(pr.robots);
+    checkpoint();
+    pr.robots[name] = to;
+    ui.moves++;
+    checkGoal(name);
+    if (gm && gm.multi && gm.phase === 'demo' && !gm.playing && !gm.solved && ui.moves >= gm.bids[gm.order[gm.turn]].n) {
+      syncPalette(); changed();
+      const turn = gm.turn;
+      setTimeout(() => { if (ui.game === gm && ui.moves >= gm.bids[gm.order[turn]].n) failDemo('se quedó sin movimientos', turn); }, 450);
+      return;
+    }
+    syncPalette(); changed();
+  }
+
+  // ---------- Solucionador (en un Web Worker para no congelar la página; si no se puede, en el hilo principal) ----------
+  const Solver = (() => {
+    let w = null, seq = 0, broken = false;
+    const pending = new Map();
+    function worker() {
+      if (w || broken) return w;
+      try {
+        const src = `const S = ${C.solverSource};\nonmessage = (e) => postMessage({ id: e.data.id, res: S.solve(e.data.spec) });`;
+        w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+        w.onmessage = (e) => { const p = pending.get(e.data.id); if (p) { pending.delete(e.data.id); p(e.data.res); } };
+        w.onerror = () => { broken = true; w.terminate(); w = null; for (const [id, p] of pending) { pending.delete(id); p({ status: 'cancelled' }); } };
+      } catch { broken = true; w = null; }
+      return w;
+    }
+    return {
+      run(spec) {
+        return new Promise((resolve) => {
+          const id = ++seq, wk = worker();
+          if (wk) { pending.set(id, resolve); wk.postMessage({ id, spec }); }
+          else setTimeout(() => resolve(C.solveSpec(spec)), 0);
+        }).then(C.solverResult);
+      },
+      cancel() { if (w) { w.terminate(); w = null; } for (const [id, p] of pending) { pending.delete(id); p({ status: 'cancelled' }); } },
+    };
+  })();
+  const MAX_DEPTH = 12;
+  const DIR_ARROW = { up: '↑', right: '→', down: '↓', left: '←' };
+  const solveNow = (goal) => Solver.run(C.solverSpec(pr.board, pr.robots, goal, { maxDepth: MAX_DEPTH, maxNodes: 1e7 }));
+
+  async function checkTargets() {
+    const keys = Object.keys(pr.board.targets);
+    if (!keys.length) { $('#checkMsg').textContent = 'Este tablero no tiene objetivos.'; return; }
+    const check = ui.check = { results: {}, running: true };
+    $('#checkTargets').disabled = true;
+    for (const [i, k] of keys.entries()) {
+      $('#checkMsg').textContent = `Revisando ${i + 1} de ${keys.length}…`;
+      const res = await solveNow(k);
+      if (ui.check !== check) return;
+      check.results[k] = res; render();
+    }
+    check.running = false;
+    $('#checkTargets').disabled = !!ui.game;
+    const rs = Object.values(check.results), ok = rs.filter((x) => x.status === 'solved').map((x) => x.moves.length);
+    const imp = rs.filter((x) => x.status === 'impossible').length, none = rs.filter((x) => x.status === 'none').length, hard = rs.filter((x) => x.status === 'timeout').length;
+    const parts = [`${ok.length} de ${rs.length} con solución` + (ok.length ? ` (de ${Math.min(...ok)} a ${Math.max(...ok)} movimientos)` : '')];
+    if (imp) parts.push(`${imp} imposible${imp > 1 ? 's' : ''} aunque se muevan los demás robots: ningún tope deja parar ahí (✕)`);
+    if (none) parts.push(`${none} sin solución en ${MAX_DEPTH} movimientos o menos desde aquí (✕)`);
+    if (hard) parts.push(`${hard} demasiado difícil${hard > 1 ? 'es' : ''} para buscar a fondo (?)`);
+    $('#checkMsg').textContent = parts.join('. ') + '. Con los robots en su posición actual; si los mueves, vuelve a revisar.';
+    render();
+  }
+  $('#checkTargets').onclick = checkTargets;
+
+  // ---------- Partida ----------
+  const ROBOT_NAMES = { rojo: 'rojo', verde: 'verde', azul: 'azul', amarillo: 'amarillo', plata: 'plateado' };
+  const SHAPE_NAMES = { circulo: 'círculo', triangulo: 'triángulo', cuadrado: 'cuadrado', hexagono: 'hexágono', estrella: 'estrella', vortice: 'vórtice' };
+  const COLOR_ADJ = { rojo: 'rojo', verde: 'verde', azul: 'azul', amarillo: 'amarillo', multicolor: 'multicolor' };
+  function shuffle(a, rnd = Math.random) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  const goalKey = () => ui.game && !ui.game.over && ui.game.deck[ui.game.i];
+  const goalTarget = () => goalKey() && pr.board.targets[goalKey()];
+  const canReach = (t, name) => t.color === 'multicolor' || t.color === name;
+
+  // ---------- Semilla y código para compartir ----------
+  // La semilla da el mismo tablero, robots y orden de objetivos. El código (en el enlace, ?t=rr1.…) lleva además
+  // el tablero tal cual (aunque se haya editado) y el estado de la partida: robots al empezar el objetivo en
+  // curso, orden de los objetivos y cuál toca. La dirección de la página lleva siempre el código de ahora.
+  const boardSig = () => JSON.stringify(C.serializeProject(pr).board);
+  const cleanSeed = (s) => String(s ?? '').trim().toUpperCase().slice(0, 40);
+  const newSeed = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from({ length: 6 }, () => L[Math.floor(Math.random() * L.length)]).join(''); };
+  function urlWith(code) {
+    const u = new URL(location.href);
+    u.searchParams.delete('t');
+    if (code) u.searchParams.set('t', code);
+    return u.href;
+  }
+  // El estado de ahora: en partida, los robots como estaban al empezar el objetivo en curso.
+  function currentCode() {
+    const g = ui.game, live = g && !g.over;
+    return C.encodeState({
+      board: pr.board,
+      robots: live && ui.start ? JSON.parse(ui.start) : pr.robots,
+      deck: live ? g.deck : null,
+      i: live ? g.i : 0,
+    });
+  }
+  // La URL se pone al día poco después de cada cambio (los navegadores limitan replaceState si se llama mucho).
+  // Al invitado de una sala no se le toca: su tablero es el del anfitrión.
+  let urlTimer = null;
+  function syncUrl() {
+    if (urlTimer) return;
+    urlTimer = setTimeout(() => {
+      urlTimer = null;
+      const href = urlWith(ui.net && ui.net.role === 'client' ? null : currentCode());
+      if (href !== location.href) try { history.replaceState(history.state, '', href); } catch { /* vista incrustada: sin URL propia */ }
+    }, 300);
+  }
+  function setSeed(s) {
+    ui.seed = s;
+    $('#seed').value = s ? (s.text || '') : '';
+    $('#seed').classList.remove('code');
+    syncUrl();
+  }
+  function applySeed(text, { n = pr.n, mirrors = $('#randMirrors').checked } = {}) {
+    text = cleanSeed(text); if (!text) return false;
+    checkpoint();
+    n = C.evenSize(n);
+    if (n !== pr.n) { C.setSize(pr, n); $('#size').value = n; }
+    const rnd = C.seededRandom(text);
+    pr.board = C.randomBoard(n, rnd, { mirrors });
+    pr.robots = C.randomRobots(pr.board, rnd);
+    ui.moves = 0; ui.start = null;
+    setSeed({ text, n, mirrors, sig: boardSig(), robots: JSON.stringify(pr.robots) });
+    changed();
+    return true;
+  }
+  function applyCode(code, { fromUrl = false } = {}) {
+    const st = C.decodeState(code); if (!st) return false;
+    checkpoint();
+    if (st.board.n !== pr.n) { C.setSize(pr, st.board.n); $('#size').value = st.board.n; }
+    pr.board = st.board;
+    pr.robots = st.robots;
+    ui.moves = 0; ui.start = null;
+    setSeed({ text: null, code: String(code).trim(), fromUrl, sig: boardSig(), robots: JSON.stringify(pr.robots), deck: st.deck, i: st.i });
+    changed();
+    return true;
+  }
+  // Lo escrito puede ser una semilla, un código o el enlace entero.
+  function codeIn(text) {
+    text = String(text ?? '').trim();
+    if (text.startsWith('rr1.')) return text;
+    try { const u = new URL(text); return u.searchParams.get('t') || null; } catch { return null; }
+  }
+  function playSeed() {
+    const text = $('#seed').value, code = codeIn(text);
+    if ($('#seedPlay').disabled || !(code || cleanSeed(text))) { $('#seed').focus(); return; }
+    if (ui.game) endGame(false);
+    const ok = code ? applyCode(code) : applySeed(text);
+    if (!ok) { if (code) toast('Ese código no es válido', { warn: true }); return; }
+    if (ui.pmode !== 'online') startGame();
+    $('#seed').blur();
+  }
+  $('#seedPlay').onclick = playSeed;
+  $('#seed').addEventListener('keydown', (e) => { if (e.key === 'Enter') playSeed(); });
+  $('#seed').addEventListener('input', () => { const v = $('#seed').value.trim(); $('#seed').classList.toggle('code', v.startsWith('rr1.') || /^https?:/i.test(v)); });
+  $('#seedLink').onclick = async () => {
+    const url = urlWith(currentCode());
+    try { await navigator.clipboard.writeText(url); toast('Enlace copiado: lleva el tablero y la partida tal como van'); } catch { toast('No se pudo copiar el enlace', { warn: true }); }
+  };
+
+  function startGame() {
+    const targets = Object.keys(pr.board.targets), sd = ui.seed;
+    const deck = sd && sd.code ? [...new Set([...sd.deck.filter((k) => pr.board.targets[k]), ...targets.sort()])]
+      : sd ? shuffle(targets.sort(), C.seededRandom(sd.text + '/objetivos')) : shuffle(targets);
+    if (!deck.length) { $('#gameHint').textContent = 'Este tablero no tiene objetivos: coloca algunos primero.'; return; }
+    let players = null;
+    if (ui.pmode === 'online') {
+      if (!ui.net || ui.net.role !== 'host') { $('#gameHint').textContent = 'En línea, la partida la empieza quien creó la sala.'; return; }
+      const ps = netPlayers();
+      if (ps.length < 2) { $('#netInfo').textContent = 'Hace falta al menos otro jugador en la sala.'; return; }
+      players = ps;
+    } else if (ui.pmode === 'multi') {
+      if (ui.players.length < 2) { $('#gameHint').textContent = 'Para jugar entre varios añade al menos dos jugadores.'; return; }
+      players = ui.players.map((p, i) => ({ name: p.name || `Jugador ${i + 1}`, color: PLAYER_COLORS[i % PLAYER_COLORS.length] }));
+    }
+    const multi = !!players;
+    if (sd) pr.robots = JSON.parse(sd.robots);
+    // Un código abre en el objetivo en que iba la partida (solo la primera vez: al volver a empezar, desde el 1).
+    if (sd && sd.code && sd.i == null) sd.deck = shuffle(deck).slice(); // el código se copió sin partida en curso
+    const i0 = sd && sd.code && sd.i != null && sd.i < deck.length ? sd.i : 0;
+    if (sd && sd.code) sd.i = 0;
+    ui.game = { deck, i: i0, log: [], solved: false, multi, net: ui.pmode === 'online' };
+    if (multi) { ui.game.players = players; ui.game.scores = players.map(() => 0); }
+    if (ui.game.net) netSendBoard();
+    ui.tool = 'robot';
+    renderPlayers();
+    startRound();
+    document.dispatchEvent(new Event('rr-change'));
+  }
+  // ¿El objetivo ya tiene encima un robot que vale para él? (sería una ronda de 0 movimientos)
+  function goalCovered(k) {
+    const t = pr.board.targets[k]; if (!t) return false;
+    const [r, c] = k.split(':').map(Number);
+    return Object.keys(pr.robots).some((n) => canReach(t, n) && pr.robots[n][0] === r && pr.robots[n][1] === c);
+  }
+  function startRound() {
+    const g = ui.game;
+    // Como en el juego de mesa: si su robot ya está encima, ese objetivo se deja para después.
+    if (goalCovered(g.deck[g.i])) {
+      const k0 = g.deck[g.i];
+      let tries = g.deck.length - g.i - 1;
+      while (tries-- > 0 && goalCovered(g.deck[g.i])) g.deck.push(g.deck.splice(g.i, 1)[0]);
+      if (goalCovered(g.deck[g.i])) {
+        const t0 = pr.board.targets[g.deck[g.i]];
+        g.log.push({ t: t0, moves: null, why: 'su robot ya estaba encima' });
+        g.notice = `El ${targetName(t0)} ya tenía su robot encima: se saltó.`;
+        nextRound(false); return;
+      }
+      g.notice = `El ${targetName(pr.board.targets[k0])} ya tenía su robot encima: queda para después.`;
+    }
+    const t = goalTarget();
+    g.solved = false; g.explore = null;
+    ui.moves = 0; ui.start = JSON.stringify(pr.robots);
+    if (t && t.color !== 'multicolor' && pr.robots[t.color]) ui.robot = t.color;
+    g.sol = null; g.revealed = false; g.playing = false; g.hist = []; g.showMin = false;
+    if (g.multi) { stopTimer(); g.phase = 'bid'; g.bids = {}; g.timerEnd = null; g.order = []; g.turn = 0; g.failed = []; g.winner = null; renderBids(); }
+    const token = g.token = {};
+    g.stepAt = g.roundAt = performance.now();
+    syncPalette(); renderGame(); render();
+    Solver.cancel();
+    solveNow(goalKey()).then((res) => {
+      if (ui.game !== g || g.token !== token || res.status === 'cancelled') return;
+      g.sol = res;
+      const busy = g.multi && (g.phase !== 'bid' || Object.keys(g.bids).length);
+      if (res.status === 'none' && busy) { g.notice = `No se encontró solución en ${MAX_DEPTH} movimientos o menos.`; renderGame(); return; }
+      if (res.status === 'impossible' || res.status === 'none') {
+        g.log.push({ t, moves: null, why: res.status === 'impossible' ? 'imposible' : `sin solución en ≤${MAX_DEPTH}` });
+        g.notice = `El ${targetName(t)} no tenía solución desde esta posición: se saltó.`;
+        nextRound(false); return;
+      }
+      renderGame();
+    });
+  }
+  // ---------- Tiempo que tomó pensar cada solución ----------
+  // Solo: hasta llegar al objetivo. Con varios: hasta la apuesta que se demuestra.
+  const fmtTime = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const logTime = (e) => (e.ms != null ? ` · ⏱ ${fmtTime(e.ms)}` : '');
+  function avgTime(log) {
+    const ts = log.filter((e) => e.ms != null).map((e) => e.ms);
+    return ts.length ? ` · ⏱ promedio ${fmtTime(ts.reduce((a, b) => a + b, 0) / ts.length)} por solución` : '';
+  }
+  function thinkTime(g) {
+    if (!g || g.over || g.roundAt == null) return null;
+    if (g.multi && g.phase !== 'bid') {
+      const b = g.bids[g.phase === 'done' ? g.winner : g.order[g.turn]];
+      return b && b.ms != null ? b.ms : null;
+    }
+    if (g.revealed) return null;
+    return g.solved ? g.think : performance.now() - g.roundAt;
+  }
+  function renderClock() {
+    const ms = thinkTime(ui.game), el = $('#gameClock'), txt = ms == null ? '' : `⏱ ${fmtTime(ms)}`;
+    if (el.textContent !== txt) el.textContent = txt;
+    el.hidden = !txt;
+  }
+  setInterval(renderClock, 250);
+  function checkGoal(name) {
+    const g = ui.game, t = goalTarget();
+    if (g && g.explore && !g.playing && t && canReach(t, name) && pr.robots[name].join(':') === goalKey()) g.explore.found = ui.moves;
+    if (!g || g.solved || !t || !canReach(t, name)) return;
+    const [r, c] = pr.robots[name];
+    if (`${r}:${c}` !== goalKey()) return;
+    g.solved = true; g.myMoves = ui.moves; g.think = Math.round(performance.now() - g.roundAt);
+    const opt = g.sol && g.sol.status === 'solved' ? g.sol.moves.length : null;
+    if (g.multi && !g.revealed) {
+      const pi = g.order[g.turn];
+      g.winner = pi; g.scores[pi]++; g.phase = 'done';
+      g.log.push({ t, by: pi, moves: ui.moves, bid: g.bids[pi].n, opt, ms: g.bids[pi].ms });
+      renderBids(); renderPlayers(); renderGame();
+      return;
+    }
+    g.log.push(g.revealed ? { t, moves: null, why: `solución vista (${opt} mov.)` } : { t, robot: name, moves: ui.moves, opt, ms: g.think });
+    renderGame();
+  }
+  // Ya resuelto, se pueden probar otras rutas desde el inicio. Al salir (o al seguir) los robots vuelven a
+  // donde los dejó la solución que cuenta. En línea cada quien explora en su pantalla.
+  function startExplore() {
+    const g = ui.game; if (!g || g.over || !g.solved || g.playing || g.explore) return;
+    g.explore = { after: JSON.stringify(pr.robots), moves: ui.moves, found: null };
+    pr.robots = JSON.parse(ui.start); ui.moves = 0; g.hist = [];
+    const t = goalTarget();
+    if (t && t.color !== 'multicolor' && pr.robots[t.color]) ui.robot = t.color;
+    syncPalette(); changed();
+  }
+  function stopExplore() {
+    const g = ui.game; if (!g || !g.explore) return;
+    pr.robots = JSON.parse(g.explore.after); ui.moves = g.explore.moves; g.hist = []; g.explore = null;
+    syncPalette(); changed();
+  }
+  $('#gameExplore').onclick = () => { if (ui.game && ui.game.explore) stopExplore(); else startExplore(); };
+  function nextRound(skipped) {
+    const g = ui.game; if (!g) return;
+    stopExplore();
+    stopTimer();
+    if (skipped && !g.solved) g.log.push({ t: goalTarget(), moves: null });
+    if (skipped) g.notice = null;
+    g.i++;
+    if (g.i >= g.deck.length) { g.over = true; syncPalette(); renderGame(); render(); return; }
+    startRound();
+  }
+  function endGame(show = true) {
+    if (!ui.game) return;
+    stopExplore();
+    Solver.cancel(); stopTimer();
+    if (show && ui.game.log.length) ui.game.over = true; else ui.game = null;
+    renderGame();
+    ui.moves = 0; ui.start = null;
+    syncPalette(); render();
+  }
+  // ---------- Varios jugadores: apuestas, reloj de arena y demostración ----------
+  const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  let timerId = null;
+  function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+  function placeBid(pi, n) {
+    const g = ui.game; if (!g || !g.multi || g.phase !== 'bid') return false;
+    n = Math.round(n);
+    if (!(n >= 1 && n <= 99)) return false;
+    const cur = g.bids[pi];
+    if (cur && n >= cur.n) return false; // solo se puede bajar la apuesta
+    const now = performance.now();
+    g.bids[pi] = { n, t: now, ms: Math.round(now - g.roundAt) };
+    if (!g.timerEnd) {
+      g.timerEnd = Date.now() + ui.bidTime * 1000;
+      timerId = setInterval(() => {
+        if (ui.game !== g || g.phase !== 'bid') { stopTimer(); return; }
+        if (Date.now() >= g.timerEnd) startDemo(); else renderGame();
+      }, 250);
+    }
+    renderBids(); renderGame();
+    return true;
+  }
+  function startDemo() {
+    const g = ui.game; if (!g || !g.multi || g.phase !== 'bid') return;
+    stopTimer();
+    g.order = Object.keys(g.bids).map(Number).sort((a, b) => g.bids[a].n - g.bids[b].n || g.bids[a].t - g.bids[b].t);
+    if (!g.order.length) return;
+    g.phase = 'demo'; g.turn = 0; g.stepAt = performance.now();
+    pr.robots = JSON.parse(ui.start); ui.moves = 0; g.hist = [];
+    skipAbsent(g);
+    const t = goalTarget();
+    if (t && t.color !== 'multicolor' && pr.robots[t.color]) ui.robot = t.color;
+    renderBids(); changed(); renderGame();
+  }
+  function failDemo(why, turn) {
+    const g = ui.game; if (!g || !g.multi || g.phase !== 'demo' || g.solved) return;
+    if (turn != null && turn !== g.turn) return; // ese turno ya terminó (p. ej. se rindió y además se agotaron los movimientos)
+    g.failed.push(g.order[g.turn]);
+    g.lastFail = `${g.players[g.order[g.turn]].name} ${why}`;
+    pr.robots = JSON.parse(ui.start); ui.moves = 0; g.hist = [];
+    g.turn++; g.stepAt = performance.now();
+    skipAbsent(g);
+    renderBids(); changed(); renderGame();
+  }
+  // En línea, si a quien le toca demostrar no está en la sala, pierde el turno; si ya no queda nadie, nadie lo logró.
+  function skipAbsent(g) {
+    if (g.net && ui.net) {
+      const here = new Set(ui.net.conn.peers().map((p) => p.peer));
+      while (g.turn < g.order.length && !here.has(g.players[g.order[g.turn]].peer)) {
+        g.failed.push(g.order[g.turn]);
+        g.lastFail = `${g.players[g.order[g.turn]].name} no está en la sala`;
+        g.turn++;
+      }
+    }
+    if (g.turn >= g.order.length) {
+      g.phase = 'done'; g.solved = true; g.winner = null;
+      g.log.push({ t: goalTarget(), moves: null, why: 'nadie lo logró' });
+    }
+  }
+  function renderBids() {
+    const g = ui.game, box = $('#bidBox');
+    const act = document.activeElement, keep = act && act.closest && act.closest('#bidBox') && act.dataset.pi != null ? { pi: act.dataset.pi, val: act.value } : null;
+    const mine = g && g.net ? g.players.findIndex((p) => p.peer === netMe()) : -2;
+    const on = !!(g && g.multi && !g.over);
+    box.classList.toggle('on', on);
+    if (!on) { box.replaceChildren(); box.dataset.sig = ''; return; }
+    const rows = g.phase === 'bid' ? g.players.map((_, i) => i)
+      : [...g.order, ...g.players.map((_, i) => i).filter((i) => !g.order.includes(i))];
+    // Redibujar solo si cambió algo: si se reemplaza el botón entre que se presiona y se suelta, el clic se pierde.
+    const sig = JSON.stringify([g.phase, rows, g.bids && Object.fromEntries(Object.entries(g.bids).map(([k, v]) => [k, v.n])), g.turn, g.failed, g.winner, mine, g.players.map((p) => p.name + p.color)]);
+    if (box.dataset.sig === sig && box.children.length) { gameAlerts(); netDirty(); return; }
+    box.dataset.sig = sig;
+    box.replaceChildren(...rows.map((pi) => {
+      const p = g.players[pi], b = g.bids[pi], row = document.createElement('div');
+      row.className = 'bid-row'; row.dataset.pi = pi; row.style.setProperty('--pc', p.color);
+      if (g.phase === 'demo' && g.order[g.turn] === pi) row.classList.add('turn');
+      if (g.failed.includes(pi)) row.classList.add('failed');
+      if (g.winner === pi) row.classList.add('won');
+      const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = p.color;
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = p.name;
+      const bid = document.createElement('span'); bid.className = 'bid'; bid.textContent = b ? b.n : '—';
+      let tail;
+      if (g.phase === 'bid' && (mine === -2 || mine === pi)) {
+        tail = document.createElement('form');
+        const inp = document.createElement('input');
+        Object.assign(inp, { type: 'number', min: 1, max: 99, placeholder: b ? `< ${b.n}` : 'mov.', title: `Apuesta de ${p.name}` });
+        inp.dataset.pi = pi;
+        const btn = document.createElement('button'); btn.type = 'submit'; btn.textContent = b ? 'Bajar' : 'Apostar';
+        tail.append(inp, btn);
+        tail.onsubmit = (e) => {
+          e.preventDefault();
+          if (g.net && ui.net.role === 'client') {
+            const v = Math.round(+inp.value);
+            if (!(v >= 1 && v <= 99) || (b && v >= b.n)) { inp.select(); return; }
+            ui.net.conn.emit('bid', { n: v }); inp.value = ''; return;
+          }
+          if (!placeBid(pi, +inp.value)) inp.select();
+        };
+      } else {
+        tail = document.createElement('span'); tail.className = 'st';
+        tail.textContent = g.phase === 'bid' ? (b ? 'apostó' : 'pensando…') : g.winner === pi ? '✓ lo logró' : g.failed.includes(pi) ? '✗ no lo logró' : g.phase === 'demo' && g.order[g.turn] === pi ? '▶ demuestra' : !b ? 'no apostó' : g.phase === 'done' ? 'no le tocó' : 'espera';
+      }
+      row.append(dot, nm, bid, tail);
+      return row;
+    }));
+    if (keep) { const inp = box.querySelector(`input[data-pi="${keep.pi}"]`); if (inp) { inp.value = keep.val; inp.focus(); } }
+    gameAlerts();
+    netDirty();
+  }
+  function renderPlayers() {
+    const g = ui.game, list = $('#playerList'), live = g && g.multi;
+    document.querySelectorAll('[data-pm]').forEach((b) => { b.classList.toggle('on', b.dataset.pm === ui.pmode); b.disabled = !!ui.net; });
+    syncArrows();
+    $('#playersMode').hidden = !!(g && g.multi && !g.over);
+    $('#playersBox').hidden = !(ui.pmode === 'multi' || live);
+    $('#netBox').hidden = ui.pmode !== 'online';
+    $('#gameStart').hidden = ui.pmode === 'online' && !(ui.net && ui.net.role === 'host');
+    $('#playersEdit').hidden = !!g;
+    const players = live ? g.players : ui.players;
+    list.replaceChildren(...players.map((p, i) => {
+      const li = document.createElement('li');
+      const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = PLAYER_COLORS[i % PLAYER_COLORS.length];
+      if (live) {
+        const nm = document.createElement('span'); nm.textContent = p.name;
+        const chips = document.createElement('span'); chips.className = 'chips'; chips.textContent = g.scores[i]; chips.title = 'Fichas ganadas';
+        li.append(dot, nm, chips);
+      } else {
+        const inp = document.createElement('input'); inp.value = p.name; inp.maxLength = 20; inp.placeholder = `Jugador ${i + 1}`;
+        inp.oninput = () => { ui.players[i].name = inp.value; store.set('rr-players', JSON.stringify(ui.players)); };
+        const del = document.createElement('button'); del.textContent = '×'; del.title = 'Quitar jugador'; del.disabled = ui.players.length <= 2;
+        del.onclick = () => { ui.players.splice(i, 1); store.set('rr-players', JSON.stringify(ui.players)); renderPlayers(); };
+        li.append(dot, inp, del);
+      }
+      return li;
+    }));
+    $('#addPlayer').disabled = ui.players.length >= PLAYER_COLORS.length;
+  }
+  $('#playersMode').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pm]'); if (!b || ui.net || (ui.game && ui.game.multi && !ui.game.over)) return;
+    if (ui.game) endGame(false);
+    ui.pmode = b.dataset.pm; store.set('rr-pmode', ui.pmode); renderPlayers();
+  });
+  $('#addPlayer').onclick = () => {
+    if (ui.players.length >= PLAYER_COLORS.length) return;
+    ui.players.push({ name: `Jugador ${ui.players.length + 1}` }); store.set('rr-players', JSON.stringify(ui.players)); renderPlayers();
+  };
+  $('#bidTime').value = ui.bidTime;
+  $('#bidTime').onchange = () => { ui.bidTime = Math.max(10, Math.min(300, +$('#bidTime').value || 60)); $('#bidTime').value = ui.bidTime; store.set('rr-bid-time', String(ui.bidTime)); };
+  $('#bidDone').onclick = startDemo;
+  const tooSoon = () => !ui.game || performance.now() - (ui.game.stepAt || 0) < 700;
+  $('#demoFail').onclick = () => {
+    const g = ui.game; if (tooSoon()) return;
+    if (g && g.net && ui.net.role === 'client') { if (netMyTurn()) ui.net.conn.emit('act', { a: 'fail' }); return; }
+    failDemo(g && g.net && !netMyTurn() ? 'no lo logró (lo decidió el anfitrión)' : 'se rindió', g && g.turn);
+  };
+
+  // ---------- En línea ----------
+  // El anfitrión (quien crea la sala) lleva la partida y envía el estado completo; los demás lo dibujan y
+  // le mandan sus apuestas y, cuando les toca demostrar, sus movimientos. Dentro de claude.ai usa la
+  // capacidad `room`; fuera, WebRTC (peerNet). Con ?net=local o desde file:// usa un BroadcastChannel entre
+  // pestañas del mismo navegador.
+  function localNet(name) {
+    const ch = new BroadcastChannel('rr-net-' + name), me = Math.random().toString(36).slice(2, 10);
+    const hs = {}, others = new Map();
+    let pres = {}, cbs = [];
+    const fire = () => cbs.forEach((f) => f());
+    const post = (m) => ch.postMessage({ ...m, peer: me });
+    ch.onmessage = (e) => {
+      const m = e.data; if (!m || m.peer === me) return;
+      if (m.type === 'pres') { const had = others.has(m.peer); others.set(m.peer, { presence: m.presence, seen: Date.now() }); if (!had) post({ type: 'pres', presence: pres }); fire(); }
+      else if (m.type === 'bye') { others.delete(m.peer); fire(); }
+      else if (m.type === 'msg') (hs[m.topic] || []).forEach((f) => f({ topic: m.topic, data: m.data, peer: m.peer, sameTab: false }));
+    };
+    const hb = setInterval(() => {
+      post({ type: 'pres', presence: pres });
+      let gone = false;
+      for (const [k, v] of others) if (Date.now() - v.seen > 4000) { others.delete(k); gone = true; }
+      if (gone) fire();
+    }, 1000);
+    return {
+      kind: 'local',
+      emit(topic, data) { const d = JSON.parse(JSON.stringify(data ?? null)); post({ type: 'msg', topic, data: d }); queueMicrotask(() => (hs[topic] || []).forEach((f) => f({ topic, data: d, peer: me, sameTab: true }))); },
+      on(topic, fn) { (hs[topic] ||= []).push(fn); return () => { hs[topic] = hs[topic].filter((x) => x !== fn); }; },
+      presence(p) { pres = { ...pres, ...p }; post({ type: 'pres', presence: pres }); fire(); },
+      peers() { return [{ peer: me, presence: pres, isMe: true }, ...[...others].map(([peer, v]) => ({ peer, presence: v.presence, isMe: false }))]; },
+      onPeers(fn) { cbs.push(fn); setTimeout(fn, 0); return () => { cbs = cbs.filter((x) => x !== fn); }; },
+      me: () => me,
+      leave() { post({ type: 'bye' }); clearInterval(hb); ch.close(); },
+    };
+  }
+  function roomNet(nr) {
+    let me = null;
+    const findMe = () => { if (!me) { const p = nr.peers().find((x) => x.isMe && x.sameTab); if (p) me = p.peer; } return me; };
+    return {
+      kind: 'room',
+      emit(topic, data) { nr.emit(topic, data).catch(() => {}); },
+      on(topic, fn) { return nr.on(topic, (m) => { if (m.sameTab) me = m.peer; fn(m); }); },
+      presence(p) { nr.presence(p).catch(() => {}); },
+      peers() { findMe(); return nr.peers().map((x) => ({ peer: x.peer, presence: x.presence || {}, isMe: x.isMe && x.sameTab })); },
+      onPeers(fn) { return nr.onPeers(() => { findMe(); fn(); }); },
+      me: findMe,
+      leave() { nr.leave().catch(() => {}); },
+    };
+  }
+  // Fuera de claude.ai (p. ej. en GitHub Pages): WebRTC con PeerJS. El anfitrión registra el id de la sala
+  // en el servidor público de PeerJS y cada invitado abre una conexión directa con él (estrella): el anfitrión
+  // reparte la lista de presentes y sus propios mensajes; los invitados sólo le hablan a él.
+  const PEER_PREFIX = 'rebote-v1-';
+  let peerLib = null;
+  function loadPeerJs() {
+    if (window.Peer) return Promise.resolve(window.Peer);
+    return peerLib ||= new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+      s.onload = () => (window.Peer ? res(window.Peer) : rej(new Error('peerjs')));
+      s.onerror = () => { peerLib = null; rej(new Error('peerjs')); };
+      document.head.appendChild(s);
+    });
+  }
+  const cleanPres = (p) => (p && typeof p === 'object' ? { name: String(p.name ?? '').slice(0, 20), role: p.role === 'host' ? 'host' : 'client', code: String(p.code ?? '').slice(0, 8) } : {});
+  function peerNet(Peer, code, role) {
+    return new Promise((resolve) => {
+      const hostId = PEER_PREFIX + code.toLowerCase();
+      const peer = role === 'host' ? new Peer(hostId) : new Peer();
+      const hs = {}, others = new Map(), conns = new Map(); // anfitrión: id → {presence, seen} / DataConnection
+      let pres = {}, cbs = [], me = null, hostConn = null, hostSeen = 0, hostList = [], settled = false, closed = false, hb = null;
+      const fire = () => cbs.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
+      const deliver = (topic, data, from, sameTab) => (hs[topic] || []).forEach((f) => f({ topic, data, peer: from, sameTab }));
+      const fail = (txt, fallback) => { if (settled) return; settled = true; clearTimeout(openTo); try { peer.destroy(); } catch { /* */ } if (fallback) { resolve({ fallback: txt || 'error' }); return; } $('#netInfo').textContent = txt; resolve(null); };
+      // Si el servidor de PeerJS no responde (sin red, o lo bloquea el sitio), quien llama prueba otra vía.
+      const openTo = setTimeout(() => fail('sin respuesta del servidor', true), 9000);
+      const list = () => [{ peer: me, presence: pres }, ...[...others].map(([peer, v]) => ({ peer, presence: v.presence }))];
+      const sendAll = (m) => conns.forEach((c) => { if (c.open) try { c.send(m); } catch { /* */ } });
+      const api = {
+        kind: 'peer',
+        emit(topic, data) {
+          const d = JSON.parse(JSON.stringify(data ?? null));
+          if (role === 'host') sendAll({ t: 'msg', topic, data: d });
+          else if (hostConn && hostConn.open) try { hostConn.send({ t: 'msg', topic, data: d }); } catch { /* */ }
+          queueMicrotask(() => deliver(topic, d, me, true));
+        },
+        on(topic, fn) { (hs[topic] ||= []).push(fn); return () => { hs[topic] = hs[topic].filter((x) => x !== fn); }; },
+        presence(p) {
+          pres = { ...pres, ...p };
+          if (role === 'host') sendAll({ t: 'peers', list: list() });
+          else if (hostConn && hostConn.open) try { hostConn.send({ t: 'pres', presence: pres }); } catch { /* */ }
+          fire();
+        },
+        peers() {
+          if (role === 'host') return list().map((x) => ({ ...x, isMe: x.peer === me }));
+          const rest = Date.now() - hostSeen < 8000 ? hostList.filter((x) => x.peer !== me) : [];
+          return [{ peer: me, presence: pres, isMe: true }, ...rest.map((x) => ({ peer: x.peer, presence: x.presence, isMe: false }))];
+        },
+        onPeers(fn) { cbs.push(fn); setTimeout(fn, 0); return () => { cbs = cbs.filter((x) => x !== fn); }; },
+        me: () => me,
+        leave() { closed = true; clearInterval(hb); try { peer.destroy(); } catch { /* */ } },
+      };
+      peer.on('error', (e) => {
+        const t = e && e.type;
+        if (!settled) {
+          if (t === 'unavailable-id') fail('Ese código ya está en uso; crea la sala otra vez.');
+          else if (t === 'peer-unavailable') fail('No hay ninguna sala con ese código.');
+          else fail(String(t || 'error'), true);
+        }
+        else console.warn('peerjs', t);
+      });
+      peer.on('disconnected', () => { if (!closed) setTimeout(() => { if (!closed && peer.disconnected && !peer.destroyed) peer.reconnect(); }, 1000); });
+      peer.on('open', (id) => {
+        me = id; clearTimeout(openTo);
+        if (role === 'host') {
+          peer.on('connection', (c) => {
+            c.on('data', (m) => {
+              if (!m || typeof m !== 'object') return;
+              if (m.t === 'pres') {
+                const prev = others.get(c.peer), np = { ...cleanPres(m.presence), role: 'client' };
+                others.set(c.peer, { presence: np, seen: Date.now() });
+                conns.set(c.peer, c);
+                if (!prev || JSON.stringify(prev.presence) !== JSON.stringify(np)) { sendAll({ t: 'peers', list: list() }); fire(); }
+              } else if (m.t === 'msg' && typeof m.topic === 'string' && others.has(c.peer)) {
+                others.get(c.peer).seen = Date.now();
+                deliver(m.topic, m.data, c.peer, false);
+              }
+            });
+            const drop = () => { if (conns.get(c.peer) === c) { conns.delete(c.peer); others.delete(c.peer); sendAll({ t: 'peers', list: list() }); fire(); } };
+            c.on('close', drop); c.on('error', drop);
+          });
+          hb = setInterval(() => {
+            let gone = false;
+            for (const [k, v] of others) if (Date.now() - v.seen > 7000) { others.delete(k); try { conns.get(k).close(); } catch { /* */ } conns.delete(k); gone = true; }
+            sendAll({ t: 'peers', list: list() });
+            if (gone) fire();
+          }, 2000);
+          settled = true; resolve(api);
+        } else {
+          const c = hostConn = peer.connect(hostId, { reliable: true });
+          const to = setTimeout(() => fail('No hay ninguna sala con ese código.'), 10000);
+          c.on('open', () => {
+            clearTimeout(to);
+            c.send({ t: 'pres', presence: pres });
+            hb = setInterval(() => { if (c.open) try { c.send({ t: 'pres', presence: pres }); } catch { /* */ } fire(); }, 2000);
+            if (!settled) { settled = true; resolve(api); }
+          });
+          c.on('data', (m) => {
+            if (!m || typeof m !== 'object') return;
+            hostSeen = Date.now();
+            if (m.t === 'peers' && Array.isArray(m.list)) {
+              hostList = m.list.slice(0, 12).filter((x) => x && typeof x.peer === 'string')
+                .map((x) => ({ peer: x.peer, presence: x.peer === hostId ? { ...cleanPres(x.presence), role: 'host' } : { ...cleanPres(x.presence), role: 'client' } }));
+              fire();
+            } else if (m.t === 'msg' && typeof m.topic === 'string') deliver(m.topic, m.data, hostId, false);
+          });
+          c.on('close', () => { hostSeen = 0; hostList = []; fire(); });
+        }
+      });
+    });
+  }
+  async function openNet(code, role) {
+    const name = 'rebote-' + code.toLowerCase();
+    const forceLocal = /[?&]net=local\b/.test(location.search) || location.protocol === 'file:';
+    if (forceLocal) {
+      if (typeof BroadcastChannel === 'undefined') { $('#netInfo').textContent = 'Este navegador no permite el juego en línea.'; return null; }
+      return localNet(name);
+    }
+    // 1) WebRTC (no pide cuenta a nadie); 2) dentro de claude.ai, sus salas en vivo.
+    $('#netInfo').textContent = 'Conectando…';
+    const why = [];
+    let Peer = null;
+    try { Peer = await loadPeerJs(); } catch { Peer = null; }
+    if (!Peer) why.push('directa: no cargó PeerJS');
+    else if (typeof RTCPeerConnection === 'undefined') why.push('directa: sin WebRTC');
+    else {
+      const r = await peerNet(Peer, code, role);
+      if (!r || !r.fallback) return r;
+      why.push('directa: ' + r.fallback);
+    }
+    let room = null;
+    if (!window.claude || typeof window.claude.use !== 'function') why.push('claude.ai: no está dentro de claude.ai');
+    else {
+      try { room = await window.claude.use('room'); } catch (e) { why.push('claude.ai: ' + ((e && (e.code || e.message)) || 'error')); }
+      if (room) { try { return roomNet(await room.join(name)); } catch (e) { why.push('claude.ai: ' + ((e && (e.code || e.message)) || 'error al unirse')); } }
+      else if (why.length < 2) why.push('claude.ai: sala no disponible en esta vista');
+    }
+    $('#netInfo').textContent = 'No se pudo conectar al juego en línea (' + why.join('; ') + ').';
+    console.warn('[Rebote] en línea:', why);
+    return null;
+  }
+  const netMe = () => (ui.net ? ui.net.conn.me() : null);
+  function netMyTurn() {
+    const g = ui.game;
+    return !!(g && g.net && g.phase === 'demo' && !g.solved && g.players[g.order[g.turn]] && g.players[g.order[g.turn]].peer === netMe());
+  }
+  const netName = () => ($('#netName').value.trim() || 'Sin nombre').slice(0, 20);
+  function netPlayers() { // anfitrión primero, luego el resto por orden de nombre
+    const ps = ui.net.conn.peers().filter((p) => p.presence && p.presence.code === ui.net.code);
+    ps.sort((a, b) => (b.presence.role === 'host') - (a.presence.role === 'host') || String(a.presence.name).localeCompare(String(b.presence.name)));
+    return ps.slice(0, PLAYER_COLORS.length).map((p, i) => ({ name: String(p.presence.name || 'Sin nombre').slice(0, 20), color: PLAYER_COLORS[i], peer: p.peer }));
+  }
+  function renderNet() {
+    const n = ui.net;
+    $('#netIdle').hidden = !!n; $('#netOn').hidden = !n;
+    $('#netName').disabled = !!n;
+    renderPlayers();
+    if (!n) return;
+    $('#netCodeShow').textContent = n.code;
+    $('#netRole').textContent = (n.role === 'host' ? '· eres el anfitrión' : '· te uniste') + ({ peer: ' · conexión directa', room: ' · sala de claude.ai', local: ' · prueba local' }[n.conn.kind] || '');
+    const peers = n.conn.peers().filter((p) => p.presence && p.presence.code === n.code);
+    $('#netPeers').replaceChildren(...peers.map((p) => {
+      const li = document.createElement('li'), nm = document.createElement('span'), tag = document.createElement('span');
+      nm.textContent = String(p.presence.name || 'Sin nombre').slice(0, 20); tag.className = 'tag';
+      tag.textContent = [p.presence.role === 'host' ? 'anfitrión' : '', p.isMe ? 'tú' : ''].filter(Boolean).join(' · ');
+      li.append(nm, tag); return li;
+    }));
+    $('#netInfo').textContent = n.conn.kind === 'local'
+      ? 'Prueba local: abre esta página en otra pestaña de este navegador y únete con el código.'
+      : n.role === 'host' ? (n.conn.kind === 'peer' ? 'Comparte el código: quien abra esta página puede unirse.' : 'Comparte el código: quien tenga acceso a esta página puede unirse.') : 'Esperando a que el anfitrión empiece…';
+    if (n.role === 'client' && ui.game && !ui.game.over) $('#netInfo').textContent = '';
+  }
+  async function netStart(role, code) {
+    if (ui.net) return;
+    const name = netName(); store.set('rr-net-name', name);
+    if (ui.netBusy) return; ui.netBusy = true;
+    let conn; try { conn = await openNet(code, role); } finally { ui.netBusy = false; }
+    if (!conn || ui.net) { if (conn) conn.leave(); return; }
+    const n = ui.net = { role, code, conn, unsub: [], hostPeer: null, seq: 0, trailId: 0, tick: null, sendT: 0, sendTimer: null };
+    conn.presence({ name, role, code });
+    if (role === 'host') {
+      n.unsub.push(conn.on('bid', (m) => {
+        const g = ui.game; if (!g || !g.net || m.sameTab) return;
+        const pi = g.players.findIndex((p) => p.peer === m.peer);
+        if (pi >= 0 && m.data && typeof m.data.n === 'number') placeBid(pi, m.data.n);
+      }));
+      n.unsub.push(conn.on('act', (m) => {
+        const g = ui.game, d = m.data || {}; if (!g || !g.net || m.sameTab || g.phase !== 'demo' || g.solved) return;
+        const cur = g.players[g.order[g.turn]]; if (!cur || cur.peer !== m.peer) return;
+        ui.netRemote = true;
+        try {
+          if (d.a === 'move' && C.ROBOTS[d.robot] && ['up', 'down', 'left', 'right'].includes(d.dir)) { ui.robot = d.robot; moveRobot(d.dir); }
+          else if (d.a === 'undo') undoMove();
+          else if (d.a === 'fail') failDemo('se rindió');
+        } finally { ui.netRemote = false; }
+      }));
+      n.unsub.push(conn.onPeers(() => {
+        renderNet();
+        const g = ui.game, here = new Set(conn.peers().map((p) => p.peer));
+        if (g && g.net && !g.over) netSeat(g, here);
+        if (g && g.net && g.phase === 'demo' && !g.solved) { const cur = g.players[g.order[g.turn]]; if (cur && !here.has(cur.peer)) failDemo('se desconectó'); }
+        const known = n.known || new Set(); n.known = here;
+        if ([...here].some((p) => !known.has(p))) { netSendBoard(); netDirty(true); }
+      }));
+      n.keep = setInterval(() => netDirty(true), 3000); // por si se pierde algún mensaje
+    } else {
+      n.savedPr = pr;
+      n.unsub.push(conn.on('board', (m) => { if (m.peer === netHost()) netApplyBoard(m.data); }));
+      n.unsub.push(conn.on('state', (m) => { if (m.peer === netHost()) netApplyState(m.data); }));
+      n.unsub.push(conn.onPeers(() => {
+        renderNet();
+        if (n.hostPeer && !conn.peers().some((p) => p.peer === n.hostPeer)) {
+          n.hostGoneT = n.hostGoneT || setTimeout(() => { if (ui.net === n && !conn.peers().some((p) => p.peer === n.hostPeer)) { netLeave(); $('#netInfo').textContent = 'El anfitrión salió de la sala.'; } }, 5000);
+        } else if (n.hostGoneT) { clearTimeout(n.hostGoneT); n.hostGoneT = null; }
+      }));
+      n.tick = setInterval(() => { const g = ui.game; if (g && g.net && g.phase === 'bid' && g.timerEnd) renderGame(); }, 250);
+      if (ui.game) endGame(false);
+    }
+    renderNet(); syncPalette(); render();
+  }
+  // Anfitrión: quien vuelve a entrar (recarga, mala señal) trae otro id de conexión. Se le devuelve su lugar
+  // por nombre si ese jugador no está presente; quien llega nuevo con la partida empezada se suma al final.
+  function netSeat(g, here) {
+    const present = ui.net.conn.peers().filter((p) => p.presence && p.presence.code === ui.net.code);
+    let changed = false;
+    for (const p of present) {
+      if (g.players.some((x) => x.peer === p.peer)) continue;
+      const name = String(p.presence.name || 'Sin nombre').slice(0, 20);
+      const seat = g.players.find((x) => x.name === name && !here.has(x.peer));
+      if (seat) { seat.peer = p.peer; changed = true; }
+      else if (g.players.length < PLAYER_COLORS.length) {
+        g.players.push({ name, color: PLAYER_COLORS[g.players.length], peer: p.peer });
+        g.scores.push(0); changed = true;
+      }
+    }
+    if (changed) { renderBids(); renderGame(); netDirty(true); }
+  }
+  function netHost() {
+    const n = ui.net; if (!n) return null;
+    if (!n.hostPeer) { const h = n.conn.peers().find((p) => p.presence && p.presence.role === 'host' && p.presence.code === n.code && !p.isMe); if (h) n.hostPeer = h.peer; }
+    return n.hostPeer;
+  }
+  function netLeave() {
+    const n = ui.net; if (!n) return;
+    if (n.role === 'host' && ui.game && ui.game.net) endGame(false);
+    if (n.role === 'host') n.conn.emit('state', { closed: true });
+    n.unsub.forEach((u) => { try { u(); } catch { /* ya cerrado */ } });
+    clearInterval(n.keep); clearInterval(n.tick); clearTimeout(n.sendTimer); clearTimeout(n.hostGoneT);
+    setTimeout(() => n.conn.leave(), 50);
+    ui.net = null;
+    if (n.role === 'client') { ui.game = null; pr = n.savedPr; $('#size').value = pr.n; renderBids(); renderGame(); }
+    renderNet(); syncPalette(); changed();
+  }
+  // --- anfitrión: envío del estado (agrupado, unas pocas veces por segundo como mucho) ---
+  function netDirty(force) {
+    const n = ui.net; if (!n || n.role !== 'host') return;
+    if (n.sendTimer && !force) return;
+    clearTimeout(n.sendTimer);
+    n.sendTimer = setTimeout(() => { n.sendTimer = null; netSendState(force); }, force ? 0 : 120);
+  }
+  function netSendBoard() {
+    const n = ui.net; if (!n || n.role !== 'host') return;
+    const s = C.serializeProject(pr);
+    n.conn.emit('board', { n: s.n, board: s.board });
+  }
+  function netSendState(force) {
+    const n = ui.net, g = ui.game; if (!n || n.role !== 'host') return;
+    if (!g || !g.net) { n.lastSig = null; n.conn.emit('state', { lobby: true }); return; }
+    const board = pr.board, keyOf = (t) => Object.keys(board.targets).find((k) => board.targets[k] === t) || null;
+    const st = {
+      robots: g.explore ? JSON.parse(g.explore.after) : pr.robots, start: ui.start ? JSON.parse(ui.start) : pr.robots, moves: g.explore ? g.explore.moves : ui.moves, deck: g.deck, i: g.i, over: !!g.over, phase: g.phase,
+      players: g.players, scores: g.scores, bids: Object.fromEntries(Object.entries(g.bids || {}).map(([k, b]) => [k, b.n])),
+      times: Object.fromEntries(Object.entries(g.bids || {}).map(([k, b]) => [k, b.ms])), elapsed: Math.round(performance.now() - g.roundAt),
+      order: g.order, turn: g.turn, failed: g.failed, winner: g.winner, solved: !!g.solved, myMoves: g.myMoves,
+      remaining: g.timerEnd && g.phase === 'bid' ? Math.max(0, g.timerEnd - Date.now()) : null,
+      sol: g.sol ? { status: g.sol.status, depth: g.sol.depth, moves: (g.sol.moves || []).map((m) => [m.robot, m.dir]) } : null,
+      lastFail: g.lastFail || null, notice: g.notice || null,
+      log: g.log.map((e) => ({ k: keyOf(e.t), by: e.by, moves: e.moves, bid: e.bid, opt: e.opt, why: e.why, ms: e.ms })),
+      trail: ui.lastTrail || null,
+    };
+    // Solo se reenvía si algo cambió (el reloj lo cuenta cada invitado) o cada pocos segundos por si se perdió algo.
+    const sig = JSON.stringify({ ...st, remaining: null, elapsed: null });
+    if (!force && sig === n.lastSig) return;
+    n.lastSig = sig;
+    n.conn.emit('state', { seq: ++n.seq, ...st });
+  }
+  // --- invitados: aplicar lo que manda el anfitrión (datos no confiables: se validan) ---
+  const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
+  const MAX_MS = 864e5;
+  function netApplyBoard(d) {
+    try {
+      pr = C.deserializeProject({ version: 3, n: d.n, board: d.board, robots: pr.robots }); $('#size').value = pr.n;
+      ui.check = null; render(); document.dispatchEvent(new Event('rr-change'));
+    } catch { /* tablero inválido: se ignora */ }
+  }
+  function netApplyState(s) {
+    const n = ui.net; if (!n || !s || typeof s !== 'object') return;
+    if (s.closed) { netLeave(); $('#netInfo').textContent = 'El anfitrión cerró la sala.'; return; }
+    if (s.lobby) { if (ui.game) { ui.game = null; renderBids(); renderGame(); syncPalette(); render(); } renderNet(); return; }
+    const N = pr.n, board = pr.board, prev = ui.game;
+    if (!Array.isArray(s.players) || !Array.isArray(s.deck)) return;
+    const robots = {};
+    for (const k of Object.keys(C.ROBOTS)) { const p = s.robots && s.robots[k]; if (!Array.isArray(p) || int(p[0], 0, N - 1) == null || int(p[1], 0, N - 1) == null) return; robots[k] = [p[0], p[1]]; }
+    const players = s.players.slice(0, PLAYER_COLORS.length).map((p, i) => ({ name: String((p && p.name) || 'Sin nombre').slice(0, 20), color: PLAYER_COLORS[i], peer: String((p && p.peer) || '') }));
+    const np = players.length, idx = (v) => int(v, 0, np - 1);
+    const bids = {};
+    for (const [k, v] of Object.entries(s.bids || {})) if (idx(+k) != null && int(v, 1, 99) != null) bids[+k] = { n: v, ms: int(s.times && s.times[k], 0, MAX_MS) };
+    const sol = s.sol && typeof s.sol === 'object' ? { status: String(s.sol.status), depth: int(s.sol.depth, 0, 99) ?? 0,
+      moves: Array.isArray(s.sol.moves) ? s.sol.moves.filter((m) => Array.isArray(m) && C.ROBOTS[m[0]] && DIR_ARROW[m[1]]).map(([robot, dir]) => ({ robot, dir })) : undefined } : null;
+    const i = int(s.i, 0, s.deck.length) ?? 0;
+    const g = {
+      net: true, multi: true, deck: s.deck.map(String).filter((k) => board.targets[k]), i, over: !!s.over,
+      phase: ['bid', 'demo', 'done'].includes(s.phase) ? s.phase : 'bid', players, scores: players.map((_, j) => int(s.scores && s.scores[j], 0, 999) ?? 0),
+      bids, order: (Array.isArray(s.order) ? s.order : []).map(idx).filter((v) => v != null), turn: int(s.turn, 0, np) ?? 0,
+      failed: (Array.isArray(s.failed) ? s.failed : []).map(idx).filter((v) => v != null), winner: idx(s.winner),
+      solved: !!s.solved, myMoves: int(s.myMoves, 0, 999) ?? 0, timerEnd: typeof s.remaining === 'number' ? Date.now() + Math.min(s.remaining, 600000) : null,
+      sol, lastFail: s.lastFail ? String(s.lastFail).slice(0, 80) : null, notice: s.notice ? String(s.notice).slice(0, 120) : null,
+      log: (Array.isArray(s.log) ? s.log : []).filter((e) => e && board.targets[e.k]).map((e) => ({ t: board.targets[e.k], by: idx(e.by) ?? undefined,
+        moves: int(e.moves, 0, 999), bid: int(e.bid, 1, 99), opt: int(e.opt, 0, 99), why: e.why ? String(e.why).slice(0, 60) : undefined, ms: int(e.ms, 0, MAX_MS) })),
+      roundAt: int(s.elapsed, 0, MAX_MS) != null ? performance.now() - s.elapsed : null,
+      hist: [], playing: !!(prev && prev.playing), showMin: !!(prev && prev.showMin && prev.i === i), revealed: false,
+    };
+    if (g.deck.length !== s.deck.length) return; // el tablero aún no llegó
+    if (prev && prev.explore && prev.i === i && g.phase === 'done' && !g.over) return; // explorando en local hasta que siga la partida
+    if (g.playing) return; // reproduciendo la óptima en local: se aplica el siguiente estado
+    const t = s.trail;
+    if (t && Number.isInteger(t.id) && t.id !== n.trailId && C.ROBOTS[t.name] && Array.isArray(t.path)) {
+      n.trailId = t.id;
+      const path = t.path.filter((c) => Array.isArray(c) && int(c[0], 0, N - 1) != null && int(c[1], 0, N - 1) != null);
+      if (prev && path.length > 1) trails.push({ name: t.name, path, t: performance.now() });
+    }
+    const start = {};
+    for (const k of Object.keys(C.ROBOTS)) { const p = s.start && s.start[k]; start[k] = Array.isArray(p) && int(p[0], 0, N - 1) != null && int(p[1], 0, N - 1) != null ? [p[0], p[1]] : robots[k]; }
+    ui.game = g; pr.robots = robots; ui.start = JSON.stringify(start); ui.moves = int(s.moves, 0, 999) ?? 0; ui.tool = 'robot';
+    if (!prev || prev.i !== g.i) { const gt = goalTarget(); if (gt && gt.color !== 'multicolor') ui.robot = gt.color; }
+    renderBids(); syncPalette(); renderNet(); render(); document.dispatchEvent(new Event('rr-change'));
+    if (g.over) renderGame(); // syncPalette no dibuja el resultado final
+  }
+  $('#netCreate').onclick = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; netStart('host', Array.from({ length: 4 }, () => L[Math.floor(Math.random() * L.length)]).join('')); };
+  $('#netJoin').onclick = () => { const c = $('#netCode').value.trim().toUpperCase(); if (/^[A-Z]{4}$/.test(c)) netStart('client', c); else $('#netInfo').textContent = 'El código son 4 letras.'; };
+  $('#netCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#netJoin').click(); });
+  $('#netLeave').onclick = netLeave;
+
+  function targetIcon(t) {
+    const pts = C.shapeUnit(t.shape).map(([x, y]) => `${x.toFixed(3)},${(-y).toFixed(3)}`).join(' ');
+    return `<defs><linearGradient id="gIconGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e0393e"/><stop offset=".25" stop-color="#e0393e"/><stop offset=".25" stop-color="#f2c230"/><stop offset=".5" stop-color="#f2c230"/>
+      <stop offset=".5" stop-color="#2fa84f"/><stop offset=".75" stop-color="#2fa84f"/><stop offset=".75" stop-color="#2d6fd8"/><stop offset="1" stop-color="#2d6fd8"/></linearGradient></defs>
+      <polygon points="${pts}" fill="${t.color === 'multicolor' ? 'url(#gIconGrad)' : C.COLORS[t.color].hex}" stroke="rgba(0,0,0,.3)" stroke-width="0.05"/>`;
+  }
+  const targetName = (t) => `${SHAPE_NAMES[t.shape] || t.shape} ${COLOR_ADJ[t.color]}`;
+  function renderGame() {
+    syncUrl();
+    const g = ui.game, bar = $('#gameBar');
+    bar.classList.toggle('on', !!g);
+    bar.classList.toggle('solved', !!(g && (g.solved || g.over)));
+    bar.classList.toggle('hurry', !!(g && g.multi && !g.over && g.phase === 'bid' && g.timerEnd && g.timerEnd - Date.now() <= 10000));
+    if (!g || g.over) renderBids();
+    renderPlayers(); renderClock();
+    const log = g ? g.log : [];
+    $('#gameLog').replaceChildren(...log.map((e) => {
+      const li = document.createElement('li');
+      if (e.by != null) { li.textContent = `${targetName(e.t)}: ${g.players[e.by].name} en ${e.moves} (apostó ${e.bid}${e.opt != null ? `, óptimo ${e.opt}` : ''})${logTime(e)}`; return li; }
+      li.textContent = `${targetName(e.t)}: ` + (e.moves == null ? (e.why || 'saltado')
+        : `${e.moves} mov.${e.opt != null ? (e.moves <= e.opt ? ' · óptimo' : ` · óptimo ${e.opt}`) : ''}${e.robot && e.t.color === 'multicolor' ? ` (robot ${ROBOT_NAMES[e.robot]})` : ''}${logTime(e)}`);
+      if (e.moves == null) li.className = 'skip';
+      return li;
+    }));
+    if (!g) return;
+    if (g.over) {
+      const done = log.filter((e) => e.moves != null), total = done.reduce((s, e) => s + e.moves, 0);
+      $('#gameIcon').innerHTML = '<text x="0" y="0.45" text-anchor="middle" font-size="1.4">🏁</text>';
+      $('#gameTitle').textContent = 'Partida terminada';
+      const best = done.filter((e) => e.opt != null && e.moves <= e.opt).length;
+      $('#bidDone').hidden = true; $('#demoFail').hidden = true;
+      if (g.multi) {
+        const rank = g.players.map((p, i) => ({ p, n: g.scores[i] })).sort((a, b) => b.n - a.n);
+        const top = rank[0].n, winners = rank.filter((x) => x.n === top && top > 0).map((x) => x.p.name);
+        $('#gameSub').textContent = (winners.length ? `${winners.length > 1 ? 'Empate entre ' + winners.join(' y ') : 'Gana ' + winners[0]} con ${top} ficha${top === 1 ? '' : 's'}` : 'Nadie ganó fichas')
+          + ' · ' + rank.map((x) => `${x.p.name} ${x.n}`).join(' · ') + avgTime(log);
+      } else $('#gameSub').textContent = `${done.length} de ${log.length} objetivos logrados · ${best} con la solución óptima · ${total} movimientos en total` + (done.length ? ` · media ${(total / done.length).toFixed(1)}` : '') + avgTime(log);
+      $('#gameRetry').hidden = true; $('#gameNext').hidden = true; $('#gameShow').hidden = true; $('#gameReplay').hidden = true; $('#gameBack').hidden = true; $('#gameExplore').hidden = true;
+      $('#gameSol').classList.remove('on');
+      $('#gameEnd').textContent = 'Cerrar'; $('#gameEnd').hidden = false;
+      netDirty();
+      return;
+    }
+    const t = goalTarget();
+    $('#gameIcon').innerHTML = t ? targetIcon(t) : '';
+    $('#gameTitle').textContent = t ? (t.color === 'multicolor' ? `Cualquier robot al ${targetName(t)}` : `Robot ${ROBOT_NAMES[t.color]} al ${targetName(t)}`) : '';
+    const s = g.sol, opt = s && s.status === 'solved' ? s.moves.length : null;
+    const pl = (k) => `${k} movimiento${k === 1 ? '' : 's'}`;
+    const EYE = '<path d="M1 8s2.6-5 7-5 7 5 7 5-2.6 5-7 5-7-5-7-5z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/>';
+    const EYE_OFF = EYE + '<path d="M2.5 13.5l11-11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>';
+    const eye = `<button class="eye" title="${g.showMin ? 'Ocultar' : 'Mostrar'} el mínimo de movimientos" aria-label="${g.showMin ? 'Ocultar' : 'Mostrar'} el mínimo"><svg viewBox="0 0 16 16" width="15" height="15">${g.showMin ? EYE_OFF : EYE}</svg></button>`;
+    const hideMin = g.multi && g.phase !== 'done';
+    const info = !s ? 'buscando la solución…' : opt != null ? (hideMin ? 'mínimo: se revela al final' : `mínimo: <b class="min-val">${g.showMin ? opt : '••'}</b>${eye}`) : s.status === 'timeout' ? `muy difícil: no se encontró en ${s.depth + 1} o menos` : '';
+    const fmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    const cur = g.multi && g.phase === 'demo' ? g.order[g.turn] : null;
+    if (g.multi) {
+      const head = `Objetivo ${g.i + 1} de ${g.deck.length}`;
+      $('#gameSub').innerHTML = g.phase === 'bid'
+        ? `${head} · ${g.timerEnd ? `⏳ <b class="${g.timerEnd - Date.now() <= 10000 ? 'hurry' : ''}">${fmt(g.timerEnd - Date.now())}</b>` : '¿En cuántos movimientos? La primera apuesta pone en marcha el reloj'} · ${info}` + (g.notice ? ` · ${esc(g.notice)}` : '')
+        : g.phase === 'demo'
+          ? `${head} · Demuestra <b>${esc(g.players[cur].name)}</b>: ${ui.moves} de ${pl(g.bids[cur].n)}` + (g.lastFail && g.turn > 0 ? ` · ${esc(g.lastFail)}` : '')
+          : g.winner != null
+            ? `¡${esc(g.players[g.winner].name)} lo logró en ${pl(g.myMoves)} y gana la ficha!${opt != null ? (g.myMoves <= opt ? ' Fue la solución óptima.' : ` La óptima era de ${opt}.`) : ''}`
+            : `Nadie lo logró.${opt != null ? ` Se podía en ${pl(opt)}.` : ''}`;
+    } else $('#gameSub').innerHTML = g.solved
+      ? (g.revealed ? `Solución en ${pl(opt)} · objetivo ${g.i + 1} de ${g.deck.length}`
+        : `¡Llegó en ${pl(g.myMoves)}!${opt != null ? (g.myMoves <= opt ? ' Es la solución óptima.' : ` La óptima era de ${opt}.`) : ''} · objetivo ${g.i + 1} de ${g.deck.length}`)
+      : `Objetivo ${g.i + 1} de ${g.deck.length} · ${pl(ui.moves)} · ${info}` + (g.notice ? ` · ${g.notice}` : '');
+    const ex = g.explore;
+    if (ex) $('#gameSub').textContent = `Explorando: ${pl(ui.moves)}` + (ex.found != null ? ` · llegaste en ${ex.found}` : '') + (opt != null ? ` · la óptima es de ${opt}` : '');
+    $('#gameExplore').hidden = !g.solved; $('#gameExplore').textContent = ex ? 'Dejar de explorar' : 'Explorar otras';
+    $('#gameRetry').hidden = !ex && (g.solved || g.multi); $('#gameNext').hidden = !!(g.multi && g.phase === 'demo');
+    $('#gameShow').hidden = g.solved || opt == null || g.multi;
+    $('#gameReplay').hidden = !g.solved || g.revealed || opt == null;
+    $('#gameBack').hidden = g.solved || (g.multi && g.phase !== 'demo');
+    $('#bidDone').hidden = !(g.multi && g.phase === 'bid'); $('#bidDone').disabled = !(g.multi && Object.keys(g.bids || {}).length);
+    $('#demoFail').hidden = !(g.multi && g.phase === 'demo');
+    $('#gameEnd').hidden = false;
+    if (g.net) {
+      const host = ui.net && ui.net.role === 'host', myTurn = netMyTurn();
+      if (!host) { $('#bidDone').hidden = true; $('#gameNext').hidden = true; $('#gameEnd').hidden = true; $('#demoFail').hidden = !myTurn; }
+      $('#gameBack').hidden = !myTurn || g.solved;
+    }
+    if (ex) $('#gameBack').hidden = false;
+    $('#gameBack').disabled = !g.hist.length;
+    for (const id of ['gameExplore', 'gameRetry', 'gameShow', 'gameReplay', 'gameBack', 'gameNext', 'gameEnd']) if (g.playing) $('#' + id).disabled = true; else if (id !== 'gameBack') $('#' + id).disabled = false;
+    const showSol = (g.revealed || g.solved) && opt != null;
+    $('#gameSol').classList.toggle('on', showSol);
+    if (showSol) $('#gameSol').innerHTML = 'Solución óptima: ' + s.moves.map((m) => `<span style="color:${C.ROBOTS[m.robot].hex};font-weight:700">●${DIR_ARROW[m.dir]}</span>`).join(' ');
+    if (g.solved && !ex) $('#gameNext').dataset.key = 'Espacio'; else delete $('#gameNext').dataset.key; // espacio sólo avanza ya resuelto
+    $('#gameNext').textContent = g.solved ? (g.i + 1 < g.deck.length ? 'Siguiente objetivo' : 'Ver resultado') : g.multi ? 'Nadie lo ve' : 'Saltar';
+    $('#gameEnd').textContent = 'Terminar';
+    gameAlerts(); syncArrows();
+    netDirty();
+  }
+  // Avisos sobre el tablero: apuestas de los demás, últimos segundos del reloj y turnos de demostración.
+  const Sound = (() => {
+    let ctx = null, on = store.get('rr-sound') !== '0';
+    const unlock = () => {
+      if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { ctx = null; } }
+      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    };
+    addEventListener('pointerdown', unlock, true); addEventListener('keydown', unlock, true);
+    function tone(f, t0, d, type = 'sine', v = 0.12) {
+      const o = ctx.createOscillator(), gn = ctx.createGain();
+      o.type = type; o.frequency.value = f;
+      gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(v, t0 + 0.012); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      o.connect(gn).connect(ctx.destination); o.start(t0); o.stop(t0 + d + 0.03);
+    }
+    return {
+      get on() { return on; },
+      set(v) { on = v; store.set('rr-sound', v ? '1' : '0'); },
+      play(kind) {
+        if (!on || !ctx || ctx.state !== 'running') return;
+        const t = ctx.currentTime;
+        if (kind === 'bid') { tone(988, t, 0.09, 'triangle', 0.14); tone(1319, t + 0.07, 0.12, 'triangle', 0.1); }
+        else if (kind === 'warn') { for (const k of [0, 0.22, 0.44]) tone(740, t + k, 0.13, 'square', 0.05); }
+        else if (kind === 'turn') { tone(523, t, 0.16); tone(659, t + 0.11, 0.16); tone(784, t + 0.22, 0.3); }
+        else if (kind === 'win') { tone(659, t, 0.14); tone(784, t + 0.12, 0.14); tone(1047, t + 0.24, 0.4); }
+        else if (kind === 'fail') { tone(392, t, 0.18, 'triangle', 0.1); tone(311, t + 0.16, 0.3, 'triangle', 0.1); }
+      },
+    };
+  })();
+  const syncSound = () => { $('#toggleSound').textContent = Sound.on ? '🔔' : '🔕'; $('#toggleSound').title = Sound.on ? 'Silenciar los avisos' : 'Activar el sonido de los avisos'; };
+  $('#toggleSound').onclick = () => { Sound.set(!Sound.on); syncSound(); if (Sound.on) Sound.play('bid'); };
+  syncSound();
+  const BASE_TITLE = document.title;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = BASE_TITLE; });
+  function toast(text, opt = {}) {
+    const box = $('#toasts'), el = document.createElement('div');
+    el.className = 'toast' + (opt.warn ? ' warn' : opt.color ? ' pc' : '');
+    if (opt.color && !opt.warn) el.style.background = opt.color;
+    el.textContent = text;
+    box.append(el);
+    while (box.children.length > 5) box.firstChild.remove();
+    setTimeout(() => el.remove(), 6000);
+    Sound.play(opt.sound || (opt.warn ? 'warn' : 'bid'));
+    if (navigator.vibrate) try { navigator.vibrate(opt.warn ? [90, 60, 90] : 40); } catch { /* */ }
+    if (document.hidden) document.title = `● ${text} · ${BASE_TITLE}`;
+  }
+  // Destello en la fila de quien acaba de apostar (sobrevive a que se redibuje la lista).
+  const flashes = {};
+  function applyFlash() {
+    const now = performance.now();
+    document.querySelectorAll('#bidBox .bid-row[data-pi]').forEach((row) => {
+      const t0 = flashes[row.dataset.pi], age = t0 == null ? Infinity : now - t0;
+      if (age < 1600) { row.classList.add('flash'); row.style.animationDelay = `-${Math.round(age)}ms`; }
+      else { row.classList.remove('flash'); row.style.animationDelay = ''; }
+    });
+  }
+  function gameAlerts() {
+    const g = ui.game;
+    if (!g || !g.multi || g.over) { ui.alertSnap = null; return; }
+    const key = `${g.i}:${g.deck[g.i]}`, bids = Object.fromEntries(Object.entries(g.bids || {}).map(([k, b]) => [k, b.n]));
+    const cur = g.phase === 'demo' ? g.order[g.turn] : null;
+    let a = ui.alertSnap;
+    if (!a || a.key !== key) { ui.alertSnap = { key, bids, phase: g.phase, cur, warned: false, long: false }; return; }
+    const isMe = (pi) => !!(g.net && g.players[pi] && g.players[pi].peer === netMe());
+    if (g.phase === 'bid') {
+      for (const [k, n] of Object.entries(bids)) if (a.bids[k] !== n) {
+        const p = g.players[+k];
+        flashes[k] = performance.now();
+        if (p && !isMe(+k)) toast(a.bids[k] ? `${p.name} baja a ${n}` : `${p.name} apuesta ${n}`, { color: p.color });
+      }
+      if (g.timerEnd) {
+        const rem = g.timerEnd - Date.now();
+        if (rem > 10500) a.long = true;
+        if (a.long && !a.warned && rem <= 10000 && rem > 0) { a.warned = true; toast('¡Quedan 10 segundos!', { warn: true }); }
+      }
+    } else if (g.phase === 'demo' && cur != null && (a.phase !== 'demo' || a.cur !== cur) && !g.solved) {
+      const p = g.players[cur];
+      if (p) toast(isMe(cur) ? '¡Te toca demostrar!' : `Demuestra ${p.name}`, { color: p.color, sound: 'turn' });
+    } else if (g.phase === 'done' && a.phase !== 'done') {
+      const p = g.winner != null ? g.players[g.winner] : null;
+      toast(p ? (isMe(g.winner) ? '¡Ganaste la ficha!' : `¡${p.name} gana la ficha!`) : 'Nadie lo logró', p ? { color: p.color, sound: 'win' } : { sound: 'fail' });
+    }
+    a.bids = bids; a.phase = g.phase; a.cur = cur;
+    applyFlash();
+  }
+  function playSolution() {
+    const g = ui.game; if (!g || !g.sol || g.sol.status !== 'solved' || g.playing) return;
+    // Ya resuelto: solo se muestra y al final los robots vuelven a donde los dejó el jugador.
+    const replay = g.solved, after = JSON.stringify(pr.robots), afterMoves = ui.moves;
+    if (!replay) g.revealed = true;
+    g.playing = true; g.notice = null;
+    pr.robots = JSON.parse(ui.start); ui.moves = 0; changed(); renderGame();
+    const moves = g.sol.moves.slice();
+    const tick = () => {
+      if (ui.game !== g) return;
+      const m = moves.shift();
+      if (!m) {
+        if (replay) { setTimeout(() => { if (ui.game !== g) return; g.playing = false; pr.robots = JSON.parse(after); ui.moves = afterMoves; changed(); renderGame(); }, 900); return; }
+        g.playing = false; renderGame(); return;
+      }
+      ui.robot = m.robot; moveRobot(m.dir);
+      setTimeout(tick, 650);
+    };
+    setTimeout(tick, 400);
+  }
+  $('#gameShow').onclick = playSolution;
+  $('#gameReplay').onclick = playSolution;
+  // Traza del movimiento deshecho, recorrida al revés. `was`: robots antes de deshacer.
+  function undoTrail(was) {
+    const moved = Object.keys(pr.robots).filter((n) => was[n] && was[n].join() !== pr.robots[n].join());
+    if (moved.length !== 1) return;
+    const name = moved[0];
+    for (const dir of ['up', 'down', 'left', 'right']) {
+      const path = C.slidePath(pr.board, pr.robots, name, dir);
+      if (path[path.length - 1].join() !== was[name].join()) continue;
+      path.reverse();
+      trails.push({ name, path, t: performance.now() });
+      if (!(ui.game && ui.game.explore)) ui.lastTrail = { id: (ui.lastTrail ? ui.lastTrail.id : 0) + 1, name, path };
+      return;
+    }
+  }
+  function undoMove() {
+    const was = pr.robots;
+    const g = ui.game;
+    if (g && g.net && !g.explore && !ui.netRemote) {
+      if (!netMyTurn() || g.solved) return;
+      if (ui.net.role === 'client') { ui.net.conn.emit('act', { a: 'undo' }); return; }
+    }
+    if (g) {
+      if (g.playing || (!g.explore && (g.solved || (g.multi && g.phase !== 'demo'))) || !g.hist.length) return;
+      pr.robots = JSON.parse(g.hist.pop()); ui.moves = Math.max(0, ui.moves - 1);
+      undoTrail(was);
+      changed(); renderGame();
+    } else if (ui.tool === 'robot' && undoStack.length) {
+      $('#undo').click(); ui.moves = Math.max(0, ui.moves - 1);
+      undoTrail(was); syncPalette(); render();
+    }
+  }
+  $('#gameBack').onclick = undoMove;
+  $('#gameSub').addEventListener('click', (e) => { if (e.target.closest('.eye') && ui.game) { ui.game.showMin = !ui.game.showMin; renderGame(); } });
+  $('#gameStart').onclick = startGame;
+  $('#gameNext').onclick = () => { if (ui.game && performance.now() - (ui.game.roundAt || 0) > 700) nextRound(true); };
+  $('#gameRetry').onclick = () => { if (!ui.game || (ui.game.solved && !ui.game.explore)) return; pr.robots = JSON.parse(ui.start); ui.moves = 0; ui.game.hist = []; changed(); renderGame(); };
+  $('#gameEnd').onclick = () => { if (ui.game && ui.game.over) { ui.game = null; renderGame(); renderPlayers(); syncPalette(); render(); netDirty(); } else endGame(true); };
+
+  // Clic en una casilla (2D o 3D): elige el robot que haya ahí o desliza el elegido hacia ese lado.
+  function tapCell(cell) {
+    if (ui.game && ui.game.playing) return null;
+    const who = robotAt(...cell);
+    if (who) { ui.robot = who; syncPalette(); render(); return who; }
+    const [r, c] = pr.robots[ui.robot] || [];
+    if (r === cell[0] && c !== cell[1]) moveRobot(cell[1] > c ? 'right' : 'left');
+    else if (c === cell[1] && r !== cell[0]) moveRobot(cell[0] > r ? 'down' : 'up');
+    return null;
+  }
+  let drag = null;
+  svg.addEventListener('contextmenu', (e) => e.preventDefault());
+  svg.addEventListener('pointerdown', (ev) => {
+    if (ui.mode === 'print') return;
+    const [x, y] = toBoard(ev);
+    svg.setPointerCapture(ev.pointerId);
+    if (ui.tool === 'robot') {
+      const cell = cellAt(x, y); if (!cell) return;
+      const who = tapCell(cell);
+      if (who && !ui.game && !lobbyLock()) drag = { mode: 'robot', name: who, to: null };
+      return;
+    }
+    const board = pr.board;
+    if (ui.tool === 'wall') {
+      const e = edgeAt(x, y); if (!e) return;
+      checkpoint();
+      const add = ev.button !== 2 && !board.walls.has(e.key);
+      drag = { mode: 'wall', add, last: e.key };
+      add ? board.walls.add(e.key) : board.walls.delete(e.key);
+      changed();
+      return;
+    }
+    const cell = cellAt(x, y); if (!cell) return;
+    const k = `${cell[0]}:${cell[1]}`;
+    checkpoint();
+    if (ui.tool === 'target' && ev.button !== 2) {
+      const cur = board.targets[k];
+      if (cur && cur.color === ui.color && cur.shape === ui.shape) delete board.targets[k];
+      else {
+        board.targets[k] = { color: ui.color, shape: ui.shape };
+        board.blocked.delete(k); delete board.mirrors[k];
+        if ($('#autoL').checked) addL(board, cell);
+      }
+    } else if (ui.tool === 'mirror') {
+      const cur = board.mirrors[k];
+      if (ev.button === 2) delete board.mirrors[k];
+      else if (cur && cur.color === ui.mcolor) board.mirrors[k] = { color: cur.color, dir: cur.dir === '/' ? '\\' : '/' };
+      else { board.mirrors[k] = { color: ui.mcolor, dir: ui.mdir }; delete board.targets[k]; board.blocked.delete(k); }
+    } else if (ui.tool === 'block') {
+      const add = ev.button !== 2 && !board.blocked.has(k);
+      drag = { mode: 'block', add, last: k };
+      applyBlock(board, k, add);
+    } else {
+      drag = { mode: 'erase', last: k };
+      delete board.targets[k]; delete board.mirrors[k]; board.blocked.delete(k);
+    }
+    changed();
+  });
+  function applyBlock(board, k, add) { if (add) { board.blocked.add(k); delete board.targets[k]; delete board.mirrors[k]; } else board.blocked.delete(k); }
+  function addL(board, [r, c]) {
+    const corners = [[C.hKey(r, c), C.vKey(r, c)], [C.hKey(r, c), C.vKey(r, c + 1)], [C.hKey(r + 1, c), C.vKey(r, c)], [C.hKey(r + 1, c), C.vKey(r, c + 1)]];
+    for (const k of corners[Math.floor(Math.random() * 4)]) if (!C.isOuter(board, k)) board.walls.add(k);
+  }
+  svg.addEventListener('pointermove', (ev) => {
+    const [x, y] = toBoard(ev);
+    if (drag) {
+      if (drag.mode === 'robot') {
+        const cell = cellAt(x, y);
+        const key = cell && cell.join(':');
+        if (key !== (drag.to && drag.to.join(':'))) { drag.to = cell; render(); }
+        return;
+      }
+      const board = pr.board;
+      if (drag.mode === 'wall') {
+        const e = edgeAt(x, y);
+        if (e && e.key !== drag.last && e.dist < 0.3) { drag.last = e.key; drag.add ? board.walls.add(e.key) : board.walls.delete(e.key); ui.hover = e; changed(); }
+      } else {
+        const cell = cellAt(x, y); if (!cell) return;
+        const k = `${cell[0]}:${cell[1]}`;
+        if (k === drag.last) return;
+        drag.last = k;
+        if (drag.mode === 'block') applyBlock(board, k, drag.add); else { delete board.targets[k]; delete board.mirrors[k]; board.blocked.delete(k); }
+        changed();
+      }
+      return;
+    }
+    const prev = ui.hover && (ui.hover.key || String(ui.hover.cell));
+    ui.hover = ui.tool === 'wall' ? edgeAt(x, y) : (cellAt(x, y) ? { cell: cellAt(x, y) } : null);
+    const now = ui.hover && (ui.hover.key || String(ui.hover.cell));
+    if (prev !== now) render();
+  });
+  const endDrag = () => {
+    if (drag && drag.mode === 'robot' && drag.to) {
+      const [r, c] = drag.to, k = `${r}:${c}`;
+      const occupied = robotAt(r, c);
+      if (!occupied && !pr.board.blocked.has(k)) {
+        checkpoint();
+        pr.robots[drag.name] = [r, c];
+        ui.moves = 0; ui.start = null;
+        drag = null; syncPalette(); changed(); return;
+      }
+    }
+    drag = null; render();
+  };
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', () => { drag = null; render(); });
+  svg.addEventListener('pointerleave', () => { if (!drag) { ui.hover = null; render(); } });
+
+  document.querySelectorAll('[data-dir]').forEach((b) => { b.onclick = () => moveRobot(b.dataset.dir); });
+  $('#resetMoves').onclick = () => {
+    if (!ui.start) return;
+    checkpoint(); pr.robots = JSON.parse(ui.start); ui.start = null; ui.moves = 0; syncPalette(); changed();
+  };
+  $('#randomRobots').onclick = () => { if ((ui.game && ui.game.multi && (ui.game.phase !== 'bid' || ui.game.timerEnd)) || (ui.net && ui.net.role === 'client')) return; checkpoint(); pr.robots = C.randomRobots(pr.board); ui.moves = 0; if (!ui.game || ui.game.over) setSeed(null); if (ui.game && !ui.game.over) { startRound(); changed(); return; } ui.start = null; syncPalette(); changed(); };
+
+  // ---------- Controles del tablero ----------
+  $('#size').value = pr.n;
+  $('#size').addEventListener('change', () => {
+    const n = C.evenSize($('#size').value);
+    $('#size').value = n;
+    if (n === pr.n) return;
+    checkpoint(); C.setSize(pr, n); changed();
+  });
+  const boardOp = (fn) => () => { checkpoint(); fn(pr.board); changed(); };
+  $('#playRandom').onclick = () => { if (ui.game) return; applySeed(newSeed()); };
+  $('#random').onclick = () => { checkpoint(); pr.board = C.randomBoard(pr.n, Math.random, { mirrors: $('#randMirrors').checked }); changed(); };
+  $('#clearWalls').onclick = boardOp((b) => b.walls.clear());
+  $('#clearAll').onclick = boardOp((b) => { b.walls.clear(); b.targets = {}; b.mirrors = {}; b.blocked.clear(); });
+  $('#resetCenter').onclick = boardOp((b) => C.resetCenter(b));
+  $('#undo').onclick = () => { if (undoStack.length) { redoStack.push(snap()); restore(undoStack.pop()); } };
+  $('#redo').onclick = () => { if (redoStack.length) { undoStack.push(snap()); restore(redoStack.pop()); } };
+  // Atajos de la partida: espacio pasa al siguiente objetivo (sólo ya resuelto, para no saltar uno sin querer),
+  // B muestra la solución óptima y E entra o sale de explorar otras rutas. Sólo actúan si el botón está a la vista.
+  function gameKey(e, k) {
+    const press = (id) => { const b = $('#' + id); if (b.hidden || b.disabled || !b.offsetParent) return false; b.click(); return true; };
+    if (e.key === ' ') return ui.game.solved && !ui.game.explore && press('gameNext');
+    if (k === 'b') return press('gameShow') || press('gameReplay');
+    if (k === 'e') return press('gameExplore');
+    return false;
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.target.matches('input, select') || document.querySelector('dialog[open]')) return;
+    const k = e.key.toLowerCase();
+    if (ui.game && (e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) { e.preventDefault(); return; }
+    if ((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey) { e.preventDefault(); $('#undo').click(); }
+    else if ((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); $('#redo').click(); }
+    else if (ui.game && !e.ctrlKey && !e.metaKey && !e.altKey && gameKey(e, k)) e.preventDefault();
+    else if ((ui.game && ui.game.playing) || ui.mode === 'print') return;
+    else if (k === 'z' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); undoMove(); }
+    else if (ui.tool === 'robot' && e.key.startsWith('Arrow')) { e.preventDefault(); moveRobot(e.key.slice(5).toLowerCase()); }
+    else if (ui.tool === 'robot' && '12345'.includes(e.key)) { ui.robot = Object.keys(C.ROBOTS)[+e.key - 1]; syncPalette(); render(); }
+  });
+
+  // ---------- Archivos ----------
+  // Dentro de un artefacto de claude.ai las descargas pasan por el visor (capacidad `downloads`),
+  // que sólo acepta ciertas extensiones: lo demás (.stl, .FCMacro) se entrega dentro de un .zip.
+  const ALLOWED = /\.(json|zip|txt|md|csv|html|svg|png|pdf)$/i;
+  const msg = (t) => { $('#exportMsg').textContent = t; };
+  async function download(name, data, type) {
+    const host = window.claude && typeof window.claude.use === 'function' ? window.claude : null;
+    if (host) {
+      if (!ALLOWED.test(name)) { data = C.zip([{ name, data }]); name += '.zip'; }
+      let d = null;
+      try { d = await host.use('downloads'); } catch { d = null; }
+      if (!d) { msg('Este visor no permite descargar archivos. Abre la página en un navegador de escritorio.'); return; }
+      try { await d.save({ filename: name, data }); msg(`Guardado: ${name}`); }
+      catch (e) {
+        const code = e && e.code;
+        msg(code === 'declined' ? 'Descarga cancelada.' : code === 'rate_limited' ? 'Ya hay una descarga pendiente; espera un momento.' : `No se pudo guardar el archivo (${code || 'error'}).`);
+      }
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([data], { type }));
+    const a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    msg(`Descargado: ${name}`);
+  }
+  $('#saveJson').onclick = () => download('ricochet_proyecto.json', JSON.stringify(C.serializeProject(pr), null, 1), 'application/json');
+  $('#loadJson').onclick = () => $('#fileInput').click();
+  $('#fileInput').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const next = C.deserializeProject(JSON.parse(await f.text()));
+      checkpoint(); pr = next; $('#size').value = pr.n; changed();
+    } catch (err) { $('#stats').textContent = 'No se pudo leer el archivo: ' + err.message; }
+    e.target.value = '';
+  };
+
+  // ---------- Parámetros ----------
+  document.querySelectorAll('[data-p]').forEach((el) => {
+    const k = el.dataset.p;
+    if (el.type === 'checkbox') el.checked = !!params[k];
+    else el.value = k === 'targetSize' ? Math.round(params[k] * 100) : params[k];
+    el.addEventListener('change', () => {
+      let v;
+      if (el.type === 'checkbox') v = el.checked;
+      else if (el.tagName === 'SELECT') v = el.value;
+      else { v = parseFloat(el.value); if (!isFinite(v)) v = C.DEFAULT_PARAMS[k]; if (k === 'targetSize') v = Math.max(0.2, Math.min(0.9, v / 100)); }
+      params[k] = v;
+      store.set(LS_PARAMS, JSON.stringify(params));
+      render();
+      document.dispatchEvent(new Event('rr-change'));
+    });
+  });
+
+  // ---------- Exportar ----------
+  $('#exportStl').onclick = () => {
+    const files = C.stlFiles(pr, params);
+    download(params.colorMode === 'inlay' ? 'ricochet_tablero_3mf.zip' : `ricochet_tablero_${files.length}_stl.zip`, C.zip(files.map((f) => ({ name: f.name, data: f.buffer }))), 'application/zip');
+  };
+  $('#exportRobot').onclick = () => { const f = C.robotStl(params); download(f.name, f.buffer, 'model/stl'); };
+  $('#exportFc').onclick = () => download('ricochet_tablero.FCMacro', C.freecadMacro(pr, params), 'text/x-python');
+
+  // API para el visor 3D
+  // Al jugar, el tablero 3D puede ocupar el centro y el 2D pasar al panel lateral.
+  function layout3d() {
+    const on = !!ui.main3d && ui.mode === 'play';
+    $('#toggleMain3d').classList.toggle('on', !!ui.main3d);
+    if (on === document.body.classList.contains('main3d')) return;
+    document.body.classList.toggle('main3d', on);
+    $('#boardWrap').append(on ? $('#preview') : svg);
+    $('#previewTitle').after(on ? svg : $('#preview'));
+    $('#previewTitle').textContent = on ? 'Tablero 2D' : 'Vista 3D';
+  }
+  function setMain3d(on) { ui.main3d = on; store.set('rr-main3d', on ? '1' : '0'); if (on) set3d(true); layout3d(); }
+  $('#toggleMain3d').onclick = () => setMain3d(!ui.main3d);
+  const set3d = (on) => { if (!on && ui.main3d) setMain3d(false); document.body.classList.toggle('no3d', !on); $('#toggle3d').classList.toggle('on', on); $('#toggle3d').textContent = on ? 'Ocultar 3D' : 'Ver 3D'; store.set('rr-3d', on ? '1' : '0'); };
+  set3d(store.get('rr-3d') !== '0');
+  if (store.get('rr-main3d') === '1') setMain3d(true);
+  $('#toggle3d').onclick = () => set3d(document.body.classList.contains('no3d'));
+  window.RRApp = { getProject: () => pr, getParams: () => params, getMode: () => ui.mode, getTrails: () => trails,
+    getCenterGoal: centerGoal, getGoal: () => goalKey() || null, getSelected: () => (ui.mode === 'play' && pr.robots[ui.robot]) || null, tapCell,
+    canLoad: () => !(ui.net && ui.net.role === 'client'), loadBoard, toast };
+
+  // ---------- Tablero desde una foto (photo.js) ----------
+  // o = { n, board: { walls, targets, blocked, mirrors } (como en el .json), robots: { color: [r, c] }, photo: dataURL }
+  function loadBoard(o, { play = false } = {}) {
+    if (ui.net && ui.net.role === 'client') return false;
+    if (ui.game) endGame(false);
+    checkpoint();
+    const n = C.evenSize(o.n);
+    if (n !== pr.n) { C.setSize(pr, n); $('#size').value = n; }
+    pr.board = C.deserializeProject({ version: 3, n, board: o.board }).board;
+    // Los robots que se vieron en la foto van donde estaban; los que faltan, al azar en casillas libres.
+    const robots = {}, used = new Set();
+    for (const [name, p] of Object.entries(o.robots || {})) {
+      const k = `${p[0]}:${p[1]}`;
+      if (C.ROBOTS[name] && p[0] >= 0 && p[1] >= 0 && p[0] < n && p[1] < n && !used.has(k) && !pr.board.blocked.has(k)) { robots[name] = [p[0], p[1]]; used.add(k); }
+    }
+    const rnd = C.randomRobots(pr.board);
+    for (const name of Object.keys(C.ROBOTS)) if (!robots[name]) {
+      let p = rnd[name];
+      if (!p || used.has(`${p[0]}:${p[1]}`)) {
+        for (let t = 0; t < 500; t++) {
+          const q = [Math.floor(Math.random() * n), Math.floor(Math.random() * n)], k = q.join(':');
+          if (!used.has(k) && !pr.board.blocked.has(k) && !pr.board.targets[k]) { p = q; break; }
+        }
+      }
+      robots[name] = p; used.add(p.join(':'));
+    }
+    pr.robots = robots;
+    ui.moves = 0; ui.start = null;
+    ui.photo = o.photo ? { url: o.photo, n } : null;
+    $('#photoRefBox').hidden = !ui.photo;
+    setSeed(null);
+    if (play) { setMode('play'); changed(); if (ui.pmode !== 'online') startGame(); }
+    else { setMode('design'); changed(); }
+    toast(play ? 'Tablero cargado desde la foto' : 'Tablero cargado: corrige lo que falte con la foto debajo');
+    return true;
+  }
+  $('#photoRef').addEventListener('change', render);
+  $('#photoRefOp').addEventListener('input', render);
+
+  document.body.dataset.mode = ui.mode; ui.tool = 'robot';
+  renderPlayers();
+  buildPalette();
+  syncPalette();
+  render();
+  const q = new URLSearchParams(location.search);
+  // La URL siempre lleva el estado: si su tablero es el guardado, es una recarga propia y se sigue guardando;
+  // si es otro, es un enlace ajeno y no pisa lo guardado hasta que se edite.
+  if (q.get('t')) {
+    const mine = boardSig();
+    if (applyCode(q.get('t'), { fromUrl: true })) { if (boardSig() === mine) ui.seed.fromUrl = false; }
+    else setTimeout(() => toast('El enlace no trae un tablero válido', { warn: true }));
+  }
+  // La página abre directamente en una partida.
+  if (ui.pmode !== 'online' && Object.keys(pr.board.targets).length) startGame();
+  $('#netName').value = store.get('rr-net-name') || '';
+})();
+</script>
+
+<script src="photo.js"></script>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const C = window.RRCore, App = window.RRApp;
+const host = document.getElementById('preview');
+document.getElementById('previewMsg').remove();
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+host.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function applyTheme() {
+  scene.background = new THREE.Color(cssVar('--preview') || '#e3e7ec');
+  PART_COLORS.base = new THREE.Color(cssVar('--cell-a') || '#e9e4d8');
+  PART_COLORS.walls = new THREE.Color(cssVar('--wall') || '#262a2f');
+  PART_COLORS.blocks = new THREE.Color(cssVar('--block') || '#4b4f55');
+  MARK.set(cssVar('--wall') || '#262a2f');
+  PART_COLORS.lines = new THREE.Color(cssVar('--grid-line') || '#8a8f96');
+}
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 10000); // isométrica
+camera.up.set(0, 0, 1);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8478, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(-0.5, -1, 1.6);
+scene.add(sun);
+
+const PART_COLORS = { lines: 0x8a8f96, base: 0xdcd4c4, walls: 0x3a3833, blocks: 0x55524b, label: 0xf2f4f6 };
+const MARK = new THREE.Color();
+applyTheme();
+const group = new THREE.Group();
+scene.add(group);
+let framedFor = null, geo = null;
+
+// Al jugar: marco en la casilla objetivo y aro en el robot elegido.
+const flatRing = (inner, outer, seg, rot) => {
+  const m = new THREE.Mesh(new THREE.RingGeometry(inner, outer, seg, 1, rot), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  m.visible = false; scene.add(m); return m;
+};
+const goalMark = flatRing(0.56, 0.7, 4, Math.PI / 4), selMark = flatRing(0.42, 0.5, 40, 0);
+// El objetivo de la ronda, sobre el bloque central (tapa las etiquetas grabadas de los paneles).
+const centerCv = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
+const centerTex = new THREE.CanvasTexture(centerCv); centerTex.colorSpace = THREE.SRGBColorSpace;
+const centerMark = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: centerTex }));
+centerMark.visible = false; scene.add(centerMark);
+let centerSig = '';
+function updateCenter() {
+  const t = geo && App.getCenterGoal();
+  centerMark.visible = !!t;
+  if (!t) return;
+  centerMark.position.set((geo.N / 2) * geo.cs, (geo.N / 2) * geo.cs, geo.top + geo.blockH + 0.3); centerMark.scale.setScalar(geo.cs);
+  const bg = cssVar('--cell-a'), block = cssVar('--block'), sig = `${t.color}:${t.shape}:${bg}:${block}`;
+  if (sig === centerSig) return;
+  centerSig = sig;
+  const x = centerCv.getContext('2d'), R = 128 * 0.58; // 128 px por casilla
+  x.fillStyle = block; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = bg; x.beginPath(); x.arc(128, 128, 128 * 0.82, 0, 2 * Math.PI); x.fill();
+  if (t.color === 'multicolor') {
+    x.fillStyle = x.createLinearGradient(128 - R, 128 - R, 128 + R, 128 + R);
+    ['rojo', 'amarillo', 'verde', 'azul'].forEach((c, i) => { x.fillStyle.addColorStop(i / 4, C.COLORS[c].hex); x.fillStyle.addColorStop((i + 1) / 4, C.COLORS[c].hex); });
+  } else x.fillStyle = C.COLORS[t.color].hex;
+  x.beginPath(); C.shapeUnit(t.shape).forEach(([a, b]) => x.lineTo(128 + a * R, 128 - b * R)); x.closePath(); x.fill();
+  centerTex.needsUpdate = true;
+}
+function updateMarks() {
+  const place = (m, cell) => {
+    m.visible = !!(cell && geo && App.getMode() === 'play'); if (!m.visible) return;
+    m.position.set((cell[1] + 0.5) * geo.cs, (geo.N - 0.5 - cell[0]) * geo.cs, geo.top + 0.3); m.scale.setScalar(geo.cs);
+  };
+  updateCenter();
+  const k = App.getGoal();
+  goalMark.material.color.copy(MARK); selMark.material.color.copy(MARK);
+  place(goalMark, k && k.split(':').map(Number)); place(selMark, App.getSelected());
+  goalMark.material.opacity = 0.65 + 0.35 * Math.sin(performance.now() / 190);
+}
+// Clic sin arrastrar: elegir o deslizar un robot (arrastrar gira la vista).
+let down = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { down = e.button === 0 && e.isPrimary ? [e.clientX, e.clientY] : null; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!down || !geo || App.getMode() !== 'play' || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+  const b = renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2), camera);
+  const hit = ray.intersectObjects(group.children.filter((m) => m.userData.robot))[0];
+  if (hit) { App.tapCell(App.getProject().robots[hit.object.userData.robot]); return; }
+  const p = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -geo.top), new THREE.Vector3());
+  if (!p) return;
+  const r = geo.N - 1 - Math.floor(p.y / geo.cs), c = Math.floor(p.x / geo.cs);
+  if (r >= 0 && c >= 0 && r < geo.N && c < geo.N) App.tapCell([r, c]);
+});
+
+// Trazas de los robots en 3D: una cinta por movimiento que se desvanece igual que en el tablero 2D.
+const TRAIL_MS = 2000;
+const trailGroup = new THREE.Group();
+scene.add(trailGroup);
+const trailMeshes = new Map();
+function updateTrails() {
+  const trails = App.getTrails ? App.getTrails() : [], now = performance.now();
+  const live = new Set();
+  for (const tr of trails) {
+    const age = now - tr.t;
+    if (age >= TRAIL_MS || !geo) continue;
+    live.add(tr);
+    let mesh = trailMeshes.get(tr);
+    if (!mesh) {
+      const { N, cs, top, explode, split } = geo, w = cs * 0.09, z0 = top + 0.15, z1 = top + 0.9, arr = [];
+      const pt = ([r, c]) => [c * cs + cs / 2 + (split ? (c >= N / 2 ? 1 : -1) * explode : 0), (N - 1 - r) * cs + cs / 2 + (split ? (r >= N / 2 ? -1 : 1) * explode : 0)];
+      for (let i = 1; i < tr.path.length; i++) {
+        const [x0, y0] = pt(tr.path[i - 1]), [x1, y1] = pt(tr.path[i]);
+        C.itemTris({ k: 'box', b: [Math.min(x0, x1) - w, Math.min(y0, y1) - w, z0, Math.max(x0, x1) + w, Math.max(y0, y1) + w, z1] }, arr, 0, 0, 0);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+      g.computeVertexNormals();
+      mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: C.ROBOTS[tr.name].hex, transparent: true, depthWrite: false }));
+      trailGroup.add(mesh); trailMeshes.set(tr, mesh);
+    }
+    mesh.material.opacity = 0.75 * (1 - age / TRAIL_MS) ** 1.5;
+  }
+  for (const [tr, mesh] of trailMeshes) if (!live.has(tr)) { trailGroup.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); trailMeshes.delete(tr); }
+}
+
+function rebuild() {
+  const pr = App.getProject(), board = pr.board, p = App.getParams();
+  group.children.forEach((m) => { m.geometry.dispose(); m.material.dispose(); });
+  group.clear();
+  const pieces = C.buildModel(board, p);
+  const explode = C.isSplit(p) && App.getMode() !== 'play' ? p.cell * 0.4 : 0;
+  const buckets = {};
+  const add = (key, it, dx, dy, dz) => { (buckets[key] ||= []); C.itemTris(it, buckets[key], dx, dy, dz); };
+  for (const piece of pieces) {
+    const dx = piece.off[0] * explode, dy = piece.off[1] * explode;
+    for (const it of piece.items) add(it.part === 'targets' || it.part === 'mirrors' ? 'T:' + it.color : it.part, it, dx, dy, 0);
+  }
+  // Robots sobre el tablero
+  const N = board.n, cs = p.cell, h = N / 2, top = C.surfaceZ(p);
+  const robot = C.robotItems(p);
+  for (const [name, [r, c]] of Object.entries(pr.robots)) {
+    const ex = C.isSplit(p) ? (c >= h ? 1 : -1) * explode : 0, ey = C.isSplit(p) ? (r >= h ? -1 : 1) * explode : 0;
+    for (const it of robot) add('R:' + name, it, c * cs + cs / 2 + ex, (N - 1 - r) * cs + cs / 2 + ey, top);
+  }
+  for (const [key, arr] of Object.entries(buckets)) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    g.computeVertexNormals();
+    let color = PART_COLORS[key];
+    if (key.startsWith('T:')) color = new THREE.Color(C.COLORS[key.slice(2)].hex);
+    if (key.startsWith('R:')) color = new THREE.Color(C.ROBOTS[key.slice(2)].hex);
+    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.7, flatShading: true }));
+    if (key.startsWith('R:')) mesh.userData.robot = key.slice(2);
+    group.add(mesh);
+  }
+  geo = { N, cs, top, blockH: Math.max(0, p.blockH), explode, split: C.isSplit(p) };
+  const L = N * cs, mid = L / 2, sig = `${N}:${cs}`;
+  if (framedFor !== sig) {
+    framedFor = sig;
+    controls.target.set(mid, mid, 0);
+    camera.position.set(mid + L * 2, mid - L * 2, L * 2); // mismos ángulos con los tres ejes
+    camera.near = L / 100; camera.far = L * 20; camera.zoom = 1; resize();
+  }
+}
+
+function resize() {
+  const w = host.clientWidth, h = host.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
+  if (!geo) return;
+  // El tablero visto en isométrica es un rombo de √2·L de ancho y 0.82·L de alto, más los robots.
+  const L = geo.N * geo.cs, hh = Math.max(L * 0.49, (L * 0.75 * h) / w), hw = (hh * w) / h;
+  Object.assign(camera, { left: -hw, right: hw, top: hh, bottom: -hh }); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(host);
+
+let t = null;
+document.addEventListener('rr-change', () => { clearTimeout(t); t = setTimeout(rebuild, 120); });
+const retheme = () => { applyTheme(); rebuild(); };
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
+new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+rebuild(); resize();
+renderer.setAnimationLoop(() => { if (!host.offsetParent) return; updateTrails(); updateMarks(); controls.update(); renderer.render(scene, camera); });
+</script>
+<script>
+  setTimeout(() => { const m = document.getElementById('previewMsg'); if (m) m.textContent = 'No se pudo cargar el visor 3D (requiere internet). El editor y la exportación funcionan igual.'; }, 6000);
+</script>
+</body>
+</html>
