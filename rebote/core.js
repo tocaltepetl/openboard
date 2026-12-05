@@ -1,4 +1,4 @@
-/* Núcleo del diseñador de tableros Ricochet Robots.
+/* Núcleo de Rebote: robots que deslizan hasta chocar y taller de tableros.
  * Modelo (tablero de 4 paneles y robots), espejos diagonales, código para compartir,
  * geometría 3D, exportación STL y macro de FreeCAD.
  * Sin dependencias: funciona en el navegador (window.RRCore) y en Node (module.exports).
@@ -1043,10 +1043,10 @@
 
   function trisOf(items) { const out = []; for (const it of items) itemTris(it, out); return out; }
 
-  function stlBinary(tris, name = 'ricochet') {
+  function stlBinary(tris, name = 'rebote') {
     const count = tris.length / 9;
     const buf = new ArrayBuffer(84 + count * 50), dv = new DataView(buf);
-    const header = `Ricochet Robots - ${name}`.slice(0, 80);
+    const header = `Rebote - ${name}`.slice(0, 80);
     for (let i = 0; i < header.length; i++) dv.setUint8(i, header.charCodeAt(i) & 0x7f);
     dv.setUint32(80, count, true);
     let o = 84;
@@ -1099,14 +1099,14 @@
       } else files.push({ name: `${pre}.stl`, items: rest });
     };
     for (const piece of buildModel(pr.board, p))
-      push('ricochet' + (piece.id ? `_${piece.id}` : ''), piece.items);
+      push('rebote' + (piece.id ? `_${piece.id}` : ''), piece.items);
     // Insertos: un archivo por color con todas las piezas de todos los paneles (un solo cambio de filamento por color)
     for (const color of Object.keys(COLORS)) {
       const its = inserts[color];
       if (!its || !its.length) continue;
       // primero los espejos (más altos), luego los objetivos
       its.sort((a, b) => (b.z1 - b.z0) - (a.z1 - a.z0));
-      files.push({ name: `ricochet_insertos_${color}.stl`, items: layoutPieces(its) });
+      files.push({ name: `rebote_insertos_${color}.stl`, items: layoutPieces(its) });
     }
     return files.map((f) => toFile(f.name, f.items));
   }
@@ -1116,7 +1116,7 @@
   function inlayFiles(pr, p) {
     const files = [], projects = [];
     for (const piece of buildModel(pr.board, p)) {
-      const pre = 'ricochet' + (piece.id ? `_${piece.id}` : '');
+      const pre = 'rebote' + (piece.id ? `_${piece.id}` : '');
       const parts = [];
       FILAMENTS.forEach((key, i) => {
         const its = piece.items.filter((it) => filamentOf(it) === key);
@@ -1212,7 +1212,7 @@
     ]);
   }
 
-  const robotStl = (p) => toFile('ricochet_robot.stl', robotItems(p));
+  const robotStl = (p) => toFile('rebote_robot.stl', robotItems(p));
 
   // ---------- ZIP (sin compresión) para entregar varios archivos en una sola descarga ----------
   const CRC_TABLE = (() => {
@@ -1303,7 +1303,7 @@
     const colorRGB = Object.entries(COLORS).map(([k, v]) => `    "${k}": ${tup(v.rgb)},`).join('\n');
 
     return `# -*- coding: utf-8 -*-
-# Macro generada por el Diseñador de tableros Ricochet Robots
+# Macro generada por el taller de tableros de Rebote
 # Uso: abre este archivo en FreeCAD (Archivo > Abrir) y pulsa "Ejecutar macro" (Ctrl+F6).
 # Crea un documento nuevo con el tablero como sólidos reales (exportable a STEP/STL/3MF).
 import FreeCAD as App
@@ -1358,7 +1358,7 @@ def prism(pts, z0, h):
     return Part.Face(Part.makePolygon(vs + [vs[0]])).extrude(App.Vector(0, 0, h))
 
 
-doc = App.newDocument("RicochetRobots")
+doc = App.newDocument("Rebote")
 
 
 def add(name, shape, rgb, dx=0.0, dy=0.0):
@@ -1427,7 +1427,7 @@ if App.GuiUp:
     import FreeCADGui
     FreeCADGui.activeDocument().activeView().viewIsometric()
     FreeCADGui.SendMsgToActiveView("ViewFit")
-App.Console.PrintMessage("Tablero Ricochet Robots generado.\\n")
+App.Console.PrintMessage("Tablero de Rebote generado.\\n")
 `;
   }
 

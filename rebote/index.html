@@ -2051,7 +2051,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     msg(`Descargado: ${name}`);
   }
-  $('#saveJson').onclick = () => download('ricochet_proyecto.json', JSON.stringify(C.serializeProject(pr), null, 1), 'application/json');
+  $('#saveJson').onclick = () => download('rebote_proyecto.json', JSON.stringify(C.serializeProject(pr), null, 1), 'application/json');
   $('#loadJson').onclick = () => $('#fileInput').click();
   $('#fileInput').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -2082,10 +2082,10 @@
   // ---------- Exportar ----------
   $('#exportStl').onclick = () => {
     const files = C.stlFiles(pr, params);
-    download(params.colorMode === 'inlay' ? 'ricochet_tablero_3mf.zip' : `ricochet_tablero_${files.length}_stl.zip`, C.zip(files.map((f) => ({ name: f.name, data: f.buffer }))), 'application/zip');
+    download(params.colorMode === 'inlay' ? 'rebote_tablero_3mf.zip' : `rebote_tablero_${files.length}_stl.zip`, C.zip(files.map((f) => ({ name: f.name, data: f.buffer }))), 'application/zip');
   };
   $('#exportRobot').onclick = () => { const f = C.robotStl(params); download(f.name, f.buffer, 'model/stl'); };
-  $('#exportFc').onclick = () => download('ricochet_tablero.FCMacro', C.freecadMacro(pr, params), 'text/x-python');
+  $('#exportFc').onclick = () => download('rebote_tablero.FCMacro', C.freecadMacro(pr, params), 'text/x-python');
 
   // API para el visor 3D
   // Al jugar, el tablero 3D puede ocupar el centro y el 2D pasar al panel lateral.
