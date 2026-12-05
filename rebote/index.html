@@ -3,191 +3,404 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Rebote: robots que deslizan hasta chocar. Llévalos a cada objetivo en los menos movimientos, diseña tableros e imprímelos en 3D.">
 <title>Rebote</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
 <style>
-  /* Taller: panel de herramientas | tablero | impresión. Neutros pizarra fríos; el tablero conserva su tono cartón. */
+/* openboard:comun:inicio */
+/* Copia de comun/base.css: no la edites aquí. Cambia el original y corre `npm run sync` en la raíz. */
+/* openboard: sistema visual común (guías, «Sistema visual y de interacción»).
+   Cada juego define aparte solo los colores de su mesa; sus colores oscuros van en
+   :root[data-scheme="dark"], que pone OpenBoardUI. */
+:root {
+  --bg: #f4efe4; --panel: #fffaf0; --ink: #23201a; --muted: #5e574a; --line: #cfc4ad;
+  --accent: #1f5f8b; --accent-ink: #ffffff; --bad: #b3261e; --ok: #2e7d32; --focus: #e0a000;
+  --shadow: 0 2px 8px rgba(0,0,0,.15); --toast: #23201a; --toast-ink: #fffaf0; --toast-warn: #ff6b5b;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --radius: 10px; --radius-lg: 14px; --tap: 44px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
+  --accent: #6fb3e6; --accent-ink: #0d1b26; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
+  --shadow: 0 2px 8px rgba(0,0,0,.5); --toast: #ece7dc; --toast-ink: #17191c; --toast-warn: #b3261e;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
+    --accent: #6fb3e6; --accent-ink: #0d1b26; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
+    --shadow: 0 2px 8px rgba(0,0,0,.5); --toast: #ece7dc; --toast-ink: #17191c; --toast-warn: #b3261e;
+    color-scheme: dark;
+  }
+}
+
+/* Reset mínimo */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+body { font: 16px/1.4 var(--font); -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+h1, h2, h3 { margin: .3em 0; line-height: 1.2; }
+button, select, input, textarea { font: inherit; color: inherit; }
+a { color: var(--accent); }
+[hidden] { display: none !important; }
+
+/* Controles */
+button {
+  min-height: var(--tap); min-width: var(--tap); padding: 8px 14px; border-radius: var(--radius);
+  border: 1px solid var(--line); background: var(--panel); cursor: pointer; touch-action: manipulation;
+}
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.danger { color: var(--bad); }
+button:disabled, button[aria-disabled="true"] { opacity: .45; cursor: default; }
+select, input[type=text], input[type=number], input[type=search], textarea {
+  min-height: var(--tap); padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--line);
+  background: var(--panel); max-width: 100%;
+}
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Botón grande con subtítulo (modos del inicio, menús) */
+.big { width: 100%; text-align: left; padding: 14px 16px; font-size: 1.05rem; }
+.big small { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; }
+.big.primary small { color: inherit; opacity: .92; }
+
+/* Segmentado: botones con aria-pressed */
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.seg > button { border: 0; border-radius: 0; border-right: 1px solid var(--line); }
+.seg > button:last-child { border-right: 0; }
+.seg > button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+/* Casilla con su texto, del alto de un botón */
+.check { display: flex; gap: 10px; align-items: center; min-height: var(--tap); }
+.check input { width: 22px; height: 22px; flex: none; margin: 0; }
+
+/* Etiqueta de tecla */
+kbd {
+  display: inline-block; min-width: 1.4em; padding: 0 .3em; border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 4px; font: 600 .75em/1.5 var(--mono); text-align: center; color: var(--muted); background: transparent;
+}
+button kbd { margin: 0 .35em 0 0; vertical-align: .1em; }
+button > kbd:last-child:not(:first-child) { margin: 0 0 0 .35em; }
+button.primary kbd { color: inherit; border-color: currentColor; }
+@media (hover: none) and (pointer: coarse) { kbd.key { display: none; } }
+
+/* Pantallas, disposición y paneles */
+.screen { min-height: 100%; }
+.wrap { max-width: 720px; margin: 0 auto; padding: var(--s4); }
+.stack > * + * { margin-top: var(--s3); }
+.row { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: center; }
+.grow { flex: 1; }
+.muted { color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px; }
+
+/* Avisos breves */
+#toasts {
+  position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; display: flex;
+  flex-direction: column; gap: 6px; max-width: min(420px, calc(100% - 24px)); pointer-events: none;
+}
+.toast {
+  background: var(--toast); color: var(--toast-ink); padding: 10px 14px; border-radius: var(--radius);
+  box-shadow: var(--shadow); font-size: .95rem; animation: ob-toast .2s ease-out;
+}
+.toast.warn { border-left: 4px solid var(--toast-warn); }
+@keyframes ob-toast { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Sin animaciones: preferencia del sistema o ajuste «Sin animaciones» */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+:root.reduce-motion *, :root.reduce-motion *::before, :root.reduce-motion *::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important;
+}
+/* openboard:comun:fin */
+  /* ---------- Colores de la mesa (los generales vienen del bloque común) */
   :root {
-    --bg: #edf0f3; --panel: #fafbfc; --ink: #1d232a; --muted: #616b77; --line: #d3d9e0; --hover: #aab3bf;
-    --accent: #2563d6; --accent-soft: #e4edfd; --field: #ffffff; --preview: #e3e7ec; --on-ink: #ffffff;
-    --cell-a: #e9e4d8; --cell-b: #dfd8c8; --wall: #262a2f; --block: #4b4f55; --block-ink: #f2f4f6; --warn: #b3412e;
-    --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
-    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --cell-a: #e9e4d8; --cell-b: #dfd8c8; --wall: #262a2f; --block: #4b4f55; --block-ink: #f2f4f6;
+    --preview: #e6e0d3; --grid-line: #8a8f96; --won: #e3f4e7;
+    --accent-soft: color-mix(in srgb, var(--accent) 14%, var(--panel));
     --gutter-l: max(16px, env(safe-area-inset-left, 0px)); --gutter-r: max(16px, env(safe-area-inset-right, 0px));
   }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-    --bg: #12161b; --panel: #1a1f26; --ink: #e4e8ed; --muted: #97a2af; --line: #2f3742; --hover: #4a5563;
-    --accent: #6d9cf2; --accent-soft: #1f2f4d; --field: #12161b; --preview: #0f1317; --on-ink: #12161b;
-    --cell-a: #3b3832; --cell-b: #34312b; --wall: #ece7da; --block: #6b6f76; --block-ink: #12161b; --warn: #f08a74;
-    color-scheme: dark; } }
-  :root[data-theme="dark"] {
-    --bg: #12161b; --panel: #1a1f26; --ink: #e4e8ed; --muted: #97a2af; --line: #2f3742; --hover: #4a5563;
-    --accent: #6d9cf2; --accent-soft: #1f2f4d; --field: #12161b; --preview: #0f1317; --on-ink: #12161b;
-    --cell-a: #3b3832; --cell-b: #34312b; --wall: #ece7da; --block: #6b6f76; --block-ink: #12161b; --warn: #f08a74;
-    color-scheme: dark; }
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  body { margin: 0; font: 14px/1.45 var(--font-body); background: var(--bg); color: var(--ink); }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-block: 10px; padding-left: var(--gutter-l); padding-right: var(--gutter-r); border-bottom: 1px solid var(--line); background: var(--panel); }
-  header h1 { font: 600 18px/1.2 var(--font-display); margin: 0; letter-spacing: -.01em; text-wrap: balance; }
-  header .sp { flex: 1; }
-  .tabs { display: flex; gap: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .tabs button { border: 0; border-radius: 0; border-right: 1px solid var(--line); padding: 6px 14px; }
-  .tabs button:last-child { border-right: 0; }
-  .tabs button.on { background: var(--ink); color: var(--on-ink); box-shadow: none; }
-  main { display: grid; grid-template-columns: 250px minmax(0, 1fr) 300px; gap: 10px; padding-block: 10px; padding-left: var(--gutter-l); padding-right: var(--gutter-r); height: calc(100vh - 55px); }
-  body.no3d:not([data-mode="print"]) main { grid-template-columns: 250px minmax(0, 1fr); }
+  :root[data-scheme="dark"] {
+    --cell-a: #3b3832; --cell-b: #34312b; --wall: #ece7da; --block: #6b6f76; --block-ink: #12161b;
+    --preview: #111316; --grid-line: #6b6f76; --won: #1d3a26;
+  }
+
+  /* ---------- Inicio y reglas */
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo svg { flex: none; }
+  .settings { gap: var(--s3) var(--s4); }
+  .rules .card p { margin: 0; }
+  .rules svg.ex { display: block; width: 100%; max-width: 320px; margin: var(--s2) auto 0; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: baseline; margin: 0; }
+  .keys kbd { font-size: .85em; color: var(--ink); }
+
+  /* ---------- Pantalla de juego */
+  #sJugar { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  #sJugar > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-block: 8px; padding-left: var(--gutter-l); padding-right: var(--gutter-r); border-bottom: 1px solid var(--line); background: var(--panel); }
+  #sJugar > header h1 { font-size: 1.15rem; margin: 0 4px 0 0; }
+  #sJugar > header .sp { flex: 1; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 272px minmax(0, 1fr) 300px; gap: 10px; padding-block: 10px; padding-left: var(--gutter-l); padding-right: var(--gutter-r); }
+  body.no3d:not([data-mode="print"]) main { grid-template-columns: 272px minmax(0, 1fr); }
   body.no3d:not([data-mode="print"]) #sidePanel, body.no3d #preview, body.no3d #previewTitle { display: none; }
   body[data-mode="play"] #viewNote { display: none; }
   #center { position: relative; }
-  /* Avisos tipo chat: abajo a la izquierda, sobre el hueco libre del panel izquierdo, sin tapar el tablero. */
-  #toasts { position: fixed; left: calc(var(--gutter-l) + 8px); bottom: 18px; width: 234px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; pointer-events: none; z-index: 5; }
-  .toast { display: flex; align-items: center; gap: 8px; background: var(--ink); color: var(--on-ink); font: 600 14px/1.3 var(--font-body); padding: 9px 13px; border-radius: 12px 12px 12px 3px; box-shadow: 0 6px 18px rgba(0,0,0,.25); animation: toastIn .35s cubic-bezier(.2,1.4,.4,1), toastOut .6s ease-in 5.4s forwards; }
-  .toast.pc { color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.25); }
-  .toast.warn { background: #c2410c; color: #fff; }
-  @keyframes toastIn { from { opacity: 0; transform: translateX(-16px) scale(.85); } }
-  @keyframes toastOut { to { opacity: 0; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 12px; overflow: auto; min-width: 0; }
+  .panel h2 { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 16px 0 8px; }
+  .panel h2:first-child { margin-top: 0; }
+  .panel .stack { display: flex; flex-direction: column; gap: 6px; }
+  .panel .stack > * + * { margin-top: 0; }
+  button { padding: 6px 12px; }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  /* Elegido (robot, color, forma, herramienta): borde y fondo del acento. */
+  button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+  .seg > button[aria-pressed="true"] { box-shadow: none; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .grid5 button { padding: 6px 0; }
+  .tool { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+  .tool small { color: var(--muted); font-size: .75rem; }
+  .swatch { width: 100%; height: 26px; border-radius: 7px; }
+  .robot-key { display: block; margin-top: 3px; font-weight: 600; font-size: .78rem; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .robot-dot { width: 22px; height: 22px; border-radius: 50%; margin: auto; border: 2px solid rgba(0,0,0,.25); }
+  .shape-btn svg, #mirrorDirs svg { width: 22px; height: 22px; display: block; margin: auto; color: var(--ink); }
+  .hint { color: var(--muted); font-size: .8rem; margin: 6px 0; }
+  #center { display: flex; flex-direction: column; gap: 10px; padding: 10px; }
+  #boardWrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  #board { width: 100%; height: 100%; touch-action: none; user-select: none; }
+  #viewNote { font-size: .8rem; color: var(--muted); text-align: center; min-height: 1.2em; }
+  label.row { display: grid; grid-template-columns: 1fr 84px; align-items: center; gap: 8px; margin: 5px 0; }
+  label.row input, label.row select { width: 100%; font-variant-numeric: tabular-nums; padding: 4px 8px; }
+  label.row:has(select) { grid-template-columns: 1fr 130px; }
+  label.chk { display: flex; gap: 8px; align-items: center; min-height: var(--tap); }
+  label.chk input { width: 20px; height: 20px; margin: 0; flex: none; }
+  #preview { width: 100%; max-width: 100%; aspect-ratio: 1 / 0.8; border-radius: var(--radius); background: var(--preview); overflow: hidden; position: relative; }
+  #preview .msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: .8rem; padding: 12px; text-align: center; }
+  body.main3d #preview { height: 100%; aspect-ratio: auto; }
+  body.main3d #sidePanel #board { height: auto; aspect-ratio: 1; }
+  .stats { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  p.warn { font-size: .8rem; color: var(--bad); }
+  #exportMsg { min-height: 1.2em; }
+  .plan { margin: 6px 0; padding-left: 20px; font-size: .85rem; font-variant-numeric: tabular-nums; }
+  .plan li { margin: 4px 0; }
+  .plan b { font-weight: 600; }
+  .plan .note { color: var(--muted); }
+  .hint code { font-family: var(--mono); font-size: .8rem; background: var(--line); padding: 1px 4px; border-radius: 3px; display: inline-block; }
+  #colorWarn p { margin: 4px 0; }
+
+  /* ---------- Barra de la partida */
+  #gameBar { display: none; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+  #gameBar.on { display: grid; }
+  body[data-mode="print"] #gameBar { display: none; }
+  #gameBar.solved { border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
+  #gameIcon { width: 40px; height: 40px; }
+  #gameTitle { font-weight: 600; line-height: 1.25; }
+  #gameClock { float: right; margin-left: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #gameSub { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #gameBar.solved #gameSub { color: var(--ok); font-weight: 600; }
+  /* El ojo es pequeño a la vista pero su zona de toque mide 44 px. */
+  #gameSub .eye { border: 0; background: none; min-width: var(--tap); min-height: var(--tap); padding: 0; margin: -14px -10px -14px -8px; vertical-align: middle; color: var(--muted); box-shadow: none; }
+  #gameSub .eye svg { display: block; margin: auto; }
+  #gameSub .eye:hover { color: var(--ink); }
+  #gameSub .min-val { color: var(--ink); font-weight: 600; letter-spacing: .02em; }
+  #gameSub .hurry { color: var(--bad); animation: pulse 1s ease-in-out infinite; }
+  #gameBtns { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+  #gameLog { margin: 6px 0 0; padding-left: 20px; font-size: .8rem; font-variant-numeric: tabular-nums; max-height: 180px; overflow: auto; }
+  #gameLog li.skip { color: var(--muted); }
+  #gameSol { grid-column: 1 / -1; font-size: .85rem; display: none; }
+  #gameSol.on { display: block; }
+  #gameBar.hurry { animation: barHurry 1s ease-in-out infinite; }
+  @keyframes barHurry { 50% { border-color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 35%, transparent); } }
+
+  /* ---------- Apuestas y jugadores */
+  #bidBox { grid-column: 1 / -1; display: none; gap: 4px; }
+  #bidBox.on { display: grid; }
+  .bid-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) 40px auto; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 7px; font-size: .85rem; }
+  .bid-row .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .bid-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bid-row .bid { font-weight: 600; font-size: 1rem; line-height: 1; font-variant-numeric: tabular-nums; text-align: right; }
+  .bid-row form { display: flex; gap: 4px; }
+  .bid-row input { width: 64px; padding: 4px 6px; }
+  .bid-row.turn { background: var(--accent-soft); }
+  .bid-row.failed .nm, .bid-row.failed .bid { text-decoration: line-through; color: var(--muted); }
+  .bid-row.won { background: var(--won); }
+  .bid-row .st { font-size: .8rem; color: var(--muted); }
   .bid-row.flash { animation: rowFlash 1.6s ease-out both; }
   .bid-row.flash .bid { animation: bidPop .6s cubic-bezier(.2,1.6,.4,1) both; animation-delay: inherit; }
   @keyframes rowFlash { 0%, 35% { background: color-mix(in srgb, var(--pc) 30%, transparent); box-shadow: inset 0 0 0 2px var(--pc); } }
   @keyframes bidPop { 0% { transform: scale(1.9); color: var(--pc); } }
-  #gameBar.hurry { animation: barHurry 1s ease-in-out infinite; }
-  @keyframes barHurry { 50% { border-color: #ea580c; box-shadow: 0 0 0 3px rgba(234,88,12,.35); } }
-  #gameSub .hurry { color: var(--warn); animation: pulse 1s ease-in-out infinite; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow: auto; min-width: 0; }
-  h2 { font: 600 11px/1.3 var(--font-display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 14px 0 8px; }
-  h2:first-child { margin-top: 0; }
-  button { font: inherit; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 7px; padding: 6px 10px; cursor: pointer; }
-  button:hover { border-color: var(--hover); }
-  /* Tecla de atajo dentro del botón; con CSS para que sobreviva a los cambios de texto del botón. */
-  button[data-key]::after { content: attr(data-key); margin-left: 6px; padding: 0 4px; border: 1px solid currentColor; border-radius: 4px; font-size: .78em; opacity: .6; }
-  @media (hover: none) { button[data-key]::after { display: none; } }
-  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  button:disabled { opacity: .45; cursor: default; }
-  button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
-  button.primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
-  button.primary:hover { opacity: .88; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-  .grid5 button { padding: 6px 0; min-width: 0; }
-  .tool { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
-  .tool small { color: var(--muted); font-size: 11px; }
-  .swatch { width: 100%; height: 26px; border-radius: 7px; }
-  .robot-key { display: block; margin-top: 3px; font: 600 12px/1 var(--font-display); color: var(--muted); }
-  .robot-dot { width: 22px; height: 22px; border-radius: 50%; margin: auto; border: 2px solid rgba(0,0,0,.25); }
-  .shape-btn svg, #mirrorDirs svg { width: 22px; height: 22px; display: block; margin: auto; color: var(--ink); }
-  .hint { color: var(--muted); font-size: 12px; margin: 6px 0; }
-  #center { display: flex; flex-direction: column; gap: 10px; padding: 10px; }
-  #boardWrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
-  #board { width: 100%; height: 100%; touch-action: none; user-select: none; }
-  #viewNote { font-size: 12px; color: var(--muted); text-align: center; min-height: 1.2em; }
-  label.row { display: grid; grid-template-columns: 1fr 84px; align-items: center; gap: 8px; margin: 5px 0; }
-  label.row input, label.row select { width: 100%; font: inherit; font-variant-numeric: tabular-nums; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); }
-  label.row:has(select) { grid-template-columns: 1fr 130px; }
-  label.chk { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
-  #preview { width: 100%; max-width: 100%; aspect-ratio: 1 / 0.8; border-radius: 8px; background: var(--preview); overflow: hidden; position: relative; }
-  #preview .msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 12px; padding: 12px; text-align: center; }
-  body.main3d #preview { height: 100%; aspect-ratio: auto; }
-  body.main3d #sidePanel #board { height: auto; aspect-ratio: 1; }
-  .stats { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .warn { font-size: 12px; color: var(--warn); }
-  #exportMsg { min-height: 1.2em; }
-  .plan { margin: 6px 0; padding-left: 20px; font-size: 13px; font-variant-numeric: tabular-nums; }
-  .plan li { margin: 4px 0; }
-  .plan b { font-weight: 600; }
-  .plan .note { color: var(--muted); }
-  .hint code { font-family: ui-monospace, monospace; font-size: 12px; background: var(--line); padding: 1px 4px; border-radius: 3px; display: inline-block; }
-  #colorWarn p { margin: 4px 0; }
-  .stack { display: flex; flex-direction: column; gap: 6px; }
-  #gameBar { display: none; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); }
-  #gameBar.on { display: grid; }
-  body[data-mode="print"] #gameBar { display: none; }
-  #gameBar.solved { border-color: #2fa84f; box-shadow: inset 0 0 0 1px #2fa84f; }
-  #gameIcon { width: 40px; height: 40px; }
-  #gameTitle { font: 600 15px/1.25 var(--font-display); }
-  #gameClock { float: right; margin-left: 10px; font: 600 15px/1.25 var(--font-display); font-variant-numeric: tabular-nums; }
-  #gameSub { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  #gameBar.solved #gameSub { color: #23863f; font-weight: 600; }
-  #gameSub .eye { border: 0; background: none; padding: 0 3px; margin-left: 2px; vertical-align: -3px; color: var(--muted); box-shadow: none; }
-  #gameSub .eye:hover { color: var(--ink); }
-  #gameSub .min-val { color: var(--ink); font-weight: 600; letter-spacing: .02em; }
-  #gameBtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-  #gameLog { margin: 6px 0 0; padding-left: 20px; font-size: 12px; font-variant-numeric: tabular-nums; max-height: 180px; overflow: auto; }
-  #gameLog li.skip { color: var(--muted); }
-  #bidBox { grid-column: 1 / -1; display: none; gap: 4px; }
-  #bidBox.on { display: grid; }
-  .bid-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) 54px auto; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 7px; font-size: 13px; }
-  .bid-row .dot { width: 12px; height: 12px; border-radius: 50%; }
-  .bid-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bid-row .bid { font: 600 15px/1 var(--font-display); font-variant-numeric: tabular-nums; text-align: right; }
-  .bid-row form { display: flex; gap: 4px; }
-  .bid-row input { width: 54px; font: inherit; padding: 3px 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); }
-  .bid-row button { padding: 3px 8px; }
-  .bid-row.turn { background: var(--accent-soft); }
-  .bid-row.failed .nm, .bid-row.failed .bid { text-decoration: line-through; color: var(--muted); }
-  .bid-row.won { background: #e3f4e7; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bid-row.won { background: #1d3a26; } }
-  .bid-row .st { font-size: 12px; color: var(--muted); }
   #playerList { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
   #playerList li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 6px; }
   #playerList .dot { width: 12px; height: 12px; border-radius: 50%; }
-  #playerList input { width: 100%; font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); }
-  #playerList .chips { font: 600 14px/1 var(--font-display); font-variant-numeric: tabular-nums; }
-  #playerList button { padding: 2px 7px; }
+  #playerList input { width: 100%; }
+  #playerList .chips { font-weight: 600; font-variant-numeric: tabular-nums; }
   #seedRow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; margin-top: 6px; }
-  #seed { width: 100%; font: inherit; text-transform: uppercase; text-overflow: ellipsis; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); color: var(--ink); }
+  #seed { width: 100%; text-transform: uppercase; text-overflow: ellipsis; }
   #seed::placeholder, #seed.code { text-transform: none; }
-  .seg { display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
-  .seg button { border: 0; border-radius: 0; }
-  .seg button + button { border-left: 1px solid var(--line); }
-  .seg button.on { background: var(--ink); color: var(--on-ink); box-shadow: none; }
-  #netCodeShow { font: 600 22px/1 var(--font-display); letter-spacing: .12em; }
-  #netPeers { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
+  #playersMode { display: grid; grid-template-columns: 1fr 1fr 1fr; margin-bottom: 8px; }
+  #playersMode > button { padding: 6px 4px; }
+  #netCodeShow { font-weight: 600; font-size: 1.35rem; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
+  #netPeers { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 3px; font-size: .85rem; }
   #netPeers li { display: flex; gap: 6px; align-items: center; }
-  #netPeers .tag { font-size: 11px; color: var(--muted); }
-  #netCode { width: 100%; font: 600 15px/1.2 var(--font-display); letter-spacing: .12em; text-transform: uppercase; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); color: var(--ink); }
-  #gameSol { grid-column: 1 / -1; font-size: 13px; display: none; }
-  #gameSol.on { display: block; }
+  #netPeers .tag { font-size: .7rem; color: var(--muted); }
+  #netCode { width: 100%; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
   #checkMsg { margin: 4px 0 0; }
+
+  /* ---------- Animaciones con propósito: trazas y objetivo */
   @keyframes pulse { 50% { opacity: .35; } }
   @keyframes trailFade { from { opacity: .75; } to { opacity: 0; } }
   .trail { animation: trailFade 2s ease-in forwards; }
   .goal-ring { animation: pulse 1.2s ease-in-out infinite; }
-  .arrows { display: grid; grid-template-columns: repeat(3, 38px); gap: 4px; justify-content: center; }
-  .arrows button { padding: 4px 0; }
+  /* Sin animaciones (sistema o ajuste): la traza queda en su estado final, invisible. */
+  @media (prefers-reduced-motion: reduce) { .trail { opacity: 0; } }
+  :root.reduce-motion .trail { opacity: 0; }
+  .toast.pc { color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.3); }
+  .arrows { display: grid; grid-template-columns: repeat(3, var(--tap)); gap: 4px; justify-content: center; }
+  .arrows button { padding: 0; }
   body[data-mode="print"] main { grid-template-columns: minmax(0, 1fr) 380px; }
   .robot-acts:has(> [hidden]:first-child) { grid-template-columns: 1fr; }
-  #toggle3d.on { background: var(--accent-soft); border-color: var(--accent); }
+  #toggle3d.on, #toggleMain3d.on { background: var(--accent-soft); border-color: var(--accent); }
   body:not([data-mode="play"]) .play-only, body:not([data-mode="design"]) .design-only,
   body:not([data-mode="print"]) .print-only, body[data-mode="print"] .not-print { display: none !important; }
-  #modes button { font-weight: 500; }
-  @media (max-width: 1100px) { main { grid-template-columns: minmax(0, 1fr); height: auto; } #boardWrap { height: min(90vw, 80vh); } }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+  /* ---------- Diálogos (menú de la partida y atajos) */
+  #overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; padding: 12px; z-index: 40; }
+  #modal { background: var(--panel); border-radius: var(--radius-lg); max-width: 420px; width: 100%; max-height: 92vh; overflow: auto; padding: 16px; box-shadow: var(--shadow); }
+  #modal h2 { margin-top: 0; }
+  #modal .big { padding: 10px 14px; }
+
+  /* ---------- Pantallas medianas y celular: una columna, el tablero primero */
+  @media (max-width: 1100px) {
+    #sJugar { height: auto; min-height: 100vh; }
+    main { grid-template-columns: minmax(0, 1fr) !important; }
+    #center { order: -1; }
+    #boardWrap { height: min(calc(100vw - 2 * var(--gutter-l) - 22px), 80vh); flex: none; }
+  }
+  @media (max-width: 600px) {
+    :root { --gutter-l: max(8px, env(safe-area-inset-left, 0px)); --gutter-r: max(8px, env(safe-area-inset-right, 0px)); }
+    #sJugar > header h1 { display: none; }
+    #sJugar > header { gap: 6px; }
+    #modes > button { padding: 6px 10px; }
+    #center { padding: 6px; gap: 6px; }
+    #gameBar { padding: 6px 8px; }
+    #gameBtns button { padding: 6px 10px; }
+  }
 </style>
 </head>
 <body data-mode="play">
+<!-- ======================================================= Inicio -->
+<section id="sInicio" class="screen">
+  <div class="wrap stack">
+    <div class="logo">
+      <svg width="64" height="64" viewBox="0 0 4 4" aria-hidden="true">
+        <rect x=".05" y=".05" width="3.9" height="3.9" rx=".3" fill="var(--cell-a)" stroke="var(--line)" stroke-width=".05"/>
+        <path d="M1 .3V1.7M.3 3H1.7" stroke="var(--wall)" stroke-width=".14" stroke-linecap="square"/>
+        <polyline points="3.3,.7 3.3,2.5 1.3,2.5" fill="none" stroke="#e0393e" stroke-width=".16" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/>
+        <polygon points="2.5,2.75 2.79,3.35 2.21,3.35" fill="#2fa84f"/>
+        <circle cx="1.35" cy="2.5" r=".36" fill="#e0393e" stroke="rgba(0,0,0,.45)" stroke-width=".05"/>
+        <rect x="1.2" y="2.3" width=".3" height=".2" rx=".04" fill="rgba(255,255,255,.85)"/>
+      </svg>
+      <div><h1>Rebote</h1><div class="muted">Los robots se deslizan hasta chocar. Lleva cada uno a su objetivo en los menos movimientos.</div></div>
+    </div>
+    <div id="continueBox" class="stack"></div>
+    <button class="big primary" data-go="solo" data-key="S">Solitario<small>Objetivo tras objetivo, contra el mínimo de movimientos</small></button>
+    <button class="big" data-go="multi" data-key="V">Varios en este dispositivo<small>De 2 a 6 personas: apuesten en cuántos movimientos y demuéstrenlo</small></button>
+    <button class="big" data-go="online" data-key="L">En línea<small>Crea una sala o entra con un código</small></button>
+    <button class="big" data-go="design" data-key="D">Diseñar un tablero<small>Muros, objetivos y espejos; también desde una foto, y para imprimir en 3D</small></button>
+    <div class="row">
+      <button id="btnOpenFile" data-key="A">Abrir tablero…</button>
+      <button id="btnRules" data-key="R">Reglas</button>
+    </div>
+    <div class="row settings">
+      <label class="row"><span class="muted">Tema</span>
+        <select id="themeSel" aria-label="Tema">
+          <option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="motionChk"> Sin animaciones</label>
+      <label class="check"><input type="checkbox" id="soundChk"> Sonido</label>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= Reglas -->
+<section id="sReglas" class="screen rules" hidden>
+  <div class="wrap stack">
+    <div class="row"><button id="rulesBack" data-esc aria-label="Volver" aria-keyshortcuts="Escape" title="Volver (Esc)">←</button><h2 class="grow">Cómo se juega</h2></div>
+    <div class="card stack">
+      <h3>Objetivo</h3>
+      <p>En cada ronda sale un objetivo: una figura de color en el tablero. Hay que llevar el robot de ese color hasta ella en los menos movimientos posibles. Al vórtice multicolor puede llegar cualquier robot.</p>
+    </div>
+    <div class="card stack">
+      <h3>Cómo se mueve un robot</h3>
+      <p>Un robot avanza en línea recta hasta chocar con un muro u otro robot, y solo se detiene ahí. No puede parar a medio camino. Cada deslizamiento cuenta como un movimiento, y puedes mover cualquier robot para que sirva de tope.</p>
+      <svg class="ex" viewBox="-0.2 -0.2 6.4 4.4" role="img" aria-label="Ejemplo: el robot rojo sube hasta el muro y luego va a la derecha hasta chocar con el robot azul, junto al círculo rojo; llega en dos movimientos.">
+        <g fill="var(--cell-a)"><rect width="6" height="4" rx=".1"/></g>
+        <g fill="var(--cell-b)"><rect x="1" width="1" height="1"/><rect x="3" width="1" height="1"/><rect x="5" width="1" height="1"/><rect y="1" width="1" height="1"/><rect x="2" y="1" width="1" height="1"/><rect x="4" y="1" width="1" height="1"/><rect x="1" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="5" y="2" width="1" height="1"/><rect y="3" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/></g>
+        <rect width="6" height="4" fill="none" stroke="var(--wall)" stroke-width=".12"/>
+        <path d="M0 1H1.2" stroke="var(--wall)" stroke-width=".12"/>
+        <circle cx="4.5" cy="1.5" r=".3" fill="#e0393e" opacity=".55"/>
+        <polyline points="0.5,3.5 0.5,1.5 4.4,1.5" fill="none" stroke="#e0393e" stroke-width=".1" stroke-dasharray=".2 .12" stroke-linejoin="round"/>
+        <text x=".75" y="2.6" font-size=".42" font-weight="700" fill="var(--ink)">1</text>
+        <text x="2.4" y="1.3" font-size=".42" font-weight="700" fill="var(--ink)">2</text>
+        <circle cx="0.5" cy="3.5" r=".34" fill="#e0393e" stroke="rgba(0,0,0,.45)" stroke-width=".04"/>
+        <circle cx="5.5" cy="1.5" r=".34" fill="#2d6fd8" stroke="rgba(0,0,0,.45)" stroke-width=".04"/>
+      </svg>
+      <p class="muted">El robot rojo sube hasta el muro (1) y luego va a la derecha hasta chocar con el azul (2): queda sobre el círculo rojo en dos movimientos.</p>
+    </div>
+    <div class="card stack">
+      <h3>Solitario</h3>
+      <p>Resuelve los objetivos uno tras otro. La página sabe cuál es el mínimo de movimientos de cada uno: puedes ocultarlo o mirarlo, ver la solución o saltar el objetivo. Al final ves cuántos lograste y con cuántos movimientos.</p>
+    </div>
+    <div class="card stack">
+      <h3>Entre varios</h3>
+      <p>Todos buscan la solución mirando el tablero, sin mover nada. Quien encuentra una dice en cuántos movimientos («apuesta»): la primera apuesta pone en marcha el reloj de arena, y hasta que se acaba cada quien puede bajar la suya. Después demuestra quien apostó menos (si empatan, quien apostó primero). Si llega en esos movimientos o menos, gana la ficha; si no, demuestra el siguiente. Gana quien junte más fichas.</p>
+    </div>
+    <div class="card stack">
+      <h3>Espejos</h3>
+      <p>Algunos tableros tienen espejos diagonales de color: desvían 90° a los robots de otro color, y el robot de su color pasa de largo.</p>
+    </div>
+    <div class="card stack">
+      <h3>Teclado</h3>
+      <dl class="keys">
+        <dt><kbd>1</kbd>–<kbd>5</kbd></dt><dd>Elegir robot</dd>
+        <dt><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></dt><dd>Deslizar el robot elegido</dd>
+        <dt><kbd>Z</kbd> · <kbd>⇧Z</kbd></dt><dd>Deshacer · rehacer (en el editor también Ctrl+Z y Ctrl+Y)</dd>
+        <dt><kbd>B</kbd></dt><dd>Ver la solución</dd>
+        <dt><kbd>E</kbd></dt><dd>Explorar otras rutas, ya resuelto</dd>
+        <dt><kbd>Espacio</kbd></dt><dd>Siguiente objetivo, ya resuelto</dd>
+        <dt><kbd>M</kbd></dt><dd>Menú de la partida</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Cerrar o volver</dd>
+      </dl>
+      <p class="muted">Con el dedo o el ratón: toca un robot y luego una casilla de su fila o columna, o usa las flechas de la pantalla.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= Jugar, diseñar e imprimir -->
+<section id="sJugar" class="screen" hidden>
 <header>
+  <button id="gameHome" data-esc aria-label="Volver al inicio" aria-keyshortcuts="Escape" title="Volver al inicio (Esc)">←</button>
   <h1>Rebote</h1>
-  <div class="tabs" id="modes">
-    <button data-mode="play" class="on">Jugar</button>
-    <button data-mode="design">Diseñar tablero</button>
-    <button data-mode="print">Imprimir en 3D</button>
+  <div class="seg" id="modes" role="group" aria-label="Modo">
+    <button data-mode="play" aria-pressed="true">Jugar</button>
+    <button data-mode="design" aria-pressed="false">Diseñar</button>
+    <button data-mode="print" aria-pressed="false">Imprimir 3D</button>
   </div>
   <span class="sp"></span>
-  <button id="toggleSound" title="Sonido de los avisos">🔔</button>
+  <button id="undo" class="design-only" aria-label="Deshacer" title="Deshacer (Z o Ctrl+Z)">↶</button>
+  <button id="redo" class="design-only" aria-label="Rehacer" title="Rehacer (Mayús+Z o Ctrl+Y)">↷</button>
   <button id="toggleMain3d" class="play-only" title="Poner el tablero 3D como vista principal (el 2D pasa a un lado)">3D principal</button>
   <button id="toggle3d" title="Mostrar u ocultar la vista 3D">Vista 3D</button>
-  <button id="undo" class="design-only" title="Deshacer (Ctrl+Z)">↶ Deshacer</button>
-  <button id="redo" class="design-only" title="Rehacer (Ctrl+Y)">↷ Rehacer</button>
+  <button id="bMenu" aria-label="Menú de la partida" title="Menú (M)">⋯</button>
 </header>
 <main>
   <section class="panel play-only" id="playPanel">
       <h2>Partida</h2>
-      <div class="seg" id="playersMode"><button data-pm="solo">Solo</button><button data-pm="multi">Varios</button><button data-pm="online">En línea</button></div>
+      <div class="seg" id="playersMode" role="group" aria-label="Jugadores"><button data-pm="solo" aria-pressed="false">Solitario</button><button data-pm="multi" aria-pressed="false">Varios</button><button data-pm="online" aria-pressed="false">En línea</button></div>
       <div id="playersBox">
         <ul id="playerList"></ul>
         <div class="grid2" id="playersEdit">
@@ -196,10 +409,10 @@
         </div>
       </div>
       <div id="netBox" hidden>
-        <label class="row" style="grid-template-columns:1fr 150px">Tu nombre <input id="netName" maxlength="20"></label>
+        <label class="row" style="grid-template-columns:1fr 150px">Tu nombre <input type="text" id="netName" maxlength="20"></label>
         <div id="netIdle" class="stack">
           <button id="netCreate">Crear sala</button>
-          <div class="grid2"><input id="netCode" maxlength="4" placeholder="CÓDIGO" autocomplete="off"><button id="netJoin">Unirse</button></div>
+          <div class="grid2"><input type="text" id="netCode" maxlength="4" placeholder="CÓDIGO" autocomplete="off"><button id="netJoin">Unirse</button></div>
         </div>
         <div id="netOn" hidden>
           <p style="margin:4px 0">Sala <span id="netCodeShow"></span> <span class="tag" id="netRole"></span></p>
@@ -227,7 +440,7 @@
       <button id="playRandom" style="width:100%;margin-top:6px">🎲 Tablero nuevo al azar</button>
       <button data-photo-open style="width:100%;margin-top:6px" title="Sube una foto de un tablero (oficial, impreso o hecho a mano) y juega en él">📷 Tablero desde una foto</button>
       <div id="seedRow" title="La misma semilla da el mismo tablero, los mismos robots y los objetivos en el mismo orden. También acepta el código o el enlace que copia 🔗, con el tablero y la partida tal como estaban.">
-        <input id="seed" maxlength="4000" placeholder="Semilla o código" aria-label="Semilla o código" autocomplete="off" spellcheck="false">
+        <input type="text" id="seed" maxlength="4000" placeholder="Semilla o código" aria-label="Semilla o código" autocomplete="off" spellcheck="false">
         <button id="seedPlay">Usar</button>
         <button id="seedLink" title="Copiar el enlace a este tablero y a la partida tal como va" aria-label="Copiar el enlace a este tablero y a la partida tal como va">🔗</button>
       </div>
@@ -294,19 +507,19 @@
   </section>
 
   <section class="panel" id="center">
-    <div id="toasts" aria-live="polite"></div>
     <div id="gameBar">
       <svg id="gameIcon" viewBox="-1.2 -1.2 2.4 2.4"></svg>
       <div><span id="gameClock" title="Tiempo pensando la solución" hidden></span><div id="gameTitle"></div><div id="gameSub"></div></div>
       <div id="gameBtns">
         <button id="gameRetry" title="Devuelve los robots a donde estaban al empezar este objetivo">Reintentar</button>
-        <button id="gameBack" data-key="Z" title="Deshace el último movimiento (Z)">↶ Atrás</button>
-        <button id="gameShow" data-key="B" title="Vuelve al inicio del objetivo y reproduce la solución más corta (B)">Ver solución</button>
-        <button id="gameExplore" data-key="E" title="Prueba otras rutas desde el inicio del objetivo; no cambia el resultado (E)">Explorar otras</button>
-        <button id="gameReplay" data-key="B" title="Reproduce la solución óptima desde el inicio del objetivo; luego los robots vuelven a donde los dejaste (B)">▶ Ver la óptima</button>
+        <button id="gameBack" title="Deshace el último movimiento (Z)">↶ Atrás</button>
+        <button id="gameRedo" aria-label="Rehacer" title="Rehace el movimiento deshecho (Mayús+Z)">↷</button>
+        <button id="gameShow" title="Vuelve al inicio del objetivo y reproduce la solución más corta (B)">Ver solución</button>
+        <button id="gameExplore" title="Prueba otras rutas desde el inicio del objetivo; no cambia el resultado (E)"><span class="lbl">Explorar otras</span></button>
+        <button id="gameReplay" title="Reproduce la solución óptima desde el inicio del objetivo; luego los robots vuelven a donde los dejaste (B)">▶ Ver la óptima</button>
         <button id="bidDone" class="primary" title="Termina las apuestas sin esperar al reloj">¡A demostrar!</button>
         <button id="demoFail" title="El jugador que demuestra se rinde: pasa el turno al siguiente">No lo logré</button>
-        <button id="gameNext" class="primary" title="Espacio, cuando ya está resuelto">Siguiente</button>
+        <button id="gameNext" class="primary" title="Espacio, cuando ya está resuelto"><span class="lbl">Siguiente</span></button>
         <button id="gameEnd">Terminar</button>
       </div>
       <div id="bidBox"></div>
@@ -406,14 +619,287 @@
     <p class="stats" id="exportMsg" role="status"></p>
     <p class="hint">El robot es un solo archivo: imprímelo 5 veces, una en cada color (rojo, verde, azul, amarillo y gris/plata). La macro de FreeCAD crea los paneles, las piezas de color y el robot como sólidos editables.</p>
     </div>
-    <p class="hint not-print">¿Quieres el tablero de verdad? En <b>Imprimir en 3D</b> lo exportas para tu impresora.</p>
+    <p class="hint not-print">¿Quieres el tablero de verdad? En <b>Imprimir 3D</b> lo exportas para tu impresora.</p>
   </section>
 </main>
+</section>
 
+<div id="overlay" hidden><div id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div id="menuBox" class="stack" hidden>
+    <h2 id="modalTitle">Partida</h2>
+    <button class="big" id="mClose">Cerrar el menú</button>
+    <button class="big" id="mLink">Copiar el enlace<small>Lleva el tablero y la partida tal como van</small></button>
+    <button class="big" id="mRules">Reglas</button>
+    <button class="big" id="mKeys">Atajos de teclado</button>
+    <button class="big danger" id="mEnd">Terminar la partida</button>
+    <button class="big" id="mHome">Volver al inicio</button>
+    <label class="check"><input type="checkbox" id="mSound"> Sonido de los avisos</label>
+  </div>
+  <div id="keysBox" class="stack" hidden>
+    <h2>Atajos de teclado</h2>
+    <dl class="keys" id="keysList"></dl>
+    <div class="row" style="justify-content:flex-end"><button id="keysClose" class="primary">Cerrar</button></div>
+  </div>
+</div></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<script>
+/* openboard:comun:inicio */
+/* Copia de comun/ui.js: no la edites aquí. Cambia el original y corre `npm run sync` en la raíz. */
+// openboard: interacción común (guías, «Sistema visual y de interacción»). Sin dependencias.
+// Expone window.OpenBoardUI: tema, «Sin animaciones», sonido, avisos, pantallas, atajos con su
+// etiqueta, Esc con una pila de «cerrar/volver» y copiar al portapapeles.
+(function (root) {
+  'use strict';
+  if (!root || !root.document || root.OpenBoardUI) return;
+  const doc = root.document;
+  const html = doc.documentElement;
+  const KEYS = { theme: 'openboard-tema', motion: 'openboard-sin-animaciones', sound: 'openboard-sonido' };
+  const THEMES = ['auto', 'light', 'dark'];
+
+  const store = {
+    get(k) { try { return root.localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { root.localStorage.setItem(k, v); return true; } catch (e) { return false; } },
+    del(k) { try { root.localStorage.removeItem(k); } catch (e) { /* sin almacenamiento */ } },
+  };
+  const media = (q) => { try { return root.matchMedia ? root.matchMedia(q) : null; } catch (e) { return null; } };
+  const onMedia = (m, fn) => { if (!m) return; try { m.addEventListener('change', fn); } catch (e) { try { m.addListener(fn); } catch (e2) { /* navegador viejo */ } } };
+  const darkMQ = media('(prefers-color-scheme: dark)');
+  const motionMQ = media('(prefers-reduced-motion: reduce)');
+
+  // ------------------------------------------------------------ Cambios de ajustes
+  const listeners = [];
+  function emit(what) { listeners.slice().forEach((fn) => { try { fn(what); } catch (e) { setTimeout(() => { throw e; }); } }); }
+
+  // ------------------------------------------------------------ Tema
+  let theme = THEMES.indexOf(store.get(KEYS.theme)) >= 0 ? store.get(KEYS.theme) : 'auto';
+  const scheme = () => (theme === 'dark' || (theme === 'auto' && darkMQ && darkMQ.matches) ? 'dark' : 'light');
+  function applyTheme() {
+    html.setAttribute('data-theme', theme);
+    html.setAttribute('data-scheme', scheme());
+  }
+  function setTheme(v, opts) {
+    if (THEMES.indexOf(v) < 0) v = 'auto';
+    theme = v;
+    if (!opts || opts.save !== false) store.set(KEYS.theme, v);
+    applyTheme();
+    emit('theme');
+  }
+  onMedia(darkMQ, () => { applyTheme(); emit('theme'); });
+
+  // ------------------------------------------------------------ Sin animaciones y sonido
+  let noMotion = store.get(KEYS.motion) === '1';
+  function applyMotion() { html.classList.toggle('reduce-motion', noMotion); }
+  function setNoMotion(on, opts) {
+    noMotion = !!on;
+    if (!opts || opts.save !== false) store.set(KEYS.motion, noMotion ? '1' : '0');
+    applyMotion();
+    emit('motion');
+  }
+  const reducedMotion = () => noMotion || !!(motionMQ && motionMQ.matches);
+  onMedia(motionMQ, () => emit('motion'));
+  let sound = store.get(KEYS.sound) !== '0';
+  function setSound(on, opts) {
+    sound = !!on;
+    if (!opts || opts.save !== false) store.set(KEYS.sound, sound ? '1' : '0');
+    emit('sound');
+  }
+
+  // Une un <select> de tema o una casilla a su ajuste, en los dos sentidos.
+  function bindTheme(select) {
+    if (!select) return;
+    select.value = theme;
+    select.addEventListener('change', () => setTheme(select.value));
+    listeners.push(() => { if (select.value !== theme) select.value = theme; });
+  }
+  function bindCheck(input, get, set) {
+    if (!input) return;
+    input.checked = get();
+    input.addEventListener('change', () => set(input.checked));
+    listeners.push(() => { input.checked = get(); });
+  }
+
+  // ------------------------------------------------------------ Avisos breves (nunca alert)
+  function toastBox() {
+    let box = doc.getElementById('toasts');
+    if (!box) { box = doc.createElement('div'); box.id = 'toasts'; doc.body.appendChild(box); }
+    if (!box.getAttribute('role')) box.setAttribute('role', 'status');
+    if (!box.getAttribute('aria-live')) box.setAttribute('aria-live', 'polite');
+    return box;
+  }
+  function toast(text, opts) {
+    opts = opts || {};
+    const box = toastBox();
+    const t = doc.createElement('div');
+    t.className = 'toast' + (opts.warn ? ' warn' : '');
+    t.textContent = String(text);
+    box.appendChild(t);
+    while (box.children.length > 4) box.removeChild(box.firstChild);
+    setTimeout(() => { if (t.parentNode) t.parentNode.removeChild(t); }, opts.ms || (opts.warn ? 5000 : 3500));
+    return t;
+  }
+
+  // ------------------------------------------------------------ Pantallas
+  let current = null;
+  function showScreen(id) {
+    let shown = null;
+    doc.querySelectorAll('.screen').forEach((s) => { const on = s.id === id; s.hidden = !on; if (on) shown = s; });
+    current = id;
+    return shown;
+  }
+
+  // ------------------------------------------------------------ Esc: pila de «cerrar/volver»
+  const escStack = [];
+  // Apila fn para la próxima Esc y devuelve con qué quitarla (p. ej. si el diálogo se cerró con un botón).
+  // Al pulsar Esc se llama la de arriba y se quita, salvo que devuelva false (diálogo que no se cierra).
+  function pushEsc(fn) {
+    const entry = { fn };
+    escStack.push(entry);
+    return () => { const i = escStack.indexOf(entry); if (i >= 0) escStack.splice(i, 1); };
+  }
+  const usable = (el) => !!el && el.isConnected && !el.disabled && el.getAttribute('aria-disabled') !== 'true' && !el.closest('[hidden]');
+  function escTarget() {
+    const scr = current && doc.getElementById(current);
+    const b = scr && scr.querySelector('[data-esc]');
+    return usable(b) ? b : null;
+  }
+
+  // ------------------------------------------------------------ Atajos con su etiqueta visible
+  const shortcuts = [];
+  function parseKey(spec) {
+    const parts = String(spec).split('+');
+    const key = parts.pop();
+    return { key: key.length === 1 ? key.toLowerCase() : key, shift: parts.indexOf('Shift') >= 0, letter: /^[a-z]$/i.test(key) };
+  }
+  function keyLabel(spec) {
+    const p = parseKey(spec);
+    const k = { Escape: 'Esc', Enter: 'Enter', ' ': 'Espacio', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' }[p.key] || p.key.toUpperCase();
+    return (p.shift ? '⇧' : '') + k;
+  }
+  // key: 'Z', 'Shift+Z', 'M', '?'. target: botón (se pulsa) o función(evento).
+  // opts: screen (id donde vale), when() (condición extra), modal (vale con un diálogo abierto),
+  // label (false para no agregar la etiqueta), underline (subraya la letra en el texto del botón).
+  function shortcut(spec, target, opts) {
+    opts = opts || {};
+    const s = Object.assign({ spec, target }, parseKey(spec), { screen: opts.screen || null, when: opts.when || null, modal: !!opts.modal });
+    shortcuts.push(s);
+    if (target && target.nodeType === 1) {
+      const prev = target.getAttribute('aria-keyshortcuts');
+      target.setAttribute('aria-keyshortcuts', prev ? prev + ' ' + spec : spec);
+      if (opts.underline && s.letter) {
+        for (const n of target.childNodes) {
+          if (n.nodeType !== 3) continue;
+          const i = n.nodeValue.toLowerCase().indexOf(s.key);
+          if (i < 0) continue;
+          const rest = n.splitText(i);
+          const u = doc.createElement('u');
+          u.textContent = rest.nodeValue[0];
+          rest.nodeValue = rest.nodeValue.slice(1);
+          target.insertBefore(u, rest);
+          break;
+        }
+      }
+      if (opts.label !== false && !target.querySelector('kbd')) {
+        const k = doc.createElement('kbd');
+        k.className = 'key';
+        k.setAttribute('aria-hidden', 'true');
+        k.textContent = keyLabel(spec);
+        if (opts.labelAt === 'end') target.appendChild(k); else target.insertBefore(k, target.firstChild);
+      }
+    }
+    return () => { const i = shortcuts.indexOf(s); if (i >= 0) shortcuts.splice(i, 1); };
+  }
+  const typing = (t) => !!t && (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable);
+  function matches(s, e) {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k !== s.key) return false;
+    return !s.letter || e.shiftKey === s.shift;
+  }
+  doc.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.isComposing) return;
+    const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (e.key === 'Escape') {
+      if (escStack.length) {
+        const top = escStack[escStack.length - 1];
+        stop();
+        if (top.fn(e) !== false) { const i = escStack.indexOf(top); if (i >= 0) escStack.splice(i, 1); }
+        return;
+      }
+      const b = escTarget();
+      if (b) { stop(); b.click(); }
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+    for (let i = shortcuts.length - 1; i >= 0; i--) {
+      const s = shortcuts[i];
+      if (!matches(s, e)) continue;
+      if (escStack.length && !s.modal) continue;
+      if (s.screen && s.screen !== current) continue;
+      if (s.when && !s.when()) continue;
+      if (typeof s.target === 'function') { stop(); s.target(e); return; }
+      if (usable(s.target)) { stop(); s.target.click(); return; }
+    }
+  });
+
+  // ------------------------------------------------------------ Copiar al portapapeles
+  // Devuelve una promesa con true si se copió; si no, el juego muestra el texto para copiarlo a mano.
+  function copyText(text) {
+    const fallback = () => {
+      try {
+        const ta = doc.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+        doc.body.appendChild(ta);
+        ta.select();
+        const ok = doc.execCommand && doc.execCommand('copy');
+        ta.remove();
+        return !!ok;
+      } catch (e) { return false; }
+    };
+    try {
+      if (root.navigator.clipboard && root.navigator.clipboard.writeText) {
+        return root.navigator.clipboard.writeText(text).then(() => true, () => fallback());
+      }
+    } catch (e) { /* sin portapapeles */ }
+    return Promise.resolve(fallback());
+  }
+
+  applyTheme();
+  applyMotion();
+
+  root.OpenBoardUI = {
+    version: 1,
+    KEYS,
+    store,
+    theme: () => theme,
+    scheme,
+    setTheme,
+    hasSavedTheme: () => THEMES.indexOf(store.get(KEYS.theme)) >= 0,
+    bindTheme,
+    reducedMotion,
+    noMotion: () => noMotion,
+    setNoMotion,
+    bindMotion: (input) => bindCheck(input, () => noMotion, setNoMotion),
+    sound: () => sound,
+    setSound,
+    bindSound: (input) => bindCheck(input, () => sound, setSound),
+    onChange: (fn) => { listeners.push(fn); },
+    toast,
+    showScreen,
+    screen: () => current,
+    pushEsc,
+    shortcut,
+    keyLabel,
+    copyText,
+  };
+})(typeof window !== 'undefined' ? window : null);
+/* openboard:comun:fin */
+</script>
 <script src="core.js"></script>
 <script>
 (() => {
-  const C = window.RRCore;
+  const C = window.RRCore, OB = window.OpenBoardUI;
   const $ = (s) => document.querySelector(s);
   const LS_PROJECT = 'rr-project-v2', LS_OLD = 'rr-board-v1', LS_PARAMS = 'rr-params-v2', LS_PARAMS_OLD = 'rr-params-v1';
 
@@ -516,7 +1002,7 @@
     $('#randomRobots').disabled = netClient || !!(ui.game && ui.game.multi && ui.game.phase !== 'bid');
     $('#resetMoves').disabled = netClient;
     $('#seed').disabled = $('#seedPlay').disabled = netClient || !!(ui.game && ui.game.multi && !ui.game.over);
-    document.querySelectorAll('[data-mode]').forEach((b) => { b.disabled = netClient && b.dataset.mode !== 'play'; });
+    document.querySelectorAll('#modes [data-mode]').forEach((b) => { b.disabled = netClient && b.dataset.mode !== 'play'; });
     $('#checkTargets').disabled = !!ui.game || !!(ui.check && ui.check.running);
     $('#moves').textContent = `Movimientos: ${ui.moves}`;
     if (ui.game && !ui.game.over) renderGame();
@@ -539,7 +1025,7 @@
     if (m === 'play') ui.tool = 'robot';
     else if (m === 'design') ui.tool = ui.tool && ui.tool !== 'robot' ? ui.tool : 'wall';
     ui.hover = null;
-    document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+    document.querySelectorAll('#modes [data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
     layout3d();
     syncPalette(); render();
     document.dispatchEvent(new Event('rr-change'));
@@ -683,7 +1169,7 @@
     $('#stats').textContent = `${N}×${N} · ${board.walls.size} muros interiores · ${nT} objetivos · ${nM} espejos · ${board.blocked.size} casillas bloqueadas`;
     $('#viewNote').textContent = ui.mode === 'play'
       ? 'Teclas: 1–5 eligen robot, flechas lo mueven, Z deshace.'
-      : ui.mode === 'print' ? 'Así quedará impreso. Para cambiarlo, ve a Diseñar tablero.'
+      : ui.mode === 'print' ? 'Así quedará impreso. Para cambiarlo, ve a Diseñar.'
       : C.isSplit(params) ? 'Editando el tablero (paneles 1–4 tal como se imprimen).' : 'Editando el tablero.';
     $('#jointOpts').style.display = C.isSplit(params) ? '' : 'none';
     const mode = params.colorMode;
@@ -763,17 +1249,36 @@
   }
   // A nombre de quién va un movimiento o un «deshacer»: con varios en un dispositivo, de quien demuestra.
   const actor = (g) => (g.multi && g.phase === 'demo' && !g.explore && !g.playing ? (g.net ? mySeat() : C.currentPlayer(g)) : undefined);
-  function moveRobot(dir) {
+  function moveRobot(dir, { again = false } = {}) {
     const name = ui.robot; if (!pr.robots[name]) return;
     const g = ui.game;
     if (lobbyLock()) return; // con varios jugadores, nadie mueve hasta que empiece la partida
     if (!g || (g.over && !g.multi)) { freeMove(name, dir); return; }
+    const done = () => { redoSync(); redo.done.push({ robot: name, dir }); if (!again) redo.undone = []; };
     if (g.net && !g.playing && !g.explore) {
       // En línea mueve solo quien demuestra: los invitados envían su movimiento al anfitrión, que lo valida.
       if (!netMyTurn()) return;
-      if (ui.net.role === 'client') { netSendIntent('act', { a: 'move', robot: name, dir }); return; }
+      if (ui.net.role === 'client') { netSendIntent('act', { a: 'move', robot: name, dir }); done(); return; }
     }
-    act({ type: 'move', robot: name, dir, by: actor(g) });
+    if (act({ type: 'move', robot: name, dir, by: actor(g) })) { done(); renderGame(); }
+  }
+  // Rehacer en la partida: la interfaz recuerda los movimientos deshechos de esta ronda y se los vuelve a
+  // proponer al núcleo, que decide si valen. Se olvidan al cambiar de ronda, de fase o de turno.
+  const redo = { key: null, done: [], undone: [] };
+  function redoSync() {
+    const g = ui.game, k = g ? [g.id, g.round, g.phase, g.turn, !!g.explore].join(':') : null;
+    if (k !== redo.key) { redo.key = k; redo.done = []; redo.undone = []; }
+  }
+  function redoMove() {
+    const g = ui.game;
+    if (!g) {
+      if (ui.tool !== 'robot' || !redoStack.length) return;
+      $('#redo').click(); ui.moves++; syncPalette(); render();
+      return;
+    }
+    redoSync();
+    const m = redo.undone.pop(); if (!m) return;
+    ui.robot = m.robot; moveRobot(m.dir, { again: true });
   }
   // Sin partida (o ya terminada en solitario) los robots se mueven libres, con el contador de movimientos.
   function freeMove(name, dir) {
@@ -980,10 +1485,14 @@
   $('#seedPlay').onclick = playSeed;
   $('#seed').addEventListener('keydown', (e) => { if (e.key === 'Enter') playSeed(); });
   $('#seed').addEventListener('input', () => { const v = $('#seed').value.trim(); $('#seed').classList.toggle('code', v.startsWith('rr1.') || /^https?:/i.test(v)); });
-  $('#seedLink').onclick = async () => {
+  // Si no se puede copiar, el enlace queda en el campo de la semilla, seleccionado, para copiarlo a mano.
+  async function copyLink() {
     const url = urlWith(currentCode());
-    try { await navigator.clipboard.writeText(url); toast('Enlace copiado: lleva el tablero y la partida tal como van'); } catch { toast('No se pudo copiar el enlace', { warn: true }); }
-  };
+    if (await OB.copyText(url)) { toast('Enlace copiado: lleva el tablero y la partida tal como van'); return; }
+    toast('No se pudo copiar el enlace: queda en el campo de la semilla para copiarlo a mano', { warn: true });
+    const inp = $('#seed'); if (!inp.disabled) { inp.value = url; inp.classList.add('code'); inp.focus(); inp.select(); }
+  }
+  $('#seedLink').onclick = copyLink;
 
   function startGame() {
     const targets = Object.keys(pr.board.targets), sd = ui.seed;
@@ -1122,7 +1631,7 @@
   }
   function renderPlayers() {
     const g = ui.game, list = $('#playerList'), live = g && g.multi;
-    document.querySelectorAll('[data-pm]').forEach((b) => { b.classList.toggle('on', b.dataset.pm === ui.pmode); b.disabled = !!ui.net; });
+    document.querySelectorAll('[data-pm]').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.pm === ui.pmode)); b.disabled = !!ui.net; });
     syncArrows();
     $('#playersMode').hidden = !!(g && g.multi && !g.over);
     $('#playersBox').hidden = !(ui.pmode === 'multi' || live);
@@ -1138,7 +1647,7 @@
         const chips = document.createElement('span'); chips.className = 'chips'; chips.textContent = g.scores[i]; chips.title = 'Fichas ganadas';
         li.append(dot, nm, chips);
       } else {
-        const inp = document.createElement('input'); inp.value = p.name; inp.maxLength = 20; inp.placeholder = `Jugador ${i + 1}`;
+        const inp = document.createElement('input'); inp.type = 'text'; inp.value = p.name; inp.maxLength = 20; inp.placeholder = `Jugador ${i + 1}`;
         inp.oninput = () => { ui.players[i].name = inp.value; store.set('rr-players', JSON.stringify(ui.players)); };
         const del = document.createElement('button'); del.textContent = '×'; del.title = 'Quitar jugador'; del.disabled = ui.players.length <= 2;
         del.onclick = () => { ui.players.splice(i, 1); store.set('rr-players', JSON.stringify(ui.players)); renderPlayers(); };
@@ -1604,7 +2113,7 @@
       : `Objetivo ${g.i + 1} de ${g.deck.length} · ${pl(ui.moves)} · ${info}` + (notice ? ` · ${esc(notice)}` : '');
     const ex = g.explore;
     if (ex) $('#gameSub').textContent = `Explorando: ${pl(ui.moves)}` + (ex.found != null ? ` · llegaste en ${ex.found}` : '') + (opt != null ? ` · la óptima es de ${opt}` : '');
-    $('#gameExplore').hidden = !g.solved; $('#gameExplore').textContent = ex ? 'Dejar de explorar' : 'Explorar otras';
+    $('#gameExplore').hidden = !g.solved; $('#gameExplore .lbl').textContent = ex ? 'Dejar de explorar' : 'Explorar otras';
     $('#gameRetry').hidden = !ex && (g.solved || g.multi); $('#gameNext').hidden = !!(g.multi && g.phase === 'demo');
     $('#gameShow').hidden = g.solved || opt == null || g.multi;
     $('#gameReplay').hidden = !g.solved || g.revealed || opt == null;
@@ -1619,19 +2128,23 @@
     }
     if (ex) $('#gameBack').hidden = false;
     $('#gameBack').disabled = !g.hist.length;
-    for (const id of ['gameExplore', 'gameRetry', 'gameShow', 'gameReplay', 'gameBack', 'gameNext', 'gameEnd']) if (g.playing) $('#' + id).disabled = true; else if (id !== 'gameBack') $('#' + id).disabled = false;
+    redoSync();
+    $('#gameRedo').hidden = $('#gameBack').hidden || !redo.undone.length;
+    for (const id of ['gameExplore', 'gameRedo', 'gameRetry', 'gameShow', 'gameReplay', 'gameBack', 'gameNext', 'gameEnd']) if (g.playing) $('#' + id).disabled = true; else if (id !== 'gameBack') $('#' + id).disabled = false;
     const showSol = (g.revealed || g.solved) && opt != null;
     $('#gameSol').classList.toggle('on', showSol);
     if (showSol) $('#gameSol').innerHTML = 'Solución óptima: ' + s.moves.map((m) => `<span style="color:${C.ROBOTS[m.robot].hex};font-weight:700">●${DIR_ARROW[m.dir]}</span>`).join(' ');
-    if (g.solved && !ex) $('#gameNext').dataset.key = 'Espacio'; else delete $('#gameNext').dataset.key; // espacio sólo avanza ya resuelto
-    $('#gameNext').textContent = g.solved ? (g.i + 1 < g.deck.length ? 'Siguiente objetivo' : 'Ver resultado') : g.multi ? 'Nadie lo ve' : 'Saltar';
+    const spaceKey = $('#gameNext kbd'); if (spaceKey) spaceKey.hidden = !(g.solved && !ex); // espacio sólo avanza ya resuelto
+    $('#gameNext .lbl').textContent = g.solved ? (g.i + 1 < g.deck.length ? 'Siguiente objetivo' : 'Ver resultado') : g.multi ? 'Nadie lo ve' : 'Saltar';
     $('#gameEnd').textContent = 'Terminar';
     gameAlerts(); syncArrows();
     netDirty();
   }
   // Avisos sobre el tablero: apuestas de los demás, últimos segundos del reloj y turnos de demostración.
   const Sound = (() => {
-    let ctx = null, on = store.get('rr-sound') !== '0';
+    // El ajuste es el común (openboard-sonido); quien lo había apagado en Rebote (rr-sound) lo sigue teniendo apagado.
+    if (store.get(OB.KEYS.sound) == null && store.get('rr-sound') === '0') OB.setSound(false);
+    let ctx = null;
     const unlock = () => {
       if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { ctx = null; } }
       if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
@@ -1644,10 +2157,8 @@
       o.connect(gn).connect(ctx.destination); o.start(t0); o.stop(t0 + d + 0.03);
     }
     return {
-      get on() { return on; },
-      set(v) { on = v; store.set('rr-sound', v ? '1' : '0'); },
       play(kind) {
-        if (!on || !ctx || ctx.state !== 'running') return;
+        if (!OB.sound() || !ctx || ctx.state !== 'running') return;
         const t = ctx.currentTime;
         if (kind === 'bid') { tone(988, t, 0.09, 'triangle', 0.14); tone(1319, t + 0.07, 0.12, 'triangle', 0.1); }
         else if (kind === 'warn') { for (const k of [0, 0.22, 0.44]) tone(740, t + k, 0.13, 'square', 0.05); }
@@ -1657,19 +2168,15 @@
       },
     };
   })();
-  const syncSound = () => { $('#toggleSound').textContent = Sound.on ? '🔔' : '🔕'; $('#toggleSound').title = Sound.on ? 'Silenciar los avisos' : 'Activar el sonido de los avisos'; };
-  $('#toggleSound').onclick = () => { Sound.set(!Sound.on); syncSound(); if (Sound.on) Sound.play('bid'); };
-  syncSound();
+  OB.bindSound($('#soundChk'));
+  OB.bindSound($('#mSound'));
+  OB.onChange((what) => { if (what === 'sound' && OB.sound()) Sound.play('bid'); });
   const BASE_TITLE = document.title;
   document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = BASE_TITLE; });
+  // Avisos breves del bloque común; los de un jugador llevan su color.
   function toast(text, opt = {}) {
-    const box = $('#toasts'), el = document.createElement('div');
-    el.className = 'toast' + (opt.warn ? ' warn' : opt.color ? ' pc' : '');
-    if (opt.color && !opt.warn) el.style.background = opt.color;
-    el.textContent = text;
-    box.append(el);
-    while (box.children.length > 5) box.firstChild.remove();
-    setTimeout(() => el.remove(), 6000);
+    const el = OB.toast(text, { warn: !!opt.warn });
+    if (opt.color && !opt.warn) { el.classList.add('pc'); el.style.background = opt.color; }
     Sound.play(opt.sound || (opt.warn ? 'warn' : 'bid'));
     if (navigator.vibrate) try { navigator.vibrate(opt.warn ? [90, 60, 90] : 40); } catch { /* */ }
     if (document.hidden) document.title = `● ${text} · ${BASE_TITLE}`;
@@ -1750,9 +2257,9 @@
       if (g.over) return;
       if (g.net && !g.explore && !g.playing) {
         if (!netMyTurn() || g.solved) return;
-        if (ui.net.role === 'client') { netSendIntent('act', { a: 'undo' }); return; }
+        if (ui.net.role === 'client') { netSendIntent('act', { a: 'undo' }); redoSync(); const m = redo.done.pop(); if (m) redo.undone.push(m); return; }
       }
-      act({ type: 'undo', by: actor(g) });
+      if (act({ type: 'undo', by: actor(g) })) { redoSync(); const m = redo.done.pop(); if (m) redo.undone.push(m); renderGame(); }
     } else if (ui.tool === 'robot' && undoStack.length) {
       const was = pr.robots;
       $('#undo').click(); ui.moves = Math.max(0, ui.moves - 1);
@@ -1760,6 +2267,7 @@
     }
   }
   $('#gameBack').onclick = undoMove;
+  $('#gameRedo').onclick = redoMove;
   $('#gameSub').addEventListener('click', (e) => { const g = ui.game; if (e.target.closest('.eye') && g) { const k = g.id + ':' + g.round; ui.showMin = ui.showMin === k ? null : k; renderGame(); } });
   $('#gameStart').onclick = startGame;
   $('#gameNext').onclick = () => { if (ui.game && now() - (ui.game.roundAt || 0) > 700) act({ type: 'next' }); };
@@ -1906,26 +2414,37 @@
   $('#resetCenter').onclick = boardOp((b) => C.resetCenter(b));
   $('#undo').onclick = () => { if (undoStack.length) { redoStack.push(snap()); restore(undoStack.pop()); } };
   $('#redo').onclick = () => { if (redoStack.length) { undoStack.push(snap()); restore(redoStack.pop()); } };
-  // Atajos de la partida: espacio pasa al siguiente objetivo (sólo ya resuelto, para no saltar uno sin querer),
-  // B muestra la solución óptima y E entra o sale de explorar otras rutas. Sólo actúan si el botón está a la vista.
-  function gameKey(e, k) {
-    const press = (id) => { const b = $('#' + id); if (b.hidden || b.disabled || !b.offsetParent) return false; b.click(); return true; };
-    if (e.key === ' ') return ui.game.solved && !ui.game.explore && press('gameNext');
-    if (k === 'b') return press('gameShow') || press('gameReplay');
-    if (k === 'e') return press('gameExplore');
-    return false;
-  }
+  // ---------- Teclado ----------
+  // Teclas comunes (comun/ui.js): Z deshace y Mayús+Z rehace, en la partida y en el editor; M abre el menú.
+  // Las propias de Rebote: 1–5 eligen robot, las flechas lo deslizan, B muestra la solución, E explora y
+  // Espacio pasa al siguiente objetivo (solo ya resuelto, para no saltar uno sin querer). Cada atajo se ve
+  // junto a su botón. Ninguno actúa con un diálogo abierto ni mientras se escribe.
+  const onTable = { screen: 'sJugar' };
+  const playing = () => ui.mode === 'play' && !(ui.game && ui.game.playing);
+  const inGame = (f) => () => ui.mode === 'play' && !!ui.game && (!f || f(ui.game));
+  OB.shortcut('Z', $('#undo'), { ...onTable, when: () => ui.mode === 'design', labelAt: 'end' });
+  OB.shortcut('Shift+Z', $('#redo'), { ...onTable, when: () => ui.mode === 'design', labelAt: 'end' });
+  OB.shortcut('Z', undoMove, { ...onTable, when: playing });
+  OB.shortcut('Shift+Z', redoMove, { ...onTable, when: playing });
+  OB.shortcut('Z', $('#gameBack'), { ...onTable, when: inGame(), labelAt: 'end' });
+  OB.shortcut('Shift+Z', $('#gameRedo'), { ...onTable, when: inGame(), labelAt: 'end' });
+  OB.shortcut('B', $('#gameShow'), { ...onTable, when: inGame(), labelAt: 'end' });
+  OB.shortcut('B', $('#gameReplay'), { ...onTable, when: inGame(), labelAt: 'end' });
+  OB.shortcut('E', $('#gameExplore'), { ...onTable, when: inGame(), labelAt: 'end' });
+  OB.shortcut(' ', $('#gameNext'), { ...onTable, when: inGame((g) => g.solved && !g.explore), labelAt: 'end' });
+  OB.shortcut('M', $('#bMenu'), { ...onTable, labelAt: 'end' });
+  const robotKeys = () => ui.tool === 'robot' && playing();
+  for (const d of ['Up', 'Down', 'Left', 'Right']) OB.shortcut('Arrow' + d, () => moveRobot(d.toLowerCase()), { ...onTable, when: robotKeys });
+  Object.keys(C.ROBOTS).forEach((r, i) => OB.shortcut(String(i + 1), () => { ui.robot = r; syncPalette(); render(); }, { ...onTable, when: robotKeys }));
+  // Ctrl+Z y Ctrl+Y (o Ctrl+Mayús+Z) siguen valiendo en el editor; en la partida no hacen nada.
   document.addEventListener('keydown', (e) => {
-    if (e.target.matches('input, select') || document.querySelector('dialog[open]')) return;
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || OB.screen() !== 'sJugar' || !$('#overlay').hidden || document.querySelector('dialog[open]')) return;
+    if (e.target.matches('input, select, textarea')) return;
     const k = e.key.toLowerCase();
-    if (ui.game && (e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) { e.preventDefault(); return; }
-    if ((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey) { e.preventDefault(); $('#undo').click(); }
-    else if ((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); $('#redo').click(); }
-    else if (ui.game && !e.ctrlKey && !e.metaKey && !e.altKey && gameKey(e, k)) e.preventDefault();
-    else if ((ui.game && ui.game.playing) || ui.mode === 'print') return;
-    else if (k === 'z' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); undoMove(); }
-    else if (ui.tool === 'robot' && e.key.startsWith('Arrow')) { e.preventDefault(); moveRobot(e.key.slice(5).toLowerCase()); }
-    else if (ui.tool === 'robot' && '12345'.includes(e.key)) { ui.robot = Object.keys(C.ROBOTS)[+e.key - 1]; syncPalette(); render(); }
+    if (k !== 'z' && k !== 'y') return;
+    e.preventDefault();
+    if (ui.game) return;
+    if (k === 'z' && !e.shiftKey) $('#undo').click(); else $('#redo').click();
   });
 
   // ---------- Archivos ----------
@@ -1959,8 +2478,13 @@
     const f = e.target.files[0]; if (!f) return;
     try {
       const next = C.deserializeProject(JSON.parse(await f.text()));
+      if (ui.game && OB.screen() !== 'sJugar') endGame(false);
       checkpoint(); pr = next; $('#size').value = pr.n; changed();
-    } catch (err) { $('#stats').textContent = 'No se pudo leer el archivo: ' + err.message; }
+      if (OB.screen() !== 'sJugar') { openTable({ mode: 'design' }); toast('Tablero abierto: puedes editarlo o pasar a Jugar'); }
+    } catch (err) {
+      $('#stats').textContent = 'No se pudo leer el archivo: ' + err.message;
+      if (OB.screen() !== 'sJugar') toast('No se pudo leer el archivo: no es un tablero de Rebote', { warn: true });
+    }
     e.target.value = '';
   };
 
@@ -2049,6 +2573,81 @@
   $('#photoRef').addEventListener('change', render);
   $('#photoRefOp').addEventListener('input', render);
 
+  // ---------- Pantallas: inicio, reglas y la de juego (con sus modos Jugar, Diseñar e Imprimir 3D) ----------
+  OB.bindTheme($('#themeSel'));
+  OB.bindMotion($('#motionChk'));
+  function showScreen(id) { OB.showScreen(id); if (id === 'sJugar') { render(); document.dispatchEvent(new Event('rr-change')); } }
+  // Entra a la pantalla de juego en un modo. pmode: solo | multi | online (solo al jugar).
+  function openTable({ mode = 'play', pmode = null, start = false } = {}) {
+    if (pmode && pmode !== ui.pmode) {
+      if (ui.net && pmode !== 'online') netLeave(); // dejar la sala para jugar de otra forma
+      if (ui.game) endGame(false);
+      ui.pmode = pmode; store.set('rr-pmode', pmode); renderPlayers();
+    }
+    showScreen('sJugar');
+    setMode(mode);
+    if (start && !ui.game && !netClient()) startGame();
+  }
+  function goHome() { closeModal(); renderHome(); showScreen('sInicio'); }
+  // «Continuar» vuelve a la partida en curso o a la sala; la partida sigue viva mientras se está en el inicio.
+  function renderHome() {
+    const box = $('#continueBox');
+    box.replaceChildren();
+    const g = ui.game;
+    if (!(ui.net || (g && !g.over))) return;
+    const b = document.createElement('button'), small = document.createElement('small');
+    b.className = 'big primary';
+    const who = g && g.multi ? g.players.map((p) => p.name).join(', ') : '';
+    b.append(ui.net ? `Volver a la sala ${ui.net.code}` : 'Continuar partida', small);
+    small.textContent = ui.net ? (ui.net.role === 'host' ? 'Eres el anfitrión' : 'Te uniste a la sala')
+      : `${g.multi ? 'Varios en este dispositivo · ' + who : 'Solitario'} · objetivo ${g.i + 1} de ${g.deck.length}`;
+    b.onclick = () => openTable({ mode: 'play' });
+    box.append(b);
+  }
+  document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
+    const go = b.dataset.go;
+    if (go === 'design') openTable({ mode: 'design' });
+    else openTable({ mode: 'play', pmode: go, start: go === 'solo' && !(ui.game && !ui.game.over && !ui.game.multi) });
+  }));
+  $('#btnOpenFile').onclick = () => $('#fileInput').click();
+  let rulesFrom = 'sInicio';
+  function showRules() { rulesFrom = OB.screen() === 'sJugar' ? 'sJugar' : 'sInicio'; closeModal(); showScreen('sReglas'); window.scrollTo(0, 0); }
+  $('#btnRules').onclick = showRules;
+  $('#rulesBack').onclick = () => { if (rulesFrom === 'sJugar') showScreen('sJugar'); else goHome(); };
+  $('#gameHome').onclick = goHome;
+  // Atajos del inicio: la letra se ve en su etiqueta y subrayada en el nombre.
+  document.querySelectorAll('#sInicio [data-key]').forEach((b) => OB.shortcut(b.dataset.key, b, { screen: 'sInicio', underline: true }));
+
+  // ---------- Diálogos: menú de la partida (M) y atajos (?) ----------
+  let modalEsc = null;
+  function openModal(boxId) {
+    closeModal();
+    $('#menuBox').hidden = boxId !== 'menuBox'; $('#keysBox').hidden = boxId !== 'keysBox';
+    $('#overlay').hidden = false;
+    modalEsc = OB.pushEsc(() => { modalEsc = null; closeModal(); });
+    const first = $('#' + boxId).querySelector('button:not([hidden])'); if (first) first.focus();
+  }
+  function closeModal() {
+    if (modalEsc) { modalEsc(); modalEsc = null; }
+    $('#overlay').hidden = true;
+  }
+  $('#overlay').addEventListener('click', (e) => { if (e.target === $('#overlay')) closeModal(); });
+  $('#bMenu').onclick = () => {
+    const g = ui.game;
+    $('#mEnd').hidden = !(g && !g.over) || netClient() || (g.net && !(ui.net && ui.net.role === 'host'));
+    $('#mLink').hidden = netClient();
+    openModal('menuBox');
+  };
+  $('#mClose').onclick = closeModal;
+  $('#mLink').onclick = () => { closeModal(); copyLink(); };
+  $('#mRules').onclick = showRules;
+  $('#mKeys').onclick = () => openModal('keysBox');
+  $('#mEnd').onclick = () => { closeModal(); endGame(true); };
+  $('#mHome').onclick = goHome;
+  $('#keysClose').onclick = closeModal;
+  $('#keysList').innerHTML = $('#sReglas .keys').innerHTML;
+  OB.shortcut('?', () => openModal('keysBox'), { label: false });
+
   document.body.dataset.mode = ui.mode; ui.tool = 'robot';
   renderPlayers();
   buildPalette();
@@ -2062,8 +2661,11 @@
     if (applyCode(q.get('t'), { fromUrl: true })) { if (boardSig() === mine) ui.seed.fromUrl = false; }
     else setTimeout(() => toast('El enlace no trae un tablero válido', { warn: true }));
   }
-  // La página abre directamente en una partida.
-  if (ui.pmode !== 'online' && Object.keys(pr.board.targets).length) startGame();
+  // Sin enlace se abre el inicio. Con un enlace de partida (?t=) se entra directo a jugarla, como siempre.
+  if (q.get('t') || q.get('humo')) {
+    showScreen('sJugar');
+    if (q.get('t') && ui.pmode !== 'online' && Object.keys(pr.board.targets).length) startGame();
+  } else { renderHome(); showScreen('sInicio'); }
   $('#netName').value = store.get('rr-net-name') || '';
   if (q.get('humo')) humo(q.get('humo'));
 
@@ -2274,6 +2876,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const C = window.RRCore, App = window.RRApp;
+const noMotion = () => !!(window.OpenBoardUI && window.OpenBoardUI.reducedMotion());
 const host = document.getElementById('preview');
 document.getElementById('previewMsg').remove();
 
@@ -2345,7 +2948,7 @@ function updateMarks() {
   const k = App.getGoal();
   goalMark.material.color.copy(MARK); selMark.material.color.copy(MARK);
   place(goalMark, k && k.split(':').map(Number)); place(selMark, App.getSelected());
-  goalMark.material.opacity = 0.65 + 0.35 * Math.sin(performance.now() / 190);
+  goalMark.material.opacity = noMotion() ? 0.9 : 0.65 + 0.35 * Math.sin(performance.now() / 190);
 }
 // Clic sin arrastrar: elegir o deslizar un robot (arrastrar gira la vista).
 let down = null;
@@ -2388,7 +2991,7 @@ function updateTrails() {
       mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: C.ROBOTS[tr.name].hex, transparent: true, depthWrite: false }));
       trailGroup.add(mesh); trailMeshes.set(tr, mesh);
     }
-    mesh.material.opacity = 0.75 * (1 - age / TRAIL_MS) ** 1.5;
+    mesh.material.opacity = noMotion() ? 0 : 0.75 * (1 - age / TRAIL_MS) ** 1.5; // sin animaciones: estado final
   }
   for (const [tr, mesh] of trailMeshes) if (!live.has(tr)) { trailGroup.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); trailMeshes.delete(tr); }
 }
@@ -2447,9 +3050,9 @@ new ResizeObserver(resize).observe(host);
 
 let t = null;
 document.addEventListener('rr-change', () => { clearTimeout(t); t = setTimeout(rebuild, 120); });
+// OpenBoardUI pone data-scheme con el tema que quedó (también en «Automático» cuando cambia el del sistema).
 const retheme = () => { applyTheme(); rebuild(); };
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
-new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme'] });
 rebuild(); resize();
 renderer.setAnimationLoop(() => { if (!host.offsetParent) return; updateTrails(); updateMarks(); controls.update(); renderer.render(scene, camera); });
 </script>

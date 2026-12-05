@@ -238,7 +238,7 @@
   #photoDlg { width: min(1040px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
   #photoDlg::backdrop { background: rgba(10,14,20,.55); }
   #photoDlg .ph-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
-  #photoDlg .ph-head h3 { margin: 0; font: 600 16px/1.2 var(--font-display); flex: 1; }
+  #photoDlg .ph-head h3 { margin: 0; font: 600 16px/1.2 var(--font); flex: 1; }
   #photoDlg .ph-steps { display: flex; gap: 6px; font-size: 12px; color: var(--muted); }
   #photoDlg .ph-steps span.on { color: var(--ink); font-weight: 600; }
   #photoDlg .ph-body { padding: 14px; display: grid; gap: 12px; }
@@ -250,10 +250,10 @@
   #photoDlg .ph-side p { margin: 0; }
   #photoDlg .ph-stats { font-size: 13px; font-variant-numeric: tabular-nums; }
   #photoDlg .ph-status { font-size: 13px; min-height: 1.4em; }
-  #photoDlg .ph-status.err { color: var(--warn); }
+  #photoDlg .ph-status.err { color: var(--bad); }
   #photoDlg .ph-status.busy::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; border: 2px solid var(--accent); border-right-color: transparent; animation: phSpin .8s linear infinite; vertical-align: -1px; }
   @keyframes phSpin { to { transform: rotate(360deg); } }
-  #photoDlg select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); }
+  #photoDlg select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
   @media (max-width: 760px) { #photoDlg .ph-work { grid-template-columns: 1fr; } }`;
 
   const html = `
@@ -265,7 +265,7 @@
       <label class="ph-drop" id="phDrop">
         <span style="font-size:34px">📷</span>
         <span><b>Elige o arrastra aquí una foto del tablero</b><br>También puedes pegarla con Ctrl+V. Sirve el oficial, uno impreso o uno hecho a mano.</span>
-        <span class="primary" style="padding:6px 14px;border-radius:7px;background:var(--ink);color:var(--on-ink)">Elegir foto…</span>
+        <span class="primary" style="padding:10px 14px;border-radius:var(--radius);background:var(--accent);color:var(--accent-ink);font-weight:600">Elegir foto…</span>
         <input type="file" id="phFile" accept="image/*" hidden>
       </label>
       <p class="hint">Mejor desde arriba, con buena luz y el tablero entero en la foto. Si hay robots encima, también se reconocen.</p>
@@ -287,7 +287,7 @@
         <label class="chk"><input type="checkbox" id="phRobots" checked> La foto tiene robots encima</label>
         <label class="chk"><input type="checkbox" id="phOverlay" checked> Ver lo detectado sobre la foto</label>
         <button data-act="local">↻ Volver a detectar</button>
-        <p class="hint">Clic sobre un borde para poner o quitar un muro. Objetivos, robots y bloqueos se corrigen después en <b>Diseñar tablero</b>, con la foto debajo como guía.</p>
+        <p class="hint">Clic sobre un borde para poner o quitar un muro. Objetivos, robots y bloqueos se corrigen después en <b>Diseñar</b>, con la foto debajo como guía.</p>
         <button data-act="back">← Ajustar esquinas</button>
         <div class="grid2"><button data-act="loadEdit">Cargar y editar</button><button class="primary" data-act="loadPlay">Cargar y jugar</button></div>
       </div>
@@ -316,6 +316,9 @@
     $('#phN', dlg).value = st.N;
     show(st.src ? 'corners' : 'pick');
     dlg.showModal();
+    // Esc lo cierra por la pila común (comun/ui.js), sin que llegue a la pantalla de detrás.
+    const OB = window.OpenBoardUI;
+    if (OB) { const off = OB.pushEsc(() => close()); dlg.addEventListener('close', off, { once: true }); }
   }
   function close() { dlg.close(); }
 
