@@ -109,7 +109,11 @@
     escStack.push(entry);
     return () => { const i = escStack.indexOf(entry); if (i >= 0) escStack.splice(i, 1); };
   }
-  const usable = (el) => !!el && el.isConnected && !el.disabled && el.getAttribute('aria-disabled') !== 'true' && !el.closest('[hidden]');
+  // Usable: conectado, habilitado, sin [hidden] arriba y dibujado (un display:none por CSS también cuenta).
+  const usable = (el) => !!el && el.isConnected && !el.disabled && el.getAttribute('aria-disabled') !== 'true' &&
+    !el.closest('[hidden]') && el.getClientRects().length > 0;
+  // Un <dialog> modal abierto se cierra solo con Esc (evento cancel); mientras tanto, la pantalla de abajo no reacciona.
+  const openDialog = () => doc.querySelector('dialog[open]');
   function escTarget() {
     const scr = current && doc.getElementById(current);
     const b = scr && scr.querySelector('[data-esc]');
@@ -130,7 +134,8 @@
   }
   // key: 'Z', 'Shift+Z', 'M', '?'. target: botón (se pulsa) o función(evento).
   // opts: screen (id donde vale), when() (condición extra), modal (vale con un diálogo abierto),
-  // label (false para no agregar la etiqueta), underline (subraya la letra en el texto del botón).
+  // label (false para no agregar la etiqueta), labelOn (elemento que lleva la etiqueta, si no es target),
+  // labelAt ('end' para ponerla al final), underline (subraya la letra en el texto del botón).
   function shortcut(spec, target, opts) {
     opts = opts || {};
     const s = Object.assign({ spec, target }, parseKey(spec), { screen: opts.screen || null, when: opts.when || null, modal: !!opts.modal });
@@ -151,12 +156,15 @@
           break;
         }
       }
-      if (opts.label !== false && !target.querySelector('kbd')) {
+    }
+    const labelEl = opts.labelOn && opts.labelOn.nodeType === 1 ? opts.labelOn : (target && target.nodeType === 1 ? target : null);
+    if (labelEl) {
+      if (opts.label !== false && !labelEl.querySelector('kbd')) {
         const k = doc.createElement('kbd');
         k.className = 'key';
         k.setAttribute('aria-hidden', 'true');
         k.textContent = keyLabel(spec);
-        if (opts.labelAt === 'end') target.appendChild(k); else target.insertBefore(k, target.firstChild);
+        if (opts.labelAt === 'end') labelEl.appendChild(k); else labelEl.insertBefore(k, labelEl.firstChild);
       }
     }
     return () => { const i = shortcuts.indexOf(s); if (i >= 0) shortcuts.splice(i, 1); };
@@ -177,6 +185,7 @@
         if (top.fn(e) !== false) { const i = escStack.indexOf(top); if (i >= 0) escStack.splice(i, 1); }
         return;
       }
+      if (openDialog()) return;
       const b = escTarget();
       if (b) { stop(); b.click(); }
       return;
@@ -185,7 +194,7 @@
     for (let i = shortcuts.length - 1; i >= 0; i--) {
       const s = shortcuts[i];
       if (!matches(s, e)) continue;
-      if (escStack.length && !s.modal) continue;
+      if ((escStack.length || openDialog()) && !s.modal) continue;
       if (s.screen && s.screen !== current) continue;
       if (s.when && !s.when()) continue;
       if (typeof s.target === 'function') { stop(); s.target(e); return; }

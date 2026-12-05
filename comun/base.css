@@ -3,7 +3,7 @@
    :root[data-scheme="dark"], que pone OpenBoardUI. */
 :root {
   --bg: #f4efe4; --panel: #fffaf0; --ink: #23201a; --muted: #5e574a; --line: #cfc4ad;
-  --accent: #1f5f8b; --accent-ink: #ffffff; --bad: #b3261e; --ok: #2e7d32; --focus: #e0a000;
+  --accent: #1f5f8b; --accent-ink: #ffffff; --accent-soft: #dce9f3; --bad: #b3261e; --ok: #2e7d32; --focus: #e0a000;
   --shadow: 0 2px 8px rgba(0,0,0,.15); --toast: #23201a; --toast-ink: #fffaf0; --toast-warn: #ff6b5b;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --radius: 10px; --radius-lg: 14px; --tap: 44px;
@@ -13,14 +13,14 @@
 }
 :root[data-theme="dark"] {
   --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
-  --accent: #6fb3e6; --accent-ink: #0d1b26; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
+  --accent: #6fb3e6; --accent-ink: #0d1b26; --accent-soft: #1d3446; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
   --shadow: 0 2px 8px rgba(0,0,0,.5); --toast: #ece7dc; --toast-ink: #17191c; --toast-warn: #b3261e;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]) {
     --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
-    --accent: #6fb3e6; --accent-ink: #0d1b26; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
+    --accent: #6fb3e6; --accent-ink: #0d1b26; --accent-soft: #1d3446; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
     --shadow: 0 2px 8px rgba(0,0,0,.5); --toast: #ece7dc; --toast-ink: #17191c; --toast-warn: #b3261e;
     color-scheme: dark;
   }
@@ -42,17 +42,21 @@ button {
 }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 button.danger { color: var(--bad); }
-button:disabled, button[aria-disabled="true"] { opacity: .45; cursor: default; }
-select, input[type=text], input[type=number], input[type=search], textarea {
+button:disabled { opacity: .45; cursor: default; }
+/* aria-disabled: sigue siendo pulsable para explicar por qué no se puede; se ve apagado sin volverse ilegible. */
+button[aria-disabled="true"] { cursor: default; border-style: dashed; color: var(--muted); }
+button.primary[aria-disabled="true"] { opacity: .6; color: var(--accent-ink); }
+select, textarea, input:not([type]), input[type=text], input[type=number], input[type=search],
+input[type=email], input[type=url], input[type=tel], input[type=password] {
   min-height: var(--tap); padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--line);
   background: var(--panel); max-width: 100%;
 }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
-/* Botón grande con subtítulo (modos del inicio, menús) */
-.big { width: 100%; text-align: left; padding: 14px 16px; font-size: 1.05rem; }
-.big small { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; }
-.big.primary small { color: inherit; opacity: .92; }
+/* Botón grande con subtítulo (modos del inicio, menús). Lleva prefijo para no chocar con clases de los juegos. */
+.ob-big { width: 100%; text-align: left; padding: 14px 16px; font-size: 1.05rem; }
+.ob-big small { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; }
+.ob-big.primary small { color: inherit; opacity: .92; }
 
 /* Segmentado: botones con aria-pressed */
 .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
@@ -93,7 +97,8 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   background: var(--toast); color: var(--toast-ink); padding: 10px 14px; border-radius: var(--radius);
   box-shadow: var(--shadow); font-size: .95rem; animation: ob-toast .2s ease-out;
 }
-.toast.warn { border-left: 4px solid var(--toast-warn); }
+/* Con el id gana a cualquier .warn del juego: el aviso siempre se lee igual. */
+#toasts .toast.warn { background: var(--toast); color: var(--toast-ink); font-size: .95rem; border-left: 4px solid var(--toast-warn); }
 @keyframes ob-toast { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* Sin animaciones: preferencia del sistema o ajuste «Sin animaciones» */

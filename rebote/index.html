@@ -15,7 +15,7 @@
    :root[data-scheme="dark"], que pone OpenBoardUI. */
 :root {
   --bg: #f4efe4; --panel: #fffaf0; --ink: #23201a; --muted: #5e574a; --line: #cfc4ad;
-  --accent: #1f5f8b; --accent-ink: #ffffff; --bad: #b3261e; --ok: #2e7d32; --focus: #e0a000;
+  --accent: #1f5f8b; --accent-ink: #ffffff; --accent-soft: #dce9f3; --bad: #b3261e; --ok: #2e7d32; --focus: #e0a000;
   --shadow: 0 2px 8px rgba(0,0,0,.15); --toast: #23201a; --toast-ink: #fffaf0; --toast-warn: #ff6b5b;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --radius: 10px; --radius-lg: 14px; --tap: 44px;
@@ -25,14 +25,14 @@
 }
 :root[data-theme="dark"] {
   --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
-  --accent: #6fb3e6; --accent-ink: #0d1b26; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
+  --accent: #6fb3e6; --accent-ink: #0d1b26; --accent-soft: #1d3446; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
   --shadow: 0 2px 8px rgba(0,0,0,.5); --toast: #ece7dc; --toast-ink: #17191c; --toast-warn: #b3261e;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]) {
     --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
-    --accent: #6fb3e6; --accent-ink: #0d1b26; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
+    --accent: #6fb3e6; --accent-ink: #0d1b26; --accent-soft: #1d3446; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
     --shadow: 0 2px 8px rgba(0,0,0,.5); --toast: #ece7dc; --toast-ink: #17191c; --toast-warn: #b3261e;
     color-scheme: dark;
   }
@@ -54,17 +54,21 @@ button {
 }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 button.danger { color: var(--bad); }
-button:disabled, button[aria-disabled="true"] { opacity: .45; cursor: default; }
-select, input[type=text], input[type=number], input[type=search], textarea {
+button:disabled { opacity: .45; cursor: default; }
+/* aria-disabled: sigue siendo pulsable para explicar por qué no se puede; se ve apagado sin volverse ilegible. */
+button[aria-disabled="true"] { cursor: default; border-style: dashed; color: var(--muted); }
+button.primary[aria-disabled="true"] { opacity: .6; color: var(--accent-ink); }
+select, textarea, input:not([type]), input[type=text], input[type=number], input[type=search],
+input[type=email], input[type=url], input[type=tel], input[type=password] {
   min-height: var(--tap); padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--line);
   background: var(--panel); max-width: 100%;
 }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
-/* Botón grande con subtítulo (modos del inicio, menús) */
-.big { width: 100%; text-align: left; padding: 14px 16px; font-size: 1.05rem; }
-.big small { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; }
-.big.primary small { color: inherit; opacity: .92; }
+/* Botón grande con subtítulo (modos del inicio, menús). Lleva prefijo para no chocar con clases de los juegos. */
+.ob-big { width: 100%; text-align: left; padding: 14px 16px; font-size: 1.05rem; }
+.ob-big small { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; }
+.ob-big.primary small { color: inherit; opacity: .92; }
 
 /* Segmentado: botones con aria-pressed */
 .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
@@ -105,7 +109,8 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   background: var(--toast); color: var(--toast-ink); padding: 10px 14px; border-radius: var(--radius);
   box-shadow: var(--shadow); font-size: .95rem; animation: ob-toast .2s ease-out;
 }
-.toast.warn { border-left: 4px solid var(--toast-warn); }
+/* Con el id gana a cualquier .warn del juego: el aviso siempre se lee igual. */
+#toasts .toast.warn { background: var(--toast); color: var(--toast-ink); font-size: .95rem; border-left: 4px solid var(--toast-warn); }
 @keyframes ob-toast { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* Sin animaciones: preferencia del sistema o ajuste «Sin animaciones» */
@@ -270,7 +275,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   #overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; padding: 12px; z-index: 40; }
   #modal { background: var(--panel); border-radius: var(--radius-lg); max-width: 420px; width: 100%; max-height: 92vh; overflow: auto; padding: 16px; box-shadow: var(--shadow); }
   #modal h2 { margin-top: 0; }
-  #modal .big { padding: 10px 14px; }
+  #modal .ob-big { padding: 10px 14px; }
 
   /* ---------- Pantallas medianas y celular: una columna, el tablero primero */
   @media (max-width: 1100px) {
@@ -306,10 +311,10 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       <div><h1>Rebote</h1><div class="muted">Los robots se deslizan hasta chocar. Lleva cada uno a su objetivo en los menos movimientos.</div></div>
     </div>
     <div id="continueBox" class="stack"></div>
-    <button class="big primary" data-go="solo" data-key="S">Solitario<small>Objetivo tras objetivo, contra el mínimo de movimientos</small></button>
-    <button class="big" data-go="multi" data-key="V">Varios en este dispositivo<small>De 2 a 6 personas: apuesten en cuántos movimientos y demuéstrenlo</small></button>
-    <button class="big" data-go="online" data-key="L">En línea<small>Crea una sala o entra con un código</small></button>
-    <button class="big" data-go="design" data-key="D">Diseñar un tablero<small>Muros, objetivos y espejos; también desde una foto, y para imprimir en 3D</small></button>
+    <button class="ob-big primary" data-go="solo" data-key="S">Solitario<small>Objetivo tras objetivo, contra el mínimo de movimientos</small></button>
+    <button class="ob-big" data-go="multi" data-key="V">Varios en este dispositivo<small>De 2 a 6 personas: apuesten en cuántos movimientos y demuéstrenlo</small></button>
+    <button class="ob-big" data-go="online" data-key="L">En línea<small>Crea una sala o entra con un código</small></button>
+    <button class="ob-big" data-go="design" data-key="D">Diseñar un tablero<small>Muros, objetivos y espejos; también desde una foto, y para imprimir en 3D</small></button>
     <div class="row">
       <button id="btnOpenFile" data-key="A">Abrir tablero…</button>
       <button id="btnRules" data-key="R">Reglas</button>
@@ -627,12 +632,12 @@ button.primary kbd { color: inherit; border-color: currentColor; }
 <div id="overlay" hidden><div id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div id="menuBox" class="stack" hidden>
     <h2 id="modalTitle">Partida</h2>
-    <button class="big" id="mClose">Cerrar el menú</button>
-    <button class="big" id="mLink">Copiar el enlace<small>Lleva el tablero y la partida tal como van</small></button>
-    <button class="big" id="mRules">Reglas</button>
-    <button class="big" id="mKeys">Atajos de teclado</button>
-    <button class="big danger" id="mEnd">Terminar la partida</button>
-    <button class="big" id="mHome">Volver al inicio</button>
+    <button class="ob-big" id="mClose">Cerrar el menú</button>
+    <button class="ob-big" id="mLink">Copiar el enlace<small>Lleva el tablero y la partida tal como van</small></button>
+    <button class="ob-big" id="mRules">Reglas</button>
+    <button class="ob-big" id="mKeys">Atajos de teclado</button>
+    <button class="ob-big danger" id="mEnd">Terminar la partida</button>
+    <button class="ob-big" id="mHome">Volver al inicio</button>
     <label class="check"><input type="checkbox" id="mSound"> Sonido de los avisos</label>
   </div>
   <div id="keysBox" class="stack" hidden>
@@ -757,7 +762,11 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     escStack.push(entry);
     return () => { const i = escStack.indexOf(entry); if (i >= 0) escStack.splice(i, 1); };
   }
-  const usable = (el) => !!el && el.isConnected && !el.disabled && el.getAttribute('aria-disabled') !== 'true' && !el.closest('[hidden]');
+  // Usable: conectado, habilitado, sin [hidden] arriba y dibujado (un display:none por CSS también cuenta).
+  const usable = (el) => !!el && el.isConnected && !el.disabled && el.getAttribute('aria-disabled') !== 'true' &&
+    !el.closest('[hidden]') && el.getClientRects().length > 0;
+  // Un <dialog> modal abierto se cierra solo con Esc (evento cancel); mientras tanto, la pantalla de abajo no reacciona.
+  const openDialog = () => doc.querySelector('dialog[open]');
   function escTarget() {
     const scr = current && doc.getElementById(current);
     const b = scr && scr.querySelector('[data-esc]');
@@ -778,7 +787,8 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   }
   // key: 'Z', 'Shift+Z', 'M', '?'. target: botón (se pulsa) o función(evento).
   // opts: screen (id donde vale), when() (condición extra), modal (vale con un diálogo abierto),
-  // label (false para no agregar la etiqueta), underline (subraya la letra en el texto del botón).
+  // label (false para no agregar la etiqueta), labelOn (elemento que lleva la etiqueta, si no es target),
+  // labelAt ('end' para ponerla al final), underline (subraya la letra en el texto del botón).
   function shortcut(spec, target, opts) {
     opts = opts || {};
     const s = Object.assign({ spec, target }, parseKey(spec), { screen: opts.screen || null, when: opts.when || null, modal: !!opts.modal });
@@ -799,12 +809,15 @@ button.primary kbd { color: inherit; border-color: currentColor; }
           break;
         }
       }
-      if (opts.label !== false && !target.querySelector('kbd')) {
+    }
+    const labelEl = opts.labelOn && opts.labelOn.nodeType === 1 ? opts.labelOn : (target && target.nodeType === 1 ? target : null);
+    if (labelEl) {
+      if (opts.label !== false && !labelEl.querySelector('kbd')) {
         const k = doc.createElement('kbd');
         k.className = 'key';
         k.setAttribute('aria-hidden', 'true');
         k.textContent = keyLabel(spec);
-        if (opts.labelAt === 'end') target.appendChild(k); else target.insertBefore(k, target.firstChild);
+        if (opts.labelAt === 'end') labelEl.appendChild(k); else labelEl.insertBefore(k, labelEl.firstChild);
       }
     }
     return () => { const i = shortcuts.indexOf(s); if (i >= 0) shortcuts.splice(i, 1); };
@@ -825,6 +838,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
         if (top.fn(e) !== false) { const i = escStack.indexOf(top); if (i >= 0) escStack.splice(i, 1); }
         return;
       }
+      if (openDialog()) return;
       const b = escTarget();
       if (b) { stop(); b.click(); }
       return;
@@ -833,7 +847,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     for (let i = shortcuts.length - 1; i >= 0; i--) {
       const s = shortcuts[i];
       if (!matches(s, e)) continue;
-      if (escStack.length && !s.modal) continue;
+      if ((escStack.length || openDialog()) && !s.modal) continue;
       if (s.screen && s.screen !== current) continue;
       if (s.when && !s.when()) continue;
       if (typeof s.target === 'function') { stop(); s.target(e); return; }
@@ -2053,6 +2067,11 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   function renderGame() {
     syncUrl();
     const g = ui.game, bar = $('#gameBar');
+    // Esc nunca saca de la mesa (igual en todos los juegos): con partida, al inicio solo con ← o el menú.
+    const back = $('#gameHome');
+    back.toggleAttribute('data-esc', !g);
+    if (g) back.removeAttribute('aria-keyshortcuts'); else back.setAttribute('aria-keyshortcuts', 'Escape');
+    back.title = g ? 'Volver al inicio' : 'Volver al inicio (Esc)';
     bar.classList.toggle('on', !!g);
     bar.classList.toggle('solved', !!(g && (g.solved || g.over)));
     bar.classList.toggle('hurry', !!(g && g.multi && !g.over && g.phase === 'bid' && g.timerEnd && g.timerEnd - Date.now() <= 10000));
@@ -2596,7 +2615,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     const g = ui.game;
     if (!(ui.net || (g && !g.over))) return;
     const b = document.createElement('button'), small = document.createElement('small');
-    b.className = 'big primary';
+    b.className = 'ob-big primary';
     const who = g && g.multi ? g.players.map((p) => p.name).join(', ') : '';
     b.append(ui.net ? `Volver a la sala ${ui.net.code}` : 'Continuar partida', small);
     small.textContent = ui.net ? (ui.net.role === 'host' ? 'Eres el anfitrión' : 'Te uniste a la sala')
@@ -2848,7 +2867,8 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       OB.setTheme('dark', { save: false });
       check(getComputedStyle(document.body).backgroundColor === 'rgb(23, 25, 28)' && getComputedStyle(document.documentElement).getPropertyValue('--cell-a').trim() === '#3b3832', 'colores oscuros comunes y de la mesa');
       OB.setTheme('auto', { save: false });
-      key('Escape'); check(on('sInicio') && /Continuar/.test($('#continueBox').textContent), 'Esc vuelve al inicio con «Continuar partida»');
+      key('Escape'); check(on('sJugar') && G(), 'Esc no saca de la partida');
+      $('#gameHome').click(); check(on('sInicio') && /Continuar/.test($('#continueBox').textContent), '← vuelve al inicio con «Continuar partida»');
       // Varios en este dispositivo: lista de jugadores y apuestas
       key('v'); check(on('sJugar') && ui.pmode === 'multi' && !G(), 'V abre varios en este dispositivo');
       sizes('jugadores');
