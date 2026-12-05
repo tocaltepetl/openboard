@@ -65,8 +65,12 @@ Funciones puras sobre datos planos; no conocen el estado de la partida ni revela
 2. Cada combinación es válida. Errores (con `combo` = índice): `too-short`,
    `group-same-color`, `group-different-number`, `group-too-long`, `run-mixed-color`,
    `run-not-consecutive`, `run-out-of-range`.
-3. Sin bajada inicial: `table-touched-before-meld` si cambió alguna combinación previa;
-   `meld-uses-table` si una combinación nueva tiene fichas de la mesa;
+3. Sin bajada inicial y con la regla clásica (`config.meldRearrange` falso, el valor por omisión):
+   `table-touched-before-meld` si cambió alguna combinación previa;
+   `meld-uses-table` si una combinación nueva tiene fichas de la mesa. Ambos errores traen
+   `combo` (la primera), `combos` (todas las afectadas) y `tiles` (las fichas de la mesa en juego).
+   Con `meldRearrange` verdadero se permite reorganizar en ese mismo turno; para la bajada solo
+   suman las combinaciones nuevas hechas por completo con fichas del atril. En el enlace es `r=1`;
    `meld-too-low` si `Σ points < initialMeld` (el error incluye `points` alcanzados, que el
    jugador ya ve en su contador).
 

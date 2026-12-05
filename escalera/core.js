@@ -197,7 +197,10 @@
       if (TURN_SECONDS.indexOf(turnSeconds) < 0) return fail('turnSeconds');
       const initialMeld = obj.initialMeld === undefined ? 30 : obj.initialMeld;
       if (!isInt(initialMeld) || initialMeld < 0 || initialMeld > 60 || initialMeld % 5) return fail('initialMeld');
-      return { ok: true, config: { mode: obj.mode, seats, hands, turnSeconds, initialMeld, hintLevel } };
+      // Variante: reorganizar la mesa en el mismo turno de la bajada inicial (por omisión, no).
+      const meldRearrange = obj.meldRearrange === undefined ? false : obj.meldRearrange;
+      if (typeof meldRearrange !== 'boolean') return fail('meldRearrange');
+      return { ok: true, config: { mode: obj.mode, seats, hands, turnSeconds, initialMeld, meldRearrange, hintLevel } };
     }
 
     // ------------------------------------------------------------------ Partida
@@ -240,7 +243,7 @@
     }
 
     // Comprueba una mesa propuesta. Sirve igual para el estado completo y para una vista.
-    function checkPlay(oldTable, rack, newTable, melded, initialMeld) {
+    function checkPlay(oldTable, rack, newTable, melded, initialMeld, rearrange) {
       if (!Array.isArray(newTable) || newTable.length > 106) return E('bad-action');
       for (const c of newTable) if (!Array.isArray(c) || c.length > 106) return E('bad-action');
       const seen = new Set();
@@ -270,15 +273,33 @@
           left.set(k, (left.get(k) || 0) + 1);
         }
         const fresh = [];
-        for (const c of newTable) {
+        newTable.forEach((c, i) => {
           const k = c.join(',');
           if (left.get(k) > 0) left.set(k, left.get(k) - 1);
-          else fresh.push(c);
+          else fresh.push(i);
+        });
+        if (!rearrange) {
+          // Regla clásica: en el turno de la bajada no se toca la mesa. El error dice qué
+          // combinaciones nuevas usan fichas de la mesa y cuáles son.
+          const mixed = fresh.filter((i) => newTable[i].some((id) => onTable.has(id)) && newTable[i].some((id) => inRack.has(id)));
+          if (mixed.length) {
+            const tiles = [];
+            mixed.forEach((i) => newTable[i].forEach((id) => { if (onTable.has(id)) tiles.push(id); }));
+            return { code: 'meld-uses-table', combo: mixed[0], combos: mixed, tiles };
+          }
+          for (const c of oldTable) {
+            const k = c.join(',');
+            if (left.get(k) > 0) {
+              const set = new Set(c);
+              const combos = [];
+              newTable.forEach((n, i) => { if (n.some((id) => set.has(id))) combos.push(i); });
+              return { code: 'table-touched-before-meld', combo: combos[0], combos, tiles: c.slice() };
+            }
+          }
         }
-        for (const c of fresh) if (c.some((id) => onTable.has(id)) && c.some((id) => inRack.has(id))) return E('meld-uses-table');
-        for (const v of left.values()) if (v > 0) return E('table-touched-before-meld');
+        // Solo cuentan las combinaciones nuevas hechas por completo con fichas del atril.
         let points = 0;
-        for (const c of fresh) points += classify(c).points;
+        for (const i of fresh) if (newTable[i].every((id) => inRack.has(id))) points += classify(newTable[i]).points;
         if (points < initialMeld) return { code: 'meld-too-low', points };
       }
       return null;
@@ -298,7 +319,7 @@
         const max = Math.min(hintRank(state.config.seats[a.seat].hintLevel), hintRank(state.config.hintLevel));
         return hintRank(a.level) > max ? E('hint-not-allowed') : null;
       }
-      return checkPlay(state.table, state.racks[a.seat], a.table, state.melded[a.seat], state.config.initialMeld);
+      return checkPlay(state.table, state.racks[a.seat], a.table, state.melded[a.seat], state.config.initialMeld, !!state.config.meldRearrange);
     }
 
     function handScore(state) {
@@ -455,6 +476,7 @@
       return {
         table: v.table, rack: v.rack, melded: !!(v.melded && v.melded[v.seat]),
         initialMeld: v.config ? v.config.initialMeld : 30,
+        rearrange: !!(v.config && v.config.meldRearrange),
       };
     }
     // Puntos de las fichas colocadas, con el valor que tienen en la mesa final.
@@ -469,7 +491,7 @@
       return pts;
     }
     function makeHint(pos, table) {
-      if (checkPlay(pos.table, pos.rack, table, pos.melded, pos.initialMeld)) return null;
+      if (checkPlay(pos.table, pos.rack, table, pos.melded, pos.initialMeld, pos.rearrange)) return null;
       const onTable = new Set();
       pos.table.forEach((c) => c.forEach((id) => onTable.add(id)));
       const placed = [];
@@ -978,7 +1000,7 @@
       const bots = cfg.seats.filter((s) => s.kind === 'ai').map((s) => URL_BOT[s.aiLevel]).join('');
       const n = typeof cfg.hands === 'number' ? String(cfg.hands) : 'o' + cfg.hands.target;
       const mode = cfg.mode === 'online' ? 'local' : cfg.mode;
-      return 'v=1&s=' + o.seed + '&m=' + mode + '&b=' + bots + '&n=' + n + '&t=' + (cfg.turnSeconds || 0) + '&i=' + cfg.initialMeld + '&p=' + cfg.hintLevel;
+      return 'v=1&s=' + o.seed + '&m=' + mode + '&b=' + bots + '&n=' + n + '&t=' + (cfg.turnSeconds || 0) + '&i=' + cfg.initialMeld + '&p=' + cfg.hintLevel + (cfg.meldRearrange ? '&r=1' : '');
     }
     function decodeUrl(hash) {
       if (typeof hash !== 'string') return { ok: false, error: 'enlace' };
@@ -1026,8 +1048,13 @@
         if (hintRank(params.p) >= 0) hintLevel = params.p;
         else warnings.push('p');
       }
+      let meldRearrange = false;
+      if (params.r !== undefined) {
+        if (params.r === '0' || params.r === '1') meldRearrange = params.r === '1';
+        else warnings.push('r');
+      }
       if (mode === 'solo') hands = 1;
-      return { ok: true, seed, mode, bots, hands, turnSeconds, initialMeld, hintLevel, warnings };
+      return { ok: true, seed, mode, bots, hands, turnSeconds, initialMeld, meldRearrange, hintLevel, warnings };
     }
 
     const MARK_KEY = new RegExp('^[' + SEED_ALPHABET + ']{6}/(0|[1-9]\\d?)/(off|basic|full)$');
@@ -1214,6 +1241,7 @@
         hands: base.hands === undefined ? 1 : base.hands,
         turnSeconds: base.turnSeconds === undefined ? null : base.turnSeconds,
         initialMeld: base.initialMeld === undefined ? 30 : base.initialMeld,
+        meldRearrange: !!base.meldRearrange,
         hintLevel: room.hintMax,
       };
     }

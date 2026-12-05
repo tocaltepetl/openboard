@@ -12,7 +12,7 @@ function randomConfig(rng) {
   const seats = [seat('Ana', 'human', { mark: 0, hintLevel: hints })];
   for (let i = 0; i < nb; i++) seats.push(seat('Bot ' + (i + 1), 'ai', { aiLevel: LEVELS[Math.floor(rng() * 3)], mark: i + 1 }));
   const hands = [1, 3, 5, { target: 50 + 10 * Math.floor(rng() * 20) }][Math.floor(rng() * 4)];
-  return { mode: 'bots', seats, hands, turnSeconds: C.TURN_SECONDS[Math.floor(rng() * 4)], initialMeld: 5 * Math.floor(rng() * 13), hintLevel: hints };
+  return { mode: 'bots', seats, hands, turnSeconds: C.TURN_SECONDS[Math.floor(rng() * 4)], initialMeld: 5 * Math.floor(rng() * 13), meldRearrange: rng() < 0.5, hintLevel: hints };
 }
 // Simula una partida (con varias manos y pistas) y devuelve sus acciones y el estado final.
 function simulate(seed, config, rng, maxActions) {
@@ -64,12 +64,13 @@ test('encodeUrl/decodeUrl con todas las claves', () => {
     assert.equal(d.turnSeconds, config.turnSeconds);
     assert.equal(d.initialMeld, config.initialMeld);
     assert.equal(d.hintLevel, config.hintLevel);
+    assert.equal(d.meldRearrange, config.meldRearrange);
   }
   assert.equal(C.decodeUrl('#v=1&s=K7QW3M&m=bots&b=enh&n=1&t=0&i=30&p=off').bots.join(), 'easy,normal,hard');
 });
 
 test('valores fuera de rango usan el valor por omisión y avisan', () => {
-  const d = C.decodeUrl('#v=1&s=K7QW3M&m=xx&b=zz&n=7&t=45&i=33&p=mucho&zz=ignorada');
+  const d = C.decodeUrl('#v=1&s=K7QW3M&m=xx&b=zz&n=7&t=45&i=33&p=mucho&r=2&zz=ignorada');
   assert.ok(d.ok);
   assert.equal(d.mode, 'bots');
   assert.deepEqual(d.bots, ['normal', 'normal', 'normal']);
@@ -77,7 +78,8 @@ test('valores fuera de rango usan el valor por omisión y avisan', () => {
   assert.equal(d.turnSeconds, null);
   assert.equal(d.initialMeld, 30);
   assert.equal(d.hintLevel, 'off');
-  assert.deepEqual(d.warnings.sort(), ['b', 'i', 'm', 'n', 'p', 't']);
+  assert.equal(d.meldRearrange, false);
+  assert.deepEqual(d.warnings.sort(), ['b', 'i', 'm', 'n', 'p', 'r', 't']);
 });
 
 test('migrate y los guardados de versiones anteriores (fixtures)', () => {

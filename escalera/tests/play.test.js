@@ -29,10 +29,24 @@ test('bajada inicial insuficiente: meld-too-low con los puntos alcanzados', () =
 test('bajada inicial que toca la mesa o usa fichas de la mesa', () => {
   const g = base({ table: [ts('M5a M6a M7a')] });
   assert.deepEqual(C.validate(g, play(0, ['M5a M6a M7a', 'R10a R11a R12a'])), null);
-  assert.deepEqual(C.validate(g, play(0, ['M4a M5a M6a M7a', 'R10a R11a R12a'])), { code: 'meld-uses-table' });
-  assert.deepEqual(C.validate(g, play(0, ['M5a M6a M7a J0', 'R10a R11a R12a'])), { code: 'meld-uses-table' });
+  // El error dice qué combinaciones nuevas usan fichas de la mesa y cuáles son.
+  assert.deepEqual(C.validate(g, play(0, ['M4a M5a M6a M7a', 'R10a R11a R12a'])), { code: 'meld-uses-table', combo: 0, combos: [0], tiles: ts('M5a M6a M7a') });
+  assert.deepEqual(C.validate(g, play(0, ['R10a R11a R12a', 'M5a M6a M7a J0'])), { code: 'meld-uses-table', combo: 1, combos: [1], tiles: ts('M5a M6a M7a') });
   const g2 = base({ table: [ts('M5a M6a M7a'), ts('R2a A2a N2a')] });
-  assert.deepEqual(C.validate(g2, play(0, ['M5a M6a M7a', 'A2a N2a R2a', 'R10a R11a R12a'])), { code: 'table-touched-before-meld' });
+  assert.deepEqual(C.validate(g2, play(0, ['M5a M6a M7a', 'A2a N2a R2a', 'R10a R11a R12a'])), { code: 'table-touched-before-meld', combo: 1, combos: [1], tiles: ts('R2a A2a N2a') });
+});
+
+test('bajada inicial con el comodín de la mesa (caso real, semilla BBSXC8)', () => {
+  // Un bot bajó 9 rojo · comodín · 11 rojo. Cambiar el comodín por el 10 rojo propio y usarlo con
+  // los 13 se rechaza: antes de la bajada no se toman fichas de la mesa. Se marcan las dos combinaciones.
+  const g = custom(localConfig(2), {
+    racks: [ts('R10a R11b M11a A11a R6a A6a N6a N13a A13a A7a'), ts('A1a')],
+    table: [[t('R9a'), t('J0'), t('R11a')]],
+  });
+  const e = C.validate(g, play(0, ['R9a R10a R11a', 'R11b M11a A11a', 'R6a A6a N6a', 'J0 N13a A13a']));
+  assert.deepEqual(e, { code: 'meld-uses-table', combo: 0, combos: [0, 3], tiles: ts('R9a R11a J0') });
+  // Sin tocar la mesa, las mismas fichas propias sí alcanzan.
+  assert.equal(C.validate(g, play(0, ['R9a J0 R11a', 'R11b M11a A11a', 'R6a A6a N6a'])), null);
 });
 
 test('reorganización válida tras la bajada', () => {
@@ -108,4 +122,24 @@ test('solitario con bajada inicial 0 acepta cualquier combinación válida', () 
   const g = custom(soloConfig({ initialMeld: 0 }), { racks: [ts('R1a R2a R3a A9a')] });
   assert.equal(C.validate(g, play(0, ['R1a R2a R3a'])), null);
   run(g, play(0, ['R1a R2a R3a']));
+});
+
+test('variante: reorganizar en el turno de la bajada', () => {
+  const cfg = localConfig(2, { meldRearrange: true });
+  assert.ok(C.parseConfig(cfg).ok);
+  assert.equal(C.parseConfig(localConfig(2, { meldRearrange: 'sí' })).ok, false);
+  assert.equal(C.parseConfig(localConfig(2)).config.meldRearrange, false);
+  const g = custom(cfg, {
+    racks: [ts('R10a R11b M11a A11a R6a A6a N6a N13a A13a A7a'), ts('A1a')],
+    table: [[t('R9a'), t('J0'), t('R11a')]],
+  });
+  // El caso de BBSXC8 vale: 11·11·11 y 6·6·6 son del atril (51), lo demás reorganiza la mesa.
+  assert.equal(C.validate(g, play(0, ['R9a R10a R11a', 'R11b M11a A11a', 'R6a A6a N6a', 'J0 N13a A13a'])), null);
+  const r = C.apply(g, play(0, ['R9a R10a R11a', 'R11b M11a A11a', 'R6a A6a N6a', 'J0 N13a A13a']));
+  assert.ok(r.ok);
+  assert.equal(r.state.melded[0], true);
+  // Las combinaciones mixtas no suman para la bajada: con solo los 6 propios (18) no alcanza.
+  assert.deepEqual(C.validate(g, play(0, ['R9a R10a R11a', 'R6a A6a N6a', 'J0 N13a A13a'])), { code: 'meld-too-low', points: 18 });
+  // Ni reorganizar sin bajar nada propio por completo.
+  assert.deepEqual(C.validate(g, play(0, ['R9a R10a R11a', 'J0 N13a A13a'])), { code: 'meld-too-low', points: 0 });
 });
