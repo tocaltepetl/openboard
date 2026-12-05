@@ -69,7 +69,8 @@ kbd {
   display: inline-block; min-width: 1.4em; padding: 0 .3em; border: 1px solid var(--line); border-bottom-width: 2px;
   border-radius: 4px; font: 600 .75em/1.5 var(--mono); text-align: center; color: var(--muted); background: transparent;
 }
-button kbd { margin: 0 .3em; vertical-align: .1em; }
+button kbd { margin: 0 .35em 0 0; vertical-align: .1em; }
+button > kbd:last-child:not(:first-child) { margin: 0 0 0 .35em; }
 button.primary kbd { color: inherit; border-color: currentColor; }
 @media (hover: none) and (pointer: coarse) { kbd.key { display: none; } }
 

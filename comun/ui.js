@@ -102,7 +102,8 @@
 
   // ------------------------------------------------------------ Esc: pila de «cerrar/volver»
   const escStack = [];
-  // Apila fn; devuelve con qué quitarla (si ya no hace falta, p. ej. al cerrar el diálogo por un botón).
+  // Apila fn para la próxima Esc y devuelve con qué quitarla (p. ej. si el diálogo se cerró con un botón).
+  // Al pulsar Esc se llama la de arriba y se quita, salvo que devuelva false (diálogo que no se cierra).
   function pushEsc(fn) {
     const entry = { fn };
     escStack.push(entry);
@@ -170,7 +171,12 @@
     if (e.defaultPrevented || e.isComposing) return;
     const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
     if (e.key === 'Escape') {
-      if (escStack.length) { const top = escStack.pop(); stop(); top.fn(e); return; }
+      if (escStack.length) {
+        const top = escStack[escStack.length - 1];
+        stop();
+        if (top.fn(e) !== false) { const i = escStack.indexOf(top); if (i >= 0) escStack.splice(i, 1); }
+        return;
+      }
       const b = escTarget();
       if (b) { stop(); b.click(); }
       return;
