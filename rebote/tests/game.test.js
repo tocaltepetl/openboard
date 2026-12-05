@@ -171,9 +171,9 @@ test('varios jugadores: apuestas, reloj, orden de demostración, fallos y punto'
     no(g, { type: 'bid', by: 0, n: 100 }, 'bad-bid');
     no(g, { type: 'bid', by: 7, n: 5 }, 'bad-player');
     no(g, { type: 'bid', n: 5 }, 'bad-player');
-    // Empate: Caro apuesta lo mismo que Ana pero antes, así que demuestra primero.
+    // Empate: Caro apuesta lo mismo que Ana pero antes, así que demuestra primero (aunque sea en el mismo ms).
     g = ok(g, { type: 'bid', by: 2, n: Math.max(1, n - 1), at: (t += 1000) });
-    g = ok(g, { type: 'bid', by: 0, n: Math.max(1, n - 1), at: (t += 1000) });
+    g = ok(g, { type: 'bid', by: 0, n: Math.max(1, n - 1), at: t });
     g = ok(g, { type: 'bid', by: 1, n, at: (t += 1000) });
     assert.equal(g.bids[1].ms, t - r0, 'tiempo pensando hasta la apuesta');
     no(g, { type: 'timeUp', at: t }, 'too-soon');

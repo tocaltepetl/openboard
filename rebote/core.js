@@ -1581,9 +1581,9 @@ App.Console.PrintMessage("Tablero de Rebote generado.\\n")
       g.log.push({ k: g.deck[g.i], moves: null, why: 'nobody' });
     }
   }
-  // Demuestra primero la apuesta más baja; si empatan, la más antigua.
+  // Demuestra primero la apuesta más baja; si empatan, la más antigua (s: orden en que se hicieron las apuestas).
   function startDemo(g, b, present) {
-    g.order = Object.keys(g.bids).map(Number).sort((x, y) => g.bids[x].n - g.bids[y].n || g.bids[x].t - g.bids[y].t || x - y);
+    g.order = Object.keys(g.bids).map(Number).sort((x, y) => g.bids[x].n - g.bids[y].n || g.bids[x].s - g.bids[y].s);
     g.phase = 'demo'; g.turn = 0; g.stepAt = g.now;
     g.robots = clone(g.start); g.moves = 0; g.hist = [];
     skipAbsent(g, present);
@@ -1742,7 +1742,7 @@ App.Console.PrintMessage("Tablero de Rebote generado.\\n")
         if (!(n >= 1 && n <= MAX_BID)) return E('bad-bid');
         const cur = g.bids[by];
         if (cur && n >= cur.n) return E('bid-not-lower'); // solo se puede bajar la apuesta
-        g.bids[by] = { n, t: g.now, ms: Math.round(g.now - g.roundAt) };
+        g.bids[by] = { n, t: g.now, ms: Math.round(g.now - g.roundAt), s: 1 + Object.values(g.bids).reduce((m, x) => Math.max(m, x.s || 0), 0) };
         if (!g.timerEnd) g.timerEnd = g.now + g.bidMs;
         break;
       }
@@ -1819,7 +1819,7 @@ App.Console.PrintMessage("Tablero de Rebote generado.\\n")
     const time = (v) => (Number.isFinite(v) && Math.abs(v) < 1e15 ? v + offset : null);
     const bids = {};
     for (const [k, v] of Object.entries(o.bids && typeof o.bids === 'object' ? o.bids : {}))
-      if (idx(+k) != null && v && intIn(v.n, 1, MAX_BID) != null) bids[+k] = { n: v.n, t: time(v.t) ?? 0, ms: intIn(v.ms, 0, 864e5) };
+      if (idx(+k) != null && v && intIn(v.n, 1, MAX_BID) != null) bids[+k] = { n: v.n, t: time(v.t) ?? 0, ms: intIn(v.ms, 0, 864e5), s: intIn(v.s, 0, 1e6) ?? 0 };
     let sol = null;
     if (o.sol && typeof o.sol === 'object' && SOL_STATUS.includes(o.sol.status)) {
       sol = { status: o.sol.status };

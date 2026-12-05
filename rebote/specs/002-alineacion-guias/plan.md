@@ -92,7 +92,7 @@ solo lo cambia `apply` (devolviendo una copia).
 | `trail` | `{ id, name, path }` o `null` | Último recorrido (para que los invitados lo animen). |
 | `now`, `roundAt`, `stepAt` | ms | Reloj de la última acción, inicio de la ronda, inicio del turno. |
 | `phase` | `'bid' \| 'demo' \| 'done'` o `null` | Fase con varios jugadores. |
-| `bids` | `{ índice: { n, t, ms } }` | Apuesta vigente, cuándo se hizo y cuánto pensó. |
+| `bids` | `{ índice: { n, t, ms, s } }` | Apuesta vigente, cuándo se hizo, cuánto pensó y su orden (para desempatar). |
 | `timerEnd` | ms o `null` | Fin del reloj de arena (empieza con la primera apuesta). |
 | `order`, `turn`, `failed`, `winner` | | Orden de demostración, turno, quiénes fallaron, ganador de la ficha. |
 | `lastFail` | `{ pi, why }` o `null` | Último fallo; `why`: `gaveUp`, `outOfMoves`, `hostDecided`, `disconnected`, `absent`. |
