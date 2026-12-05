@@ -1,0 +1,23 @@
+// Configuración de Cloudflare Workers (borrador; todavía no se ha desplegado).
+// Publica la raíz del repo como archivos estáticos en juegos.tocaltepetl.org: la portada en /
+// y cada juego en /<carpeta>/. .assetsignore deja fuera lo que no es para el navegador.
+// Cuando exista el formulario de reportes, se agrega "main" con el Worker y
+// "run_worker_first": ["/api/*"]. Ver docs/decisiones.md.
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "juegos",
+	"compatibility_date": "2026-12-05",
+	"assets": {
+		"directory": ".",
+		"html_handling": "auto-trailing-slash",
+		"not_found_handling": "404-page"
+	},
+	"routes": [
+		{
+			"pattern": "juegos.tocaltepetl.org",
+			"custom_domain": true
+		}
+	],
+	"workers_dev": false, // producción solo en el dominio propio
+	"preview_urls": true // URLs de vista previa por versión (para los PR)
+}

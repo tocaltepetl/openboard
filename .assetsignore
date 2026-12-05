@@ -1,0 +1,19 @@
+# Lo que NO se publica en juegos.tocaltepetl.org (ver wrangler.jsonc).
+.git
+.github
+.gitignore
+.assetsignore
+wrangler.jsonc
+package.json
+package-lock.json
+node_modules
+docs
+*.md
+*/.specify
+*/.claude
+*/specs
+*/tests
+*/package.json
+*/.gitignore
+comun/sync.js
+servicios

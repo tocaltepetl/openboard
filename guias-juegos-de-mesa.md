@@ -37,6 +37,7 @@ Cada juego tiene tres capas, y solo la de arriba toca la pantalla:
 - **Cálculos pesados en un Web Worker** (IA, búsqueda de soluciones), con cancelación. La interfaz nunca se congela.
 - **Una sola página.** El CSS y el JS de la interfaz van dentro de `index.html`, y en archivos aparte solo lo que se reutiliza o pesa mucho. Funciona abierta como `file://`.
 - **El 3D o las animaciones son una capa opcional** encima del 2D: si fallan o se desactivan, el juego sigue.
+- **Los servicios del sitio son opcionales.** El sitio publicado (`juegos.tocaltepetl.org`) puede tener servicios en un Worker, como el formulario de reportes. Ningún juego depende de ellos para jugarse: si fallan, o si el juego se abre como `file://`, se ofrece una alternativa (por ejemplo, el enlace a GitHub).
 
 ## Estado, azar y compartir
 

@@ -6,24 +6,31 @@ Las piezas que van en todos los juegos (botones, pantallas, formularios) viven e
 
 ## 0. Antes de todo
 
-- [ ] Elegir licencia: MIT o GPL-3.0 para el código, CC BY o CC BY-SA para el arte y los textos.
-- [ ] Publicar el repo en GitHub y el sitio en GitHub Pages, para que se pueda jugar desde un enlace, sin descargar nada.
+openboard es parte de la organización **tocaltepetl** y se publica en **`juegos.tocaltepetl.org`**, con una ruta por juego (`/comarca/`, `/rebote/`, `/escalera/`). Se reutiliza lo que ya tienen sus otros proyectos; ver `docs/decisiones.md`.
+
+- [ ] **Antes del primer push:** reescribir los correos del historial con `.mailmap` y `git filter-repo`, para que salga la dirección noreply y no el correo personal. Los commits nuevos se hacen con la cuenta `tocaltepetl-dev`.
+- [ ] Crear el repo `tocaltepetl/openboard` y subirlo.
+- [ ] Licencia **MIT** (la de la organización) para el código; decidir aparte la licencia del arte y los textos (CC BY o CC BY-SA).
+- [ ] **Publicar en Cloudflare Workers** con archivos estáticos y el dominio propio `juegos.tocaltepetl.org`. Ya hay un borrador en `wrangler.jsonc`.
+- [ ] Copiar y adaptar los workflows de `camiones-basura-gdl`: `desplegar.yml`, `release.yml`, `pr-titulo.yml`, `vista-previa.yml` y `vista-previa-fork.yml`. Los títulos de PR siguen Conventional Commits.
+- [ ] **Conteo de visitas** con Cloudflare Web Analytics en la portada y en cada juego, más el aviso de transparencia (página, README y `docs/decisiones.md`).
 - [ ] Portada (`index.html` en la raíz) con la lista de juegos, que comparta estilo con ellos.
-- [ ] `CONTRIBUTING.md` en lenguaje sencillo: «Cómo ayudar sin programar» primero y «Cómo ayudar programando» después.
+- [ ] README con la sección «Contribuir», que enlaza al `CONTRIBUTING.md` común de tocaltepetl. Un `CONTRIBUTING.md` propio solo para lo específico de openboard: cómo ayudar sin programar y cómo crear un juego con spec-kit.
+- [ ] Imagen para compartir (`og.png`) de la portada y de cada juego. Revisar que el `.gitignore` no la excluya.
 
 ## 1. Reportar errores y sugerir ideas fácilmente
 
 - [x] **A dónde llegan los reportes** (decidido el 2026-12-05): por los dos caminos.
   - **Formulario sin cuenta,** la opción principal y la que se ve primero. Es para quien no tiene cuenta de GitHub.
   - **Enlace «Abrir en GitHub»** con la issue ya llena (título, tipo y datos técnicos), para quien sí tiene cuenta.
-- [ ] Elegir el servicio del formulario (Tally, Google Forms u otro) que se pueda llenar sin cuenta y sin publicidad.
-- [ ] Definir cómo pasan las respuestas del formulario a issues: a mano al principio, y después automático si el volumen lo pide.
+- [ ] **Llevar `POST /api/solicitud` de `tocaltepetl/estado-gob` a openboard** (`estado-gob/src/solicitudes.js`). Un Worker recibe el formulario y abre la issue a nombre del bot, con la etiqueta `via-web`. Ya trae Turnstile, un límite por IP sin guardar la IP, un campo trampa y el texto libre dentro de bloques de código. No pide correo, y solo publica desde producción.
+- [ ] Si el formulario no está disponible (por ejemplo, al abrir el juego como `file://`), ofrecer el enlace a GitHub o copiar el reporte. Jugar nunca depende del formulario.
 - [ ] **Botón «Reportar o sugerir»** en el inicio y en el menú de cada juego, en el mismo lugar en todos (`comun/ui.js`).
 - [ ] **Formulario corto y en español,** con tres opciones: «Algo no funciona», «Tengo una idea» y «No entendí una regla». Solo pide lo indispensable: qué pasó y qué esperabas.
 - [ ] **Datos técnicos automáticos,** sin pedírselos a la persona: juego, versión, navegador, tamaño de pantalla y el **código de la partida** (la semilla o el enlace de estado), para poder reproducir el error. Se muestran antes de enviar y se pueden quitar. Nunca se manda nada personal.
 - [ ] **Captura de pantalla opcional,** procesada en el navegador.
 - [ ] **Plantillas de issue** en `.github/ISSUE_TEMPLATE/` con los mismos tres tipos, en lenguaje sencillo, y etiquetas que lleven el mismo nombre que el formulario.
-- [ ] **Avisar a quien reportó.** Si dejó un contacto opcional, se le avisa cuando se resuelve.
+- [ ] **Seguimiento sin correo:** al enviar, la página da el enlace a la issue, como hace estado-gob. No se guardan datos personales.
 
 ## 2. Botón de «Guía» en cada juego
 
@@ -55,7 +62,12 @@ Las piezas que van en todos los juegos (botones, pantallas, formularios) viven e
 - [ ] **Criterios para salir de beta:** cumple la checklist de `guias-juegos-de-mesa.md`, tiene guía y tutorial, y pasó un tiempo sin reportes graves abiertos.
 - [ ] **«Propón un juego»:** una plantilla para quien no programa (nombre, cómo se gana, cómo es un turno, cuántos juegan). Esa propuesta sirve de entrada para `/speckit-specify`, y el juego que salga entra como beta.
 
-## 5. Para quien programa
+## 5. Privacidad en el modo en línea
+
+- [ ] **Reemplazar el servidor público de PeerJS** por una conexión propia: un Worker con Durable Objects que solo une a los jugadores de una sala y no guarda nada. La política de privacidad de tocaltepetl no acepta llamadas a terceros con datos del usuario. Requiere enmendar la constitución de cada juego («sin servidor propio») y anotarlo en `docs/decisiones.md`. La conexión entre pares sigue siendo directa.
+- [ ] Servir three.js (vista 3D de Rebote) desde el propio sitio en vez de unpkg, o anotar por qué se queda.
+
+## 6. Para quien programa
 
 - [ ] Integración continua en GitHub Actions: `npm run check`, las pruebas de todos los juegos y las pruebas de humo en cada pull request.
 - [ ] Etiqueta «buena primera tarea» en issues pequeñas y bien explicadas.
