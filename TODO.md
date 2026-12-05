@@ -13,10 +13,11 @@ Las piezas que van en todos los juegos (botones, pantallas, formularios) viven e
 
 ## 1. Reportar errores y sugerir ideas fácilmente
 
-- [ ] **Decidir a dónde llegan los reportes.** Las issues de GitHub piden cuenta, y la mayoría de quienes juegan no la tienen. Opciones:
-  - Issues de GitHub con la URL ya llena: es lo más simple, pero pide cuenta.
-  - Un formulario sin cuenta (Tally, Google Forms) que alguien pasa después a issues.
-  - Las dos: formulario para todos y un enlace a GitHub para quien tenga cuenta.
+- [x] **A dónde llegan los reportes** (decidido el 2026-12-05): por los dos caminos.
+  - **Formulario sin cuenta,** la opción principal y la que se ve primero. Es para quien no tiene cuenta de GitHub.
+  - **Enlace «Abrir en GitHub»** con la issue ya llena (título, tipo y datos técnicos), para quien sí tiene cuenta.
+- [ ] Elegir el servicio del formulario (Tally, Google Forms u otro) que se pueda llenar sin cuenta y sin publicidad.
+- [ ] Definir cómo pasan las respuestas del formulario a issues: a mano al principio, y después automático si el volumen lo pide.
 - [ ] **Botón «Reportar o sugerir»** en el inicio y en el menú de cada juego, en el mismo lugar en todos (`comun/ui.js`).
 - [ ] **Formulario corto y en español,** con tres opciones: «Algo no funciona», «Tengo una idea» y «No entendí una regla». Solo pide lo indispensable: qué pasó y qué esperabas.
 - [ ] **Datos técnicos automáticos,** sin pedírselos a la persona: juego, versión, navegador, tamaño de pantalla y el **código de la partida** (la semilla o el enlace de estado), para poder reproducir el error. Se muestran antes de enviar y se pueden quitar. Nunca se manda nada personal.
