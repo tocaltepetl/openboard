@@ -17,3 +17,4 @@ docs
 */.gitignore
 comun/sync.js
 servicios
+LICENSE

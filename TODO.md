@@ -8,14 +8,15 @@ Las piezas que van en todos los juegos (botones, pantallas, formularios) viven e
 
 openboard es parte de la organización **tocaltepetl** y se publica en **`juegos.tocaltepetl.org`**, con una ruta por juego (`/comarca/`, `/rebote/`, `/escalera/`). Se reutiliza lo que ya tienen sus otros proyectos; ver `docs/decisiones.md`.
 
-- [ ] **Antes del primer push:** reescribir los correos del historial con `.mailmap` y `git filter-repo`, para que salga la dirección noreply y no el correo personal. Los commits nuevos se hacen con la cuenta `tocaltepetl-dev`.
-- [ ] Crear el repo `tocaltepetl/openboard` y subirlo.
-- [ ] Licencia **MIT** (la de la organización) para el código; decidir aparte la licencia del arte y los textos (CC BY o CC BY-SA).
+- [x] **Antes del primer push:** reescribir los correos del historial con `.mailmap` y `git filter-repo`, para que salga la dirección noreply y no el correo personal. Los commits nuevos se hacen con la cuenta `tocaltepetl-dev`.
+- [x] Crear el repo `tocaltepetl/openboard` y subirlo.
+- [x] Licencia **MIT** (la de la organización) para todo el repo. Si se quiere otra para el arte y los textos (CC BY o CC BY-SA), se decide aparte.
 - [ ] **Publicar en Cloudflare Workers** con archivos estáticos y el dominio propio `juegos.tocaltepetl.org`. Ya hay un borrador en `wrangler.jsonc`.
 - [ ] Copiar y adaptar los workflows de `camiones-basura-gdl`: `desplegar.yml`, `release.yml`, `pr-titulo.yml`, `vista-previa.yml` y `vista-previa-fork.yml`. Los títulos de PR siguen Conventional Commits.
-- [ ] **Conteo de visitas** con Cloudflare Web Analytics en la portada y en cada juego, más el aviso de transparencia (página, README y `docs/decisiones.md`).
-- [ ] Portada (`index.html` en la raíz) con la lista de juegos, que comparta estilo con ellos.
-- [ ] README con la sección «Contribuir», que enlaza al `CONTRIBUTING.md` común de tocaltepetl. Un `CONTRIBUTING.md` propio solo para lo específico de openboard: cómo ayudar sin programar y cómo crear un juego con spec-kit.
+- [x] **Conteo de visitas** con Cloudflare Web Analytics en la portada y en cada juego, más el aviso de transparencia (página, README y `docs/decisiones.md`).
+- [x] Portada (`index.html` en la raíz) con la lista de juegos, que comparta estilo con ellos.
+- [x] README con la sección «Contribuir», que enlaza al `CONTRIBUTING.md` común de tocaltepetl.
+- [ ] Un `CONTRIBUTING.md` propio solo para lo específico de openboard: cómo ayudar sin programar y cómo crear un juego con spec-kit.
 - [ ] Imagen para compartir (`og.png`) de la portada y de cada juego. Revisar que el `.gitignore` no la excluya.
 
 ## 1. Reportar errores y sugerir ideas fácilmente
