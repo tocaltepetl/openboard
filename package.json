@@ -1,0 +1,11 @@
+{
+  "name": "openboard",
+  "private": true,
+  "description": "Compendio de juegos de mesa para el navegador",
+  "scripts": {
+    "sync": "node comun/sync.js",
+    "check": "node --check comun/ui.js && node --check comun/sync.js && node --check comun/run-all.js && node comun/sync.js --check && node comun/run-all.js check",
+    "test": "node comun/run-all.js test",
+    "smoke": "node comun/run-all.js smoke"
+  }
+}

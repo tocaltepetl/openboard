@@ -12,6 +12,14 @@ Compendio de juegos de mesa para el navegador. Cada juego es una página estáti
 
 Todos los juegos siguen las mismas reglas de construcción, descritas en [`guias-juegos-de-mesa.md`](guias-juegos-de-mesa.md): las reglas viven en `core.js` (sin DOM, se prueba en Node) y la interfaz en `index.html`.
 
+Lo que comparten todos (colores, botones, pantallas, avisos, atajos y ajustes) vive en [`comun/`](comun/) y se copia dentro de cada `index.html` con `npm run sync`; así cada juego sigue siendo una sola página. Desde la raíz:
+
+```sh
+npm run sync    # copia comun/ en cada juego
+npm run check   # sintaxis y que ninguna copia de comun/ esté vieja
+npm test        # pruebas de todos los juegos
+```
+
 Para correr las pruebas de un juego:
 
 ```sh
