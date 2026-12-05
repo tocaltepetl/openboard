@@ -1,0 +1,133 @@
+{
+ "format": "escalera-partida",
+ "v": 1,
+ "seed": "K7QW3M",
+ "config": {
+  "mode": "bots",
+  "seats": [
+   {
+    "name": "Ana",
+    "kind": "human",
+    "aiLevel": null,
+    "hintLevel": "off",
+    "mark": 0
+   },
+   {
+    "name": "Bot 1",
+    "kind": "ai",
+    "aiLevel": "normal",
+    "hintLevel": "off",
+    "mark": 1
+   },
+   {
+    "name": "Bot 2",
+    "kind": "ai",
+    "aiLevel": "hard",
+    "hintLevel": "off",
+    "mark": 2
+   }
+  ],
+  "hands": 3,
+  "turnSeconds": null,
+  "initialMeld": 30,
+  "hintLevel": "off"
+ },
+ "actions": [
+  {
+   "type": "draw",
+   "seat": 2
+  },
+  {
+   "type": "draw",
+   "seat": 0
+  },
+  {
+   "type": "play",
+   "seat": 1,
+   "table": [
+    [
+     11,
+     13,
+     15
+    ],
+    [
+     80,
+     83,
+     84
+    ]
+   ]
+  },
+  {
+   "type": "draw",
+   "seat": 2
+  },
+  {
+   "type": "draw",
+   "seat": 0
+  },
+  {
+   "type": "draw",
+   "seat": 1
+  },
+  {
+   "type": "draw",
+   "seat": 2
+  },
+  {
+   "type": "draw",
+   "seat": 0
+  },
+  {
+   "type": "draw",
+   "seat": 1
+  },
+  {
+   "type": "draw",
+   "seat": 2
+  },
+  {
+   "type": "play",
+   "seat": 0,
+   "table": [
+    [
+     11,
+     13,
+     15
+    ],
+    [
+     80,
+     83,
+     84
+    ],
+    [
+     22,
+     48,
+     101
+    ]
+   ]
+  },
+  {
+   "type": "play",
+   "seat": 1,
+   "table": [
+    [
+     11,
+     13,
+     15
+    ],
+    [
+     80,
+     83,
+     84,
+     86,
+     88
+    ],
+    [
+     22,
+     48,
+     101
+    ]
+   ]
+  }
+ ]
+}

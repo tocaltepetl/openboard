@@ -1,0 +1,10 @@
+{
+  "name": "escalera",
+  "private": true,
+  "description": "Escalera: juego de fichas numeradas en el navegador (solitario, bots, un dispositivo y en línea)",
+  "scripts": {
+    "check": "node --check core.js && for f in tests/*.js; do node --check \"$f\" || exit 1; done && node tests/check-inline.js",
+    "test": "node --test",
+    "smoke": "bash tests/smoke.sh"
+  }
+}
