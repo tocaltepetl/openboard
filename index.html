@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Juegos de mesa libres para el navegador: Comarca, Rebote y Escalera. Sin instalar nada, sin cuenta y sin anuncios.">
+<title>Juegos de mesa · tocaltepetl</title>
+<style>
+/* openboard:comun:inicio */
+/* Copia de comun/base.css: no la edites aquí. Cambia el original y corre `npm run sync` en la raíz. */
+/* openboard: sistema visual común (guías, «Sistema visual y de interacción»).
+   Cada juego define aparte solo los colores de su mesa; sus colores oscuros van en
+   :root[data-scheme="dark"], que pone OpenBoardUI. */
+:root {
+  --bg: #f4efe4; --panel: #fffaf0; --ink: #23201a; --muted: #5e574a; --line: #cfc4ad;
+  --accent: #1f5f8b; --accent-ink: #ffffff; --accent-soft: #dce9f3; --bad: #b3261e; --ok: #2e7d32; --focus: #e0a000;
+  --shadow: 0 2px 8px rgba(0,0,0,.15); --toast: #23201a; --toast-ink: #fffaf0; --toast-warn: #ff6b5b;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --radius: 10px; --radius-lg: 14px; --tap: 44px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
+  --accent: #6fb3e6; --accent-ink: #0d1b26; --accent-soft: #1d3446; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
+  --shadow: 0 2px 8px rgba(0,0,0,.5); --toast: #ece7dc; --toast-ink: #17191c; --toast-warn: #b3261e;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
+    --accent: #6fb3e6; --accent-ink: #0d1b26; --accent-soft: #1d3446; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
+    --shadow: 0 2px 8px rgba(0,0,0,.5); --toast: #ece7dc; --toast-ink: #17191c; --toast-warn: #b3261e;
+    color-scheme: dark;
+  }
+}
+
+/* Reset mínimo */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+body { font: 16px/1.4 var(--font); -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+h1, h2, h3 { margin: .3em 0; line-height: 1.2; }
+button, select, input, textarea { font: inherit; color: inherit; }
+a { color: var(--accent); }
+[hidden] { display: none !important; }
+
+/* Controles */
+button {
+  min-height: var(--tap); min-width: var(--tap); padding: 8px 14px; border-radius: var(--radius);
+  border: 1px solid var(--line); background: var(--panel); cursor: pointer; touch-action: manipulation;
+}
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.danger { color: var(--bad); }
+button:disabled { opacity: .45; cursor: default; }
+/* aria-disabled: sigue siendo pulsable para explicar por qué no se puede; se ve apagado sin volverse ilegible. */
+button[aria-disabled="true"] { cursor: default; border-style: dashed; color: var(--muted); }
+button.primary[aria-disabled="true"] { opacity: .6; color: var(--accent-ink); }
+select, textarea, input:not([type]), input[type=text], input[type=number], input[type=search],
+input[type=email], input[type=url], input[type=tel], input[type=password] {
+  min-height: var(--tap); padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--line);
+  background: var(--panel); max-width: 100%;
+}
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Botón grande con subtítulo (modos del inicio, menús). Lleva prefijo para no chocar con clases de los juegos. */
+.ob-big { width: 100%; text-align: left; padding: 14px 16px; font-size: 1.05rem; }
+.ob-big small { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; }
+.ob-big.primary small { color: inherit; opacity: .92; }
+
+/* Segmentado: botones con aria-pressed */
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.seg > button { border: 0; border-radius: 0; border-right: 1px solid var(--line); }
+.seg > button:last-child { border-right: 0; }
+.seg > button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+/* Casilla con su texto, del alto de un botón */
+.check { display: flex; gap: 10px; align-items: center; min-height: var(--tap); }
+.check input { width: 22px; height: 22px; flex: none; margin: 0; }
+
+/* Etiqueta de tecla */
+kbd {
+  display: inline-block; min-width: 1.4em; padding: 0 .3em; border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 4px; font: 600 .75em/1.5 var(--mono); text-align: center; color: var(--muted); background: transparent;
+}
+button kbd { margin: 0 .35em 0 0; vertical-align: .1em; }
+button > kbd:last-child:not(:first-child) { margin: 0 0 0 .35em; }
+button.primary kbd { color: inherit; border-color: currentColor; }
+@media (hover: none) and (pointer: coarse) { kbd.key { display: none; } }
+
+/* Pantallas, disposición y paneles */
+.screen { min-height: 100%; }
+.wrap { max-width: 720px; margin: 0 auto; padding: var(--s4); }
+.stack > * + * { margin-top: var(--s3); }
+.row { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: center; }
+.grow { flex: 1; }
+.muted { color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px; }
+
+/* Pie del inicio: enlace a la portada y aviso de privacidad, igual en todas las páginas */
+.ob-pie { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: var(--s3); }
+.ob-pie a { color: inherit; }
+
+/* Avisos breves */
+#toasts {
+  position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; display: flex;
+  flex-direction: column; gap: 6px; max-width: min(420px, calc(100% - 24px)); pointer-events: none;
+}
+.toast {
+  background: var(--toast); color: var(--toast-ink); padding: 10px 14px; border-radius: var(--radius);
+  box-shadow: var(--shadow); font-size: .95rem; animation: ob-toast .2s ease-out;
+}
+/* Con el id gana a cualquier .warn del juego: el aviso siempre se lee igual. */
+#toasts .toast.warn { background: var(--toast); color: var(--toast-ink); font-size: .95rem; border-left: 4px solid var(--toast-warn); }
+@keyframes ob-toast { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Sin animaciones: preferencia del sistema o ajuste «Sin animaciones» */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+:root.reduce-motion *, :root.reduce-motion *::before, :root.reduce-motion *::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important;
+}
+/* openboard:comun:fin */
+</style>
+<style>
+/* Colores del logo de Rebote (los mismos de su mesa) */
+:root { --cell-a: #e9e4d8; --wall: #262a2f; }
+:root[data-scheme="dark"] { --cell-a: #3b3832; --wall: #ece7da; }
+
+.portada { max-width: 640px; }
+.portada header p { margin: 0; }
+.juegos { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+.juego {
+  display: flex; gap: var(--s4); align-items: center; padding: 14px 16px; min-height: 96px;
+  background: var(--panel); color: var(--ink); text-decoration: none;
+  border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: 0 1px 2px rgba(0,0,0,.06);
+  transition: border-color .15s, transform .15s;
+}
+.juego:hover { border-color: var(--accent); transform: translateY(-1px); }
+.juego svg { flex: none; width: 72px; height: 64px; }
+.juego h2 { font-size: 1.25rem; margin: 0 0 2px; }
+.juego h2 kbd { margin-right: .4em; vertical-align: .15em; }
+.juego p { margin: 0; color: var(--muted); }
+.juego .modos { font-size: .85rem; margin-top: 4px; }
+.ajustes { justify-content: flex-start; }
+</style>
+</head>
+<body>
+<section id="portada" class="screen">
+  <div class="wrap stack portada">
+    <header>
+      <h1>Juegos de mesa</h1>
+      <p class="muted">Elige uno y juega en el navegador: sin instalar nada, sin cuenta y sin anuncios. Solo, contra la computadora, con quien tengas al lado o en línea.</p>
+    </header>
+
+    <ul class="juegos">
+      <li>
+        <a class="juego" id="jComarca" href="comarca/index.html">
+          <svg viewBox="-1.9 -1.75 3.8 3.5" aria-hidden="true">
+            <g stroke="#5a4a2a" stroke-width=".06">
+              <polygon points="-.866,-1.5 0,-1 0,0 -.866,.5 -1.732,0 -1.732,-1" transform="translate(.433 .25)" fill="#3d7a37"/>
+              <polygon points=".866,-1.5 1.732,-1 1.732,0 .866,.5 0,0 0,-1" transform="translate(-.433 .25)" fill="#e2bb44"/>
+              <polygon points="0,0 .866,.5 .866,1.5 0,2 -.866,1.5 -.866,.5" transform="translate(0 -.5)" fill="#b8582f"/>
+            </g>
+          </svg>
+          <div>
+            <h2>Comarca</h2>
+            <p>Funda poblados, comercia con tus vecinos y llega a 10 puntos antes que nadie.</p>
+            <p class="modos">3 a 4 personas · contra la computadora · en línea</p>
+          </div>
+        </a>
+      </li>
+      <li>
+        <a class="juego" id="jRebote" href="rebote/index.html">
+          <svg viewBox="0 0 4 4" aria-hidden="true">
+            <rect x=".05" y=".05" width="3.9" height="3.9" rx=".3" fill="var(--cell-a)" stroke="var(--line)" stroke-width=".05"/>
+            <path d="M1 .3V1.7M.3 3H1.7" stroke="var(--wall)" stroke-width=".14" stroke-linecap="square"/>
+            <polyline points="3.3,.7 3.3,2.5 1.3,2.5" fill="none" stroke="#e0393e" stroke-width=".16" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/>
+            <polygon points="2.5,2.75 2.79,3.35 2.21,3.35" fill="#2fa84f"/>
+            <circle cx="1.35" cy="2.5" r=".36" fill="#e0393e" stroke="rgba(0,0,0,.45)" stroke-width=".05"/>
+            <rect x="1.2" y="2.3" width=".3" height=".2" rx=".04" fill="rgba(255,255,255,.85)"/>
+          </svg>
+          <div>
+            <h2>Rebote</h2>
+            <p>Los robots se deslizan hasta chocar. Lleva cada uno a su objetivo en los menos movimientos.</p>
+            <p class="modos">Solitario · 2 a 6 personas · en línea · diseña tableros</p>
+          </div>
+        </a>
+      </li>
+      <li>
+        <a class="juego" id="jEscalera" href="escalera/index.html">
+          <svg viewBox="0 0 3.4 2.2" aria-hidden="true">
+            <g transform="translate(.1 .3) rotate(-8)"><rect width="1" height="1.4" rx=".14" fill="#fffaf0" stroke="#b9ad97" stroke-width=".04"/><text x=".5" y=".6" font-size=".62" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#c62828">5</text><circle cx=".5" cy="1.1" r=".11" fill="#c62828"/></g>
+            <g transform="translate(1.2 .2)"><rect width="1" height="1.4" rx=".14" fill="#fffaf0" stroke="#b9ad97" stroke-width=".04"/><text x=".5" y=".6" font-size=".62" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#c62828">6</text><circle cx=".5" cy="1.1" r=".11" fill="#c62828"/></g>
+            <g transform="translate(2.3 .3) rotate(8)"><rect width="1" height="1.4" rx=".14" fill="#fffaf0" stroke="#b9ad97" stroke-width=".04"/><text x=".5" y=".6" font-size=".62" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#c62828">7</text><circle cx=".5" cy="1.1" r=".11" fill="#c62828"/></g>
+          </svg>
+          <div>
+            <h2>Escalera</h2>
+            <p>Forma escaleras y grupos con fichas numeradas, reorganiza la mesa y quédate sin fichas.</p>
+            <p class="modos">Solitario · 2 a 4 personas · contra la computadora · en línea</p>
+          </div>
+        </a>
+      </li>
+    </ul>
+
+    <div class="row ajustes">
+      <label class="row"><span class="muted">Tema</span>
+        <select id="themeSel" aria-label="Tema"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select>
+      </label>
+      <label class="check"><input type="checkbox" id="motionChk"> Sin animaciones</label>
+    </div>
+    <p class="muted" style="margin-top:0;font-size:.85rem">El tema y «Sin animaciones» valen para todos los juegos.</p>
+
+    <footer class="ob-pie stack">
+      <p>Tus partidas y ajustes se guardan solo en tu navegador. El modo «En línea» conecta a los jugadores con <a href="https://peerjs.com" target="_blank" rel="noopener">PeerJS</a>. Para saber cuánta gente juega, contamos visitas con Cloudflare Web Analytics, sin cookies ni datos personales. <a href="https://github.com/tocaltepetl/.github/blob/main/docs/privacidad.md" target="_blank" rel="noopener">Cómo cuidamos tu privacidad</a>.</p>
+      <p>Código libre (MIT) en <a href="https://github.com/tocaltepetl/openboard" target="_blank" rel="noopener">github.com/tocaltepetl/openboard</a>. Un proyecto de <a href="https://tocaltepetl.org" target="_blank" rel="noopener">tocaltepetl</a>.</p>
+    </footer>
+  </div>
+</section>
+
+<script>
+/* openboard:comun:inicio */
+/* Copia de comun/ui.js: no la edites aquí. Cambia el original y corre `npm run sync` en la raíz. */
+// openboard: interacción común (guías, «Sistema visual y de interacción»). Sin dependencias.
+// Expone window.OpenBoardUI: tema, «Sin animaciones», sonido, avisos, pantallas, atajos con su
+// etiqueta, Esc con una pila de «cerrar/volver» y copiar al portapapeles.
+(function (root) {
+  'use strict';
+  if (!root || !root.document || root.OpenBoardUI) return;
+  const doc = root.document;
+  const html = doc.documentElement;
+  const KEYS = { theme: 'openboard-tema', motion: 'openboard-sin-animaciones', sound: 'openboard-sonido' };
+  const THEMES = ['auto', 'light', 'dark'];
+
+  const store = {
+    get(k) { try { return root.localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { root.localStorage.setItem(k, v); return true; } catch (e) { return false; } },
+    del(k) { try { root.localStorage.removeItem(k); } catch (e) { /* sin almacenamiento */ } },
+  };
+  const media = (q) => { try { return root.matchMedia ? root.matchMedia(q) : null; } catch (e) { return null; } };
+  const onMedia = (m, fn) => { if (!m) return; try { m.addEventListener('change', fn); } catch (e) { try { m.addListener(fn); } catch (e2) { /* navegador viejo */ } } };
+  const darkMQ = media('(prefers-color-scheme: dark)');
+  const motionMQ = media('(prefers-reduced-motion: reduce)');
+
+  // ------------------------------------------------------------ Cambios de ajustes
+  const listeners = [];
+  function emit(what) { listeners.slice().forEach((fn) => { try { fn(what); } catch (e) { setTimeout(() => { throw e; }); } }); }
+
+  // ------------------------------------------------------------ Tema
+  let theme = THEMES.indexOf(store.get(KEYS.theme)) >= 0 ? store.get(KEYS.theme) : 'auto';
+  const scheme = () => (theme === 'dark' || (theme === 'auto' && darkMQ && darkMQ.matches) ? 'dark' : 'light');
+  function applyTheme() {
+    html.setAttribute('data-theme', theme);
+    html.setAttribute('data-scheme', scheme());
+  }
+  function setTheme(v, opts) {
+    if (THEMES.indexOf(v) < 0) v = 'auto';
+    theme = v;
+    if (!opts || opts.save !== false) store.set(KEYS.theme, v);
+    applyTheme();
+    emit('theme');
+  }
+  onMedia(darkMQ, () => { applyTheme(); emit('theme'); });
+
+  // ------------------------------------------------------------ Sin animaciones y sonido
+  let noMotion = store.get(KEYS.motion) === '1';
+  function applyMotion() { html.classList.toggle('reduce-motion', noMotion); }
+  function setNoMotion(on, opts) {
+    noMotion = !!on;
+    if (!opts || opts.save !== false) store.set(KEYS.motion, noMotion ? '1' : '0');
+    applyMotion();
+    emit('motion');
+  }
+  const reducedMotion = () => noMotion || !!(motionMQ && motionMQ.matches);
+  onMedia(motionMQ, () => emit('motion'));
+  let sound = store.get(KEYS.sound) !== '0';
+  function setSound(on, opts) {
+    sound = !!on;
+    if (!opts || opts.save !== false) store.set(KEYS.sound, sound ? '1' : '0');
+    emit('sound');
+  }
+
+  // Une un <select> de tema o una casilla a su ajuste, en los dos sentidos.
+  function bindTheme(select) {
+    if (!select) return;
+    select.value = theme;
+    select.addEventListener('change', () => setTheme(select.value));
+    listeners.push(() => { if (select.value !== theme) select.value = theme; });
+  }
+  function bindCheck(input, get, set) {
+    if (!input) return;
+    input.checked = get();
+    input.addEventListener('change', () => set(input.checked));
+    listeners.push(() => { input.checked = get(); });
+  }
+
+  // ------------------------------------------------------------ Avisos breves (nunca alert)
+  function toastBox() {
+    let box = doc.getElementById('toasts');
+    if (!box) { box = doc.createElement('div'); box.id = 'toasts'; doc.body.appendChild(box); }
+    if (!box.getAttribute('role')) box.setAttribute('role', 'status');
+    if (!box.getAttribute('aria-live')) box.setAttribute('aria-live', 'polite');
+    return box;
+  }
+  function toast(text, opts) {
+    opts = opts || {};
+    const box = toastBox();
+    const t = doc.createElement('div');
+    t.className = 'toast' + (opts.warn ? ' warn' : '');
+    t.textContent = String(text);
+    box.appendChild(t);
+    // Hasta 4 a la vez; en celular 2, para no tapar la mesa.
+    const max = media('(max-width: 600px)') && media('(max-width: 600px)').matches ? 2 : 4;
+    while (box.children.length > max) box.removeChild(box.firstChild);
+    setTimeout(() => { if (t.parentNode) t.parentNode.removeChild(t); }, opts.ms || (opts.warn ? 5000 : 3500));
+    return t;
+  }
+
+  // ------------------------------------------------------------ Pantallas
+  let current = null;
+  function showScreen(id) {
+    let shown = null;
+    doc.querySelectorAll('.screen').forEach((s) => { const on = s.id === id; s.hidden = !on; if (on) shown = s; });
+    current = id;
+    return shown;
+  }
+
+  // ------------------------------------------------------------ Esc: pila de «cerrar/volver»
+  const escStack = [];
+  // Apila fn para la próxima Esc y devuelve con qué quitarla (p. ej. si el diálogo se cerró con un botón).
+  // Al pulsar Esc se llama la de arriba y se quita, salvo que devuelva false (diálogo que no se cierra).
+  function pushEsc(fn) {
+    const entry = { fn };
+    escStack.push(entry);
+    return () => { const i = escStack.indexOf(entry); if (i >= 0) escStack.splice(i, 1); };
+  }
+  // Usable: conectado, habilitado, sin [hidden] arriba y dibujado (un display:none por CSS también cuenta).
+  const usable = (el) => !!el && el.isConnected && !el.disabled && el.getAttribute('aria-disabled') !== 'true' &&
+    !el.closest('[hidden]') && el.getClientRects().length > 0;
+  // Un <dialog> modal abierto se cierra solo con Esc (evento cancel); mientras tanto, la pantalla de abajo no reacciona.
+  const openDialog = () => doc.querySelector('dialog[open]');
+  function escTarget() {
+    const scr = current && doc.getElementById(current);
+    const b = scr && scr.querySelector('[data-esc]');
+    return usable(b) ? b : null;
+  }
+
+  // ------------------------------------------------------------ Atajos con su etiqueta visible
+  const shortcuts = [];
+  function parseKey(spec) {
+    const parts = String(spec).split('+');
+    const key = parts.pop();
+    return { key: key.length === 1 ? key.toLowerCase() : key, shift: parts.indexOf('Shift') >= 0, letter: /^[a-z]$/i.test(key) };
+  }
+  function keyLabel(spec) {
+    const p = parseKey(spec);
+    const k = { Escape: 'Esc', Enter: 'Enter', ' ': 'Espacio', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' }[p.key] || p.key.toUpperCase();
+    return (p.shift ? '⇧' : '') + k;
+  }
+  // key: 'Z', 'Shift+Z', 'M', '?'. target: botón (se pulsa) o función(evento).
+  // opts: screen (id donde vale), when() (condición extra), modal (vale con un diálogo abierto),
+  // label (false para no agregar la etiqueta), labelOn (elemento que lleva la etiqueta, si no es target),
+  // labelAt ('end' para ponerla al final), underline (subraya la letra en el texto del botón).
+  function shortcut(spec, target, opts) {
+    opts = opts || {};
+    const s = Object.assign({ spec, target }, parseKey(spec), { screen: opts.screen || null, when: opts.when || null, modal: !!opts.modal });
+    shortcuts.push(s);
+    if (target && target.nodeType === 1) {
+      const prev = target.getAttribute('aria-keyshortcuts');
+      target.setAttribute('aria-keyshortcuts', prev ? prev + ' ' + spec : spec);
+      if (opts.underline && s.letter) {
+        for (const n of target.childNodes) {
+          if (n.nodeType !== 3) continue;
+          const i = n.nodeValue.toLowerCase().indexOf(s.key);
+          if (i < 0) continue;
+          const rest = n.splitText(i);
+          const u = doc.createElement('u');
+          u.textContent = rest.nodeValue[0];
+          rest.nodeValue = rest.nodeValue.slice(1);
+          target.insertBefore(u, rest);
+          break;
+        }
+      }
+    }
+    const labelEl = opts.labelOn && opts.labelOn.nodeType === 1 ? opts.labelOn : (target && target.nodeType === 1 ? target : null);
+    if (labelEl) {
+      if (opts.label !== false && !labelEl.querySelector('kbd')) {
+        const k = doc.createElement('kbd');
+        k.className = 'key';
+        k.setAttribute('aria-hidden', 'true');
+        k.textContent = keyLabel(spec);
+        if (opts.labelAt === 'end') labelEl.appendChild(k); else labelEl.insertBefore(k, labelEl.firstChild);
+      }
+    }
+    return () => { const i = shortcuts.indexOf(s); if (i >= 0) shortcuts.splice(i, 1); };
+  }
+  const typing = (t) => !!t && (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable);
+  function matches(s, e) {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k !== s.key) return false;
+    return !s.letter || e.shiftKey === s.shift;
+  }
+  doc.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.isComposing) return;
+    const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (e.key === 'Escape') {
+      if (escStack.length) {
+        const top = escStack[escStack.length - 1];
+        stop();
+        if (top.fn(e) !== false) { const i = escStack.indexOf(top); if (i >= 0) escStack.splice(i, 1); }
+        return;
+      }
+      if (openDialog()) return;
+      const b = escTarget();
+      if (b) { stop(); b.click(); }
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+    for (let i = shortcuts.length - 1; i >= 0; i--) {
+      const s = shortcuts[i];
+      if (!matches(s, e)) continue;
+      if ((escStack.length || openDialog()) && !s.modal) continue;
+      if (s.screen && s.screen !== current) continue;
+      if (s.when && !s.when()) continue;
+      if (typeof s.target === 'function') { stop(); s.target(e); return; }
+      if (usable(s.target)) { stop(); s.target.click(); return; }
+    }
+  });
+
+  // ------------------------------------------------------------ Copiar al portapapeles
+  // Devuelve una promesa con true si se copió; si no, el juego muestra el texto para copiarlo a mano.
+  function copyText(text) {
+    const fallback = () => {
+      try {
+        const ta = doc.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+        doc.body.appendChild(ta);
+        ta.select();
+        const ok = doc.execCommand && doc.execCommand('copy');
+        ta.remove();
+        return !!ok;
+      } catch (e) { return false; }
+    };
+    try {
+      if (root.navigator.clipboard && root.navigator.clipboard.writeText) {
+        return root.navigator.clipboard.writeText(text).then(() => true, () => fallback());
+      }
+    } catch (e) { /* sin portapapeles */ }
+    return Promise.resolve(fallback());
+  }
+
+  applyTheme();
+  applyMotion();
+
+  root.OpenBoardUI = {
+    version: 1,
+    KEYS,
+    store,
+    theme: () => theme,
+    scheme,
+    setTheme,
+    hasSavedTheme: () => THEMES.indexOf(store.get(KEYS.theme)) >= 0,
+    bindTheme,
+    reducedMotion,
+    noMotion: () => noMotion,
+    setNoMotion,
+    bindMotion: (input) => bindCheck(input, () => noMotion, setNoMotion),
+    sound: () => sound,
+    setSound,
+    bindSound: (input) => bindCheck(input, () => sound, setSound),
+    onChange: (fn) => { listeners.push(fn); },
+    toast,
+    showScreen,
+    screen: () => current,
+    pushEsc,
+    shortcut,
+    keyLabel,
+    copyText,
+  };
+})(typeof window !== 'undefined' ? window : null);
+/* openboard:comun:fin */
+</script>
+<script>
+(function () {
+  'use strict';
+  const UI = window.OpenBoardUI;
+  UI.showScreen('portada');
+  UI.bindTheme(document.getElementById('themeSel'));
+  UI.bindMotion(document.getElementById('motionChk'));
+  // Cada juego con su inicial, subrayada en el nombre y con su etiqueta de tecla.
+  [['C', 'jComarca'], ['R', 'jRebote'], ['E', 'jEscalera']].forEach(([key, id]) => {
+    const a = document.getElementById(id);
+    UI.shortcut(key, a, { screen: 'portada', labelOn: a.querySelector('h2') });
+    const h = a.querySelector('h2');
+    const t = [...h.childNodes].find((n) => n.nodeType === 3);
+    const u = document.createElement('u');
+    u.textContent = t.nodeValue[0];
+    t.nodeValue = t.nodeValue.slice(1);
+    h.insertBefore(u, t);
+  });
+})();
+</script>
+<!-- Cloudflare Web Analytics: visitas sin cookies ni datos personales -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "05f1e13089164a0b824bb84ea67449e1"}'></script>
+</body>
+</html>

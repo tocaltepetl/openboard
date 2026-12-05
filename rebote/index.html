@@ -100,6 +100,10 @@ button.primary kbd { color: inherit; border-color: currentColor; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px; }
 
+/* Pie del inicio: enlace a la portada y aviso de privacidad, igual en todas las páginas */
+.ob-pie { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: var(--s3); }
+.ob-pie a { color: inherit; }
+
 /* Avisos breves */
 #toasts {
   position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; display: flex;
@@ -331,6 +335,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       <label class="check"><input type="checkbox" id="motionChk"> Sin animaciones</label>
       <label class="check"><input type="checkbox" id="soundChk"> Sonido</label>
     </div>
+    <p class="ob-pie"><a href="../index.html">← Todos los juegos</a> · Contamos visitas con Cloudflare Web Analytics, sin cookies ni datos personales. <a href="https://github.com/tocaltepetl/.github/blob/main/docs/privacidad.md" target="_blank" rel="noopener">Cómo cuidamos tu privacidad</a>.</p>
   </div>
 </section>
 
@@ -3226,5 +3231,7 @@ renderer.setAnimationLoop(() => { if (!host.offsetParent) return; updateTrails()
 <script>
   setTimeout(() => { const m = document.getElementById('previewMsg'); if (m) m.textContent = 'No se pudo cargar el visor 3D (requiere internet). El editor y la exportación funcionan igual.'; }, 6000);
 </script>
+<!-- Cloudflare Web Analytics: visitas sin cookies ni datos personales -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "05f1e13089164a0b824bb84ea67449e1"}'></script>
 </body>
 </html>

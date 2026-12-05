@@ -36,6 +36,26 @@ Registro de decisiones de openboard: qué se decidió, por qué y qué se descar
 - El formulario usa el mismo diseño que `POST /api/solicitud` de estado-gob: Turnstile, límite por IP sin guardar la IP, campo trampa, texto libre en bloques de código, sin correo y sin base de datos. Solo producción abre issues.
 - Los servicios del sitio son opcionales: si el formulario no está disponible, el juego ofrece el enlace a GitHub o copia el reporte.
 
+## Portada para elegir el juego (2026-12-05)
+
+- `index.html` en la raíz lista los juegos con su logo, de qué trata y sus modos. Cada uno abre con un clic o con su inicial (C, R, E), igual que los modos en el inicio de cada juego.
+- Usa el mismo bloque común (`comun/base.css` y `comun/ui.js`, copiado por `npm run sync`) y los mismos ajustes de tema y «Sin animaciones», que valen en todos los juegos.
+- Enlaza a `<carpeta>/index.html` y no a `<carpeta>/`, para que también funcione al abrirla como `file://`. En el dominio, Cloudflare redirige a `/<carpeta>/`.
+- Cada juego tiene al pie de su inicio «← Todos los juegos» (`.ob-pie`, en `comun/base.css`).
+- Por ahora la lista está escrita en el HTML. El registro `juegos.json` (con juegos en beta) queda para cuando haya un juego beta (`TODO.md`, sección 4): leerlo con `fetch` no funciona como `file://`.
+
+## Conteo de visitas con Cloudflare Web Analytics (2026-12-05)
+
+- Beacon de Cloudflare Web Analytics, con el token del sitio tocaltepetl.org, antes de `</body>` en la portada y en cada juego. Es regla de la organización.
+- Va a mano porque los Workers con archivos estáticos no reciben la inyección automática.
+- No usa cookies ni guarda datos personales. Se avisa en la portada, al pie del inicio de cada juego y en el README, con enlace a la política de privacidad común.
+- No hay CSP. Si se agrega, debe permitir `script-src static.cloudflareinsights.com` y `connect-src cloudflareinsights.com`.
+
+## Licencia MIT (2026-12-05)
+
+- Todo el repo queda bajo MIT, la licencia de los demás proyectos de la organización.
+- El arte de los juegos (SVG dentro del código) y los textos de las reglas entran en la misma licencia. Si después se quiere CC BY o CC BY-SA para arte y textos, se decide aparte y se anota aquí.
+
 ## Pendiente de decidir
 
 - Cómo conectar las salas en línea sin el servidor público de PeerJS (ver `TODO.md`, sección 6).
