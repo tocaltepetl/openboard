@@ -1,0 +1,105 @@
+/* openboard: sistema visual común (guías, «Sistema visual y de interacción»).
+   Cada juego define aparte solo los colores de su mesa; sus colores oscuros van en
+   :root[data-scheme="dark"], que pone OpenBoardUI. */
+:root {
+  --bg: #f4efe4; --panel: #fffaf0; --ink: #23201a; --muted: #5e574a; --line: #cfc4ad;
+  --accent: #1f5f8b; --accent-ink: #ffffff; --bad: #b3261e; --ok: #2e7d32; --focus: #e0a000;
+  --shadow: 0 2px 8px rgba(0,0,0,.15); --toast: #23201a; --toast-ink: #fffaf0; --toast-warn: #ff6b5b;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --radius: 10px; --radius-lg: 14px; --tap: 44px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
+  --accent: #6fb3e6; --accent-ink: #0d1b26; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
+  --shadow: 0 2px 8px rgba(0,0,0,.5); --toast: #ece7dc; --toast-ink: #17191c; --toast-warn: #b3261e;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
+    --accent: #6fb3e6; --accent-ink: #0d1b26; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
+    --shadow: 0 2px 8px rgba(0,0,0,.5); --toast: #ece7dc; --toast-ink: #17191c; --toast-warn: #b3261e;
+    color-scheme: dark;
+  }
+}
+
+/* Reset mínimo */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+body { font: 16px/1.4 var(--font); -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+h1, h2, h3 { margin: .3em 0; line-height: 1.2; }
+button, select, input, textarea { font: inherit; color: inherit; }
+a { color: var(--accent); }
+[hidden] { display: none !important; }
+
+/* Controles */
+button {
+  min-height: var(--tap); min-width: var(--tap); padding: 8px 14px; border-radius: var(--radius);
+  border: 1px solid var(--line); background: var(--panel); cursor: pointer; touch-action: manipulation;
+}
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.danger { color: var(--bad); }
+button:disabled, button[aria-disabled="true"] { opacity: .45; cursor: default; }
+select, input[type=text], input[type=number], input[type=search], textarea {
+  min-height: var(--tap); padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--line);
+  background: var(--panel); max-width: 100%;
+}
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Botón grande con subtítulo (modos del inicio, menús) */
+.big { width: 100%; text-align: left; padding: 14px 16px; font-size: 1.05rem; }
+.big small { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; }
+.big.primary small { color: inherit; opacity: .92; }
+
+/* Segmentado: botones con aria-pressed */
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.seg > button { border: 0; border-radius: 0; border-right: 1px solid var(--line); }
+.seg > button:last-child { border-right: 0; }
+.seg > button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+/* Casilla con su texto, del alto de un botón */
+.check { display: flex; gap: 10px; align-items: center; min-height: var(--tap); }
+.check input { width: 22px; height: 22px; flex: none; margin: 0; }
+
+/* Etiqueta de tecla */
+kbd {
+  display: inline-block; min-width: 1.4em; padding: 0 .3em; border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 4px; font: 600 .75em/1.5 var(--mono); text-align: center; color: var(--muted); background: transparent;
+}
+button kbd { margin: 0 .35em 0 0; vertical-align: .1em; }
+button > kbd:last-child:not(:first-child) { margin: 0 0 0 .35em; }
+button.primary kbd { color: inherit; border-color: currentColor; }
+@media (hover: none) and (pointer: coarse) { kbd.key { display: none; } }
+
+/* Pantallas, disposición y paneles */
+.screen { min-height: 100%; }
+.wrap { max-width: 720px; margin: 0 auto; padding: var(--s4); }
+.stack > * + * { margin-top: var(--s3); }
+.row { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: center; }
+.grow { flex: 1; }
+.muted { color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px; }
+
+/* Avisos breves */
+#toasts {
+  position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; display: flex;
+  flex-direction: column; gap: 6px; max-width: min(420px, calc(100% - 24px)); pointer-events: none;
+}
+.toast {
+  background: var(--toast); color: var(--toast-ink); padding: 10px 14px; border-radius: var(--radius);
+  box-shadow: var(--shadow); font-size: .95rem; animation: ob-toast .2s ease-out;
+}
+.toast.warn { border-left: 4px solid var(--toast-warn); }
+@keyframes ob-toast { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Sin animaciones: preferencia del sistema o ajuste «Sin animaciones» */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+:root.reduce-motion *, :root.reduce-motion *::before, :root.reduce-motion *::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important;
+}
