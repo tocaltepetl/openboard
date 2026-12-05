@@ -19,3 +19,7 @@ cd comarca && npm test
 ```
 
 Cada juego conserva su historial completo desde su repositorio original.
+
+## Pendientes
+
+Lo que sigue está en [`TODO.md`](TODO.md): reportar errores sin saber programar, guías, demos interactivas y juegos en beta.
