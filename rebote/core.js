@@ -1469,15 +1469,16 @@ App.Console.PrintMessage("Tablero de Rebote generado.\\n")
   }
   const copyGame = (g) => { const c = clone({ ...g, board: null }); c.board = g.board; return c; };
 
-  // Robots válidos para el tablero: los cinco, dentro, sin pisar casillas bloqueadas ni repetirse.
-  function cleanRobots(b, o) {
+  // Robots válidos para el tablero: los cinco, dentro y sin repetirse. `free`: además, fuera de las casillas
+  // bloqueadas (para robots nuevos; al empezar se respetan los del tablero tal como estén).
+  function cleanRobots(b, o, free = false) {
     if (!o || typeof o !== 'object') return null;
     const out = {}, used = new Set();
     for (const name of Object.keys(ROBOTS)) {
       const p = o[name];
       if (!Array.isArray(p) || intIn(p[0], 0, b.n - 1) == null || intIn(p[1], 0, b.n - 1) == null) return null;
       const k = p[0] + ':' + p[1];
-      if (used.has(k) || b.blocked.has(k)) return null;
+      if (used.has(k) || (free && b.blocked.has(k))) return null;
       used.add(k); out[name] = [p[0], p[1]];
     }
     return out;
@@ -1721,7 +1722,7 @@ App.Console.PrintMessage("Tablero de Rebote generado.\\n")
         break;
       case 'reposition': {
         if (g.playing || (g.multi && (g.phase !== 'bid' || g.timerEnd))) return E('locked');
-        const robots = cleanRobots(b, a.robots);
+        const robots = cleanRobots(b, a.robots, true);
         if (!robots) return E('bad-action');
         g.robots = robots; g.moves = 0;
         startRound(g, b);
