@@ -91,3 +91,5 @@ La persona edita dentro del juego, ve el resultado jugando y, si le gusta, lo en
 - [ ] Integración continua en GitHub Actions: `npm run check`, las pruebas de todos los juegos y las pruebas de humo en cada pull request.
 - [ ] Etiqueta «buena primera tarea» en issues pequeñas y bien explicadas.
 - [ ] Una guía corta para crear un juego nuevo con spec-kit dentro de openboard.
+- [ ] **Diálogo común en `comun/`** (`<dialog>` con título, texto y botones) y migrar a él los tres sistemas de diálogo actuales (Comarca `#dlg`, Rebote `#overlay`, Escalera `openModal`). Una spec y un subagente por juego.
+- [ ] **Lista de atajos «?» generada sola** a partir de los atajos registrados con `OpenBoardUI.shortcut` (con una descripción por atajo), en lugar de las tres listas escritas a mano.
