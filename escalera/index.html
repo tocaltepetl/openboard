@@ -14,7 +14,7 @@
    :root[data-scheme="dark"], que pone OpenBoardUI. */
 :root {
   --bg: #f4efe4; --panel: #fffaf0; --ink: #23201a; --muted: #5e574a; --line: #cfc4ad;
-  --accent: #1f5f8b; --accent-ink: #ffffff; --bad: #b3261e; --ok: #2e7d32; --focus: #e0a000;
+  --accent: #1f5f8b; --accent-ink: #ffffff; --accent-soft: #dce9f3; --bad: #b3261e; --ok: #2e7d32; --focus: #e0a000;
   --shadow: 0 2px 8px rgba(0,0,0,.15); --toast: #23201a; --toast-ink: #fffaf0; --toast-warn: #ff6b5b;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --radius: 10px; --radius-lg: 14px; --tap: 44px;
@@ -24,14 +24,14 @@
 }
 :root[data-theme="dark"] {
   --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
-  --accent: #6fb3e6; --accent-ink: #0d1b26; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
+  --accent: #6fb3e6; --accent-ink: #0d1b26; --accent-soft: #1d3446; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
   --shadow: 0 2px 8px rgba(0,0,0,.5); --toast: #ece7dc; --toast-ink: #17191c; --toast-warn: #b3261e;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]) {
     --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
-    --accent: #6fb3e6; --accent-ink: #0d1b26; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
+    --accent: #6fb3e6; --accent-ink: #0d1b26; --accent-soft: #1d3446; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
     --shadow: 0 2px 8px rgba(0,0,0,.5); --toast: #ece7dc; --toast-ink: #17191c; --toast-warn: #b3261e;
     color-scheme: dark;
   }
@@ -53,17 +53,21 @@ button {
 }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 button.danger { color: var(--bad); }
-button:disabled, button[aria-disabled="true"] { opacity: .45; cursor: default; }
-select, input[type=text], input[type=number], input[type=search], textarea {
+button:disabled { opacity: .45; cursor: default; }
+/* aria-disabled: sigue siendo pulsable para explicar por qué no se puede; se ve apagado sin volverse ilegible. */
+button[aria-disabled="true"] { cursor: default; border-style: dashed; color: var(--muted); }
+button.primary[aria-disabled="true"] { opacity: .6; color: var(--accent-ink); }
+select, textarea, input:not([type]), input[type=text], input[type=number], input[type=search],
+input[type=email], input[type=url], input[type=tel], input[type=password] {
   min-height: var(--tap); padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--line);
   background: var(--panel); max-width: 100%;
 }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
-/* Botón grande con subtítulo (modos del inicio, menús) */
-.big { width: 100%; text-align: left; padding: 14px 16px; font-size: 1.05rem; }
-.big small { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; }
-.big.primary small { color: inherit; opacity: .92; }
+/* Botón grande con subtítulo (modos del inicio, menús). Lleva prefijo para no chocar con clases de los juegos. */
+.ob-big { width: 100%; text-align: left; padding: 14px 16px; font-size: 1.05rem; }
+.ob-big small { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; }
+.ob-big.primary small { color: inherit; opacity: .92; }
 
 /* Segmentado: botones con aria-pressed */
 .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
@@ -104,7 +108,8 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   background: var(--toast); color: var(--toast-ink); padding: 10px 14px; border-radius: var(--radius);
   box-shadow: var(--shadow); font-size: .95rem; animation: ob-toast .2s ease-out;
 }
-.toast.warn { border-left: 4px solid var(--toast-warn); }
+/* Con el id gana a cualquier .warn del juego: el aviso siempre se lee igual. */
+#toasts .toast.warn { background: var(--toast); color: var(--toast-ink); font-size: .95rem; border-left: 4px solid var(--toast-warn); }
 @keyframes ob-toast { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* Sin animaciones: preferencia del sistema o ajuste «Sin animaciones» */
@@ -225,10 +230,10 @@ button.primary kbd { color: inherit; border-color: currentColor; }
         <div><h1>Escalera</h1><div class="muted">Forma escaleras y grupos, reorganiza la mesa y quédate sin fichas.</div></div>
       </div>
       <div id="continueBox" class="stack"></div>
-      <button class="big primary" data-go="bots" data-key="C">Contra la computadora<small>Tú contra 1 a 3 rivales de la computadora</small></button>
-      <button class="big" data-go="solo" data-key="S">Solitario<small>Vacía tu atril robando lo menos posible</small></button>
-      <button class="big" data-go="local" data-key="V">Varios en este dispositivo<small>De 2 a 4 personas, pasándose el turno</small></button>
-      <button class="big" data-go="online" data-key="L">En línea<small>Crea una sala o entra con un código</small></button>
+      <button class="ob-big primary" data-go="bots" data-key="C">Contra la computadora<small>Tú contra 1 a 3 rivales de la computadora</small></button>
+      <button class="ob-big" data-go="solo" data-key="S">Solitario<small>Vacía tu atril robando lo menos posible</small></button>
+      <button class="ob-big" data-go="local" data-key="V">Varios en este dispositivo<small>De 2 a 4 personas, pasándose el turno</small></button>
+      <button class="ob-big" data-go="online" data-key="L">En línea<small>Crea una sala o entra con un código</small></button>
       <div class="row">
         <button id="btnOpenFile" data-key="A">Abrir partida…</button>
         <button id="btnRules" data-key="R">Reglas</button>
@@ -407,7 +412,11 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     escStack.push(entry);
     return () => { const i = escStack.indexOf(entry); if (i >= 0) escStack.splice(i, 1); };
   }
-  const usable = (el) => !!el && el.isConnected && !el.disabled && el.getAttribute('aria-disabled') !== 'true' && !el.closest('[hidden]');
+  // Usable: conectado, habilitado, sin [hidden] arriba y dibujado (un display:none por CSS también cuenta).
+  const usable = (el) => !!el && el.isConnected && !el.disabled && el.getAttribute('aria-disabled') !== 'true' &&
+    !el.closest('[hidden]') && el.getClientRects().length > 0;
+  // Un <dialog> modal abierto se cierra solo con Esc (evento cancel); mientras tanto, la pantalla de abajo no reacciona.
+  const openDialog = () => doc.querySelector('dialog[open]');
   function escTarget() {
     const scr = current && doc.getElementById(current);
     const b = scr && scr.querySelector('[data-esc]');
@@ -428,7 +437,8 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   }
   // key: 'Z', 'Shift+Z', 'M', '?'. target: botón (se pulsa) o función(evento).
   // opts: screen (id donde vale), when() (condición extra), modal (vale con un diálogo abierto),
-  // label (false para no agregar la etiqueta), underline (subraya la letra en el texto del botón).
+  // label (false para no agregar la etiqueta), labelOn (elemento que lleva la etiqueta, si no es target),
+  // labelAt ('end' para ponerla al final), underline (subraya la letra en el texto del botón).
   function shortcut(spec, target, opts) {
     opts = opts || {};
     const s = Object.assign({ spec, target }, parseKey(spec), { screen: opts.screen || null, when: opts.when || null, modal: !!opts.modal });
@@ -449,12 +459,15 @@ button.primary kbd { color: inherit; border-color: currentColor; }
           break;
         }
       }
-      if (opts.label !== false && !target.querySelector('kbd')) {
+    }
+    const labelEl = opts.labelOn && opts.labelOn.nodeType === 1 ? opts.labelOn : (target && target.nodeType === 1 ? target : null);
+    if (labelEl) {
+      if (opts.label !== false && !labelEl.querySelector('kbd')) {
         const k = doc.createElement('kbd');
         k.className = 'key';
         k.setAttribute('aria-hidden', 'true');
         k.textContent = keyLabel(spec);
-        if (opts.labelAt === 'end') target.appendChild(k); else target.insertBefore(k, target.firstChild);
+        if (opts.labelAt === 'end') labelEl.appendChild(k); else labelEl.insertBefore(k, labelEl.firstChild);
       }
     }
     return () => { const i = shortcuts.indexOf(s); if (i >= 0) shortcuts.splice(i, 1); };
@@ -475,6 +488,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
         if (top.fn(e) !== false) { const i = escStack.indexOf(top); if (i >= 0) escStack.splice(i, 1); }
         return;
       }
+      if (openDialog()) return;
       const b = escTarget();
       if (b) { stop(); b.click(); }
       return;
@@ -483,7 +497,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     for (let i = shortcuts.length - 1; i >= 0; i--) {
       const s = shortcuts[i];
       if (!matches(s, e)) continue;
-      if (escStack.length && !s.modal) continue;
+      if ((escStack.length || openDialog()) && !s.modal) continue;
       if (s.screen && s.screen !== current) continue;
       if (s.when && !s.when()) continue;
       if (typeof s.target === 'function') { stop(); s.target(e); return; }
@@ -1670,13 +1684,13 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     const v = curView();
     if (ui.role !== 'guest' && ui.game) {
       if (ui.game.config.mode !== 'online') body.append(el('p', { class: 'muted', text: 'Semilla: ' + ui.game.seed + ' (otra persona puede jugar el mismo reparto con ella).' }));
-      if (ui.game.config.mode !== 'online') body.append(el('button', { class: 'big', text: 'Copiar enlace', on: { click: () => { closeModal(); copyLink(); } } }));
-      body.append(el('button', { class: 'big', text: 'Guardar partida en archivo', on: { click: () => { closeModal(); downloadGame(); } } }));
+      if (ui.game.config.mode !== 'online') body.append(el('button', { class: 'ob-big', text: 'Copiar enlace', on: { click: () => { closeModal(); copyLink(); } } }));
+      body.append(el('button', { class: 'ob-big', text: 'Guardar partida en archivo', on: { click: () => { closeModal(); downloadGame(); } } }));
     }
-    body.append(el('button', { class: 'big', text: 'Reglas', on: { click: () => { closeModal(); showRules(true); } } }));
-    body.append(el('button', { class: 'big', text: 'Atajos de teclado (?)', on: { click: () => { closeModal(); showKeys(); } } }));
-    if (ui.role === 'host') body.append(el('button', { class: 'big', text: 'Terminar sala', on: { click: () => { closeModal(); confirmCloseRoom(); } } }));
-    body.append(el('button', { class: 'big', text: ui.role === 'guest' ? 'Salir de la sala' : 'Salir al inicio (la partida queda guardada)', on: { click: () => { closeModal(); leaveGame(); } } }));
+    body.append(el('button', { class: 'ob-big', text: 'Reglas', on: { click: () => { closeModal(); showRules(true); } } }));
+    body.append(el('button', { class: 'ob-big', text: 'Atajos de teclado (?)', on: { click: () => { closeModal(); showKeys(); } } }));
+    if (ui.role === 'host') body.append(el('button', { class: 'ob-big', text: 'Terminar sala', on: { click: () => { closeModal(); confirmCloseRoom(); } } }));
+    body.append(el('button', { class: 'ob-big', text: ui.role === 'guest' ? 'Salir de la sala' : 'Salir al inicio (la partida queda guardada)', on: { click: () => { closeModal(); leaveGame(); } } }));
     void v;
     openModal('Partida', body, [{ label: 'Cerrar' }]);
   }
@@ -1698,17 +1712,17 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     box.innerHTML = '';
     const own = loadSlot(K.game);
     if (own && own.state.phase !== 'gameOver' && own.config.mode !== 'online') {
-      box.append(el('button', { class: 'big primary', on: { click: () => startFromSave(own, K.game) } }, 'Continuar partida', el('small', { text: describe(own.config) + ' · semilla ' + own.seed })));
+      box.append(el('button', { class: 'ob-big primary', on: { click: () => startFromSave(own, K.game) } }, 'Continuar partida', el('small', { text: describe(own.config) + ' · semilla ' + own.seed })));
     }
     const foreign = loadSlot(K.foreign);
     if (foreign && foreign.state.phase !== 'gameOver') {
-      box.append(el('button', { class: 'big', on: { click: () => startFromSave(foreign, K.foreign) } }, 'Continuar partida del enlace', el('small', { text: describe(foreign.config) + ' · semilla ' + foreign.seed })));
+      box.append(el('button', { class: 'ob-big', on: { click: () => startFromSave(foreign, K.foreign) } }, 'Continuar partida del enlace', el('small', { text: describe(foreign.config) + ' · semilla ' + foreign.seed })));
     }
     const room = C.decodeRoom(store.get(K.room) || '');
     if (room.ok && own && own.config.mode === 'online' && own.state.phase !== 'gameOver') {
       const fresh = Date.now() - room.room.savedAt < 300000;
-      if (fresh) box.append(el('button', { class: 'big primary', on: { click: () => resumeRoom(room.room, own) } }, 'Reanudar sala ' + room.room.code, el('small', { text: 'Los invitados vuelven con su lugar y su atril' })));
-      else box.append(el('button', { class: 'big', on: { click: () => startFromSave(Object.assign({}, own, { config: Object.assign({}, own.config) }), K.game) } }, 'Ver la partida en línea guardada', el('small', { text: 'Pasaron más de 5 minutos: la sala ya terminó para los invitados' })));
+      if (fresh) box.append(el('button', { class: 'ob-big primary', on: { click: () => resumeRoom(room.room, own) } }, 'Reanudar sala ' + room.room.code, el('small', { text: 'Los invitados vuelven con su lugar y su atril' })));
+      else box.append(el('button', { class: 'ob-big', on: { click: () => startFromSave(Object.assign({}, own, { config: Object.assign({}, own.config) }), K.game) } }, 'Ver la partida en línea guardada', el('small', { text: 'Pasaron más de 5 minutos: la sala ya terminó para los invitados' })));
     }
   }
   function describe(cfg) {
@@ -1819,7 +1833,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       draw();
       form._rows = rows;
     }
-    form.append(el('button', { type: 'submit', class: 'primary big', text: 'Empezar' }));
+    form.append(el('button', { type: 'submit', class: 'primary ob-big', text: 'Empezar' }));
     form.onsubmit = (e) => { e.preventDefault(); startConfigured(mode, form); };
     show('sConfig');
     const first = form.querySelector('input,select');
@@ -2246,7 +2260,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       list.append(add);
     }
     body.append(list);
-    const start = el('button', { class: 'primary big', text: 'Empezar partida', on: { click: hostStartGame } });
+    const start = el('button', { class: 'primary ob-big', text: 'Empezar partida', on: { click: hostStartGame } });
     start.disabled = r.seats.length < 2;
     body.append(start);
     show('sLobby');

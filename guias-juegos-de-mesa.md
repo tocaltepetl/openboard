@@ -104,7 +104,7 @@ Todos los juegos se ven y se manejan igual fuera de la mesa. Lo común vive en `
 
 **Medidas.** Botones y campos de al menos 44 px de alto y de ancho. Esquinas de 10 px en controles y de 14 px en tarjetas y diálogos. Espacios de la escala 4, 8, 12, 16, 24 y 32 px (`--s1` a `--s6`). Las pantallas de menú miden 720 px de ancho como mucho.
 
-**Pantallas.** Inicio → Configurar → Jugar, y Reglas desde el inicio y desde el menú de la partida. Cada una es una `<section class="screen">` y solo se ve una a la vez (`OpenBoardUI.showScreen`). El inicio tiene el nombre, una línea que dice de qué trata, «Continuar partida» si hay una guardada, los modos como botones grandes con subtítulo y, al pie, «Abrir partida», «Reglas» y los ajustes. Las herramientas (diseñar, imprimir) van en pantallas aparte de Jugar.
+**Pantallas.** Inicio → Configurar → Jugar, y Reglas desde el inicio y desde el menú de la partida. Cada una es una `<section class="screen">` y solo se ve una a la vez (`OpenBoardUI.showScreen`). El inicio tiene el nombre, una línea que dice de qué trata, «Continuar partida» si hay una guardada, los modos como botones grandes con subtítulo (`.ob-big`) y, al pie, «Abrir partida», «Reglas» y los ajustes. Las herramientas (diseñar, imprimir) van en pantallas aparte de Jugar.
 
 **Nombres de los modos**, iguales en todos los juegos: «Solitario», «Contra la computadora», «Varios en este dispositivo», «En línea» y «Diseñar un tablero», cuando existan. Al pie, «Reglas» y «Abrir partida». El modo más jugado puede ir primero, como botón primario.
 
@@ -114,14 +114,16 @@ Todos los juegos se ven y se manejan igual fuera de la mesa. Lo común vive en `
 | ------- | -------------------------------------------------------------------------------------------- |
 | Z       | Deshacer                                                                                     |
 | Mayús+Z | Rehacer                                                                                      |
-| Esc     | Cerrar el diálogo abierto o volver a la pantalla anterior; en la mesa, soltar lo que se tiene |
+| Esc     | Cerrar el diálogo abierto o volver a la pantalla anterior; en la mesa, soltar lo que se tiene, nunca salir de ella |
 | M       | Menú de la partida                                                                           |
 | R       | Reglas, desde el inicio                                                                      |
 | ?       | Lista de atajos                                                                              |
 
 - En el inicio, cada modo tiene su letra (la inicial, o la primera que no choque), subrayada en el nombre.
 - Los atajos se ven con la etiqueta de tecla (`<kbd>`, como en Comarca) dentro del botón, con `aria-keyshortcuts`. Si falta espacio, la etiqueta se oculta en pantallas táctiles, pero la tecla sigue funcionando.
-- Esc usa una pila: cada diálogo que se abre apila su «cerrar», y cada pantalla marca con `data-esc` el botón que la deja. Ningún atajo actúa mientras se escribe en un campo.
+- Esc usa una pila: cada diálogo que se abre apila su «cerrar», y cada pantalla marca con `data-esc` el botón que la deja. Un `<dialog>` abierto se cierra con su propio Esc. Ningún atajo actúa mientras se escribe en un campo, ni sobre un botón oculto o apagado.
+- **Esc nunca saca de la mesa** con una partida en curso: para volver al inicio están el botón ← y el menú. Si salir afecta a otras personas (cerrar la sala en línea como anfitrión), se pregunta antes.
+- Un botón que no se puede usar pero explica por qué al pulsarlo lleva `aria-disabled="true"` (borde punteado, texto gris). Uno que no hace nada lleva `disabled`.
 
 **Avisos breves (toasts).** Abajo a la izquierda, encima de todo, sin tapar los controles principales. Duran 3,5 s (5 s las advertencias, que llevan borde rojo) y se ven 4 como mucho. El contenedor tiene `role="status"` y `aria-live="polite"`. Nunca `alert`, `confirm` ni `prompt`: lo que pide una decisión va en un diálogo propio.
 
