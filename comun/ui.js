@@ -86,7 +86,9 @@
     t.className = 'toast' + (opts.warn ? ' warn' : '');
     t.textContent = String(text);
     box.appendChild(t);
-    while (box.children.length > 4) box.removeChild(box.firstChild);
+    // Hasta 4 a la vez; en celular 2, para no tapar la mesa.
+    const max = media('(max-width: 600px)') && media('(max-width: 600px)').matches ? 2 : 4;
+    while (box.children.length > max) box.removeChild(box.firstChild);
     setTimeout(() => { if (t.parentNode) t.parentNode.removeChild(t); }, opts.ms || (opts.warn ? 5000 : 3500));
     return t;
   }

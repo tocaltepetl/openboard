@@ -125,7 +125,7 @@ Todos los juegos se ven y se manejan igual fuera de la mesa. Lo común vive en `
 - **Esc nunca saca de la mesa** con una partida en curso: para volver al inicio están el botón ← y el menú. Si salir afecta a otras personas (cerrar la sala en línea como anfitrión), se pregunta antes.
 - Un botón que no se puede usar pero explica por qué al pulsarlo lleva `aria-disabled="true"` (borde punteado, texto gris). Uno que no hace nada lleva `disabled`.
 
-**Avisos breves (toasts).** Abajo a la izquierda, encima de todo, sin tapar los controles principales. Duran 3,5 s (5 s las advertencias, que llevan borde rojo) y se ven 4 como mucho. El contenedor tiene `role="status"` y `aria-live="polite"`. Nunca `alert`, `confirm` ni `prompt`: lo que pide una decisión va en un diálogo propio.
+**Avisos breves (toasts).** Abajo a la izquierda, encima de todo, sin tapar los controles principales. Duran 3,5 s (5 s las advertencias, que llevan borde rojo) y se ven 4 como mucho (2 en celular). El contenedor tiene `role="status"` y `aria-live="polite"`. Nunca `alert`, `confirm` ni `prompt`: lo que pide una decisión va en un diálogo propio.
 
 **Ajustes comunes,** en el inicio: tema (Automático, Claro, Oscuro), «Sin animaciones» y «Sonido», si el juego tiene. «Sin animaciones» se suma a `prefers-reduced-motion`: con cualquiera de los dos se quitan las animaciones y lo que dependía de ellas queda en su estado final. Se guardan en `localStorage` con claves compartidas (`openboard-tema`, `openboard-sin-animaciones`, `openboard-sonido`), así que valen en todos los juegos. Los ajustes propios del juego llevan su prefijo (`comarca-…`).
 
