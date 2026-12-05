@@ -1,4 +1,4 @@
-/* Núcleo del diseñador de tableros Ricochet Robots.
+/* Núcleo de Rebote: robots que deslizan hasta chocar y taller de tableros.
  * Modelo (tablero de 4 paneles y robots), espejos diagonales, código para compartir,
  * geometría 3D, exportación STL y macro de FreeCAD.
  * Sin dependencias: funciona en el navegador (window.RRCore) y en Node (module.exports).
@@ -201,7 +201,7 @@
       const board = deserializeBoard(N, o);
       let robots = {};
       for (const name of Object.keys(ROBOTS)) if (get(1)) { const r = get(cb), c = get(cb); if (r < N && c < N) robots[name] = [r, c]; }
-      if (Object.keys(robots).length !== Object.keys(ROBOTS).length) robots = randomRobots(board);
+      if (Object.keys(robots).length !== Object.keys(ROBOTS).length) robots = randomRobots(board, seededRandom(text));
       const d = deck.filter((k) => board.targets[k]);
       return { board, robots, deck: d, i: i === NO_GAME ? null : Math.min(i, Math.max(0, d.length - 1)) };
     } catch { return null; }
@@ -213,7 +213,10 @@
   };
 
   // ---------- Generador aleatorio ----------
-  function randomBoard(n, rnd = Math.random, opts = {}) {
+  // Todo el azar llega de fuera como `rnd` (p. ej. seededRandom(semilla)): el núcleo no tiene azar propio.
+  const needRnd = (rnd, who) => { if (typeof rnd !== 'function') throw new TypeError(who + ' necesita un generador rnd (seededRandom)'); };
+  function randomBoard(n, rnd, opts = {}) {
+    needRnd(rnd, 'randomBoard');
     const b = newBoard(n);
     const N = n, h = Math.floor(N / 2);
     const ri = (a, z) => a + Math.floor(rnd() * (z - a + 1));
@@ -273,10 +276,10 @@
   }
 
   // ---------- Proyecto: tablero y robots ----------
-  function newProject(n = 16) {
+  function newProject(n, rnd) {
     n = evenSize(n);
-    const board = randomBoard(n);
-    return { n, board, robots: randomRobots(board) };
+    const board = randomBoard(n, rnd);
+    return { n, board, robots: randomRobots(board, rnd) };
   }
 
   function serializeProject(pr) {
@@ -284,8 +287,8 @@
   }
 
   // Abre también lo guardado antes: la versión 2 tenía dos juegos (A y B) y se queda con el A;
-  // la 1 era el tablero suelto.
-  function deserializeProject(o) {
+  // la 1 era el tablero suelto. Si faltan robots se colocan con `rnd` (o con una semilla fija).
+  function deserializeProject(o, rnd) {
     if (!o || typeof o !== 'object') throw new Error('archivo vacío');
     const n = evenSize(o.n);
     const pr = { n, board: deserializeBoard(n, o.version === 3 ? o.board : o.version === 2 ? o.A : o), robots: {} };
@@ -293,18 +296,19 @@
       const p = o.robots && o.robots[name];
       if (Array.isArray(p) && p[0] >= 0 && p[1] >= 0 && p[0] < n && p[1] < n) pr.robots[name] = [p[0] | 0, p[1] | 0];
     }
-    if (Object.keys(pr.robots).length !== Object.keys(ROBOTS).length) pr.robots = randomRobots(pr.board);
+    if (Object.keys(pr.robots).length !== Object.keys(ROBOTS).length) pr.robots = randomRobots(pr.board, rnd || seededRandom('robots/' + n));
     return pr;
   }
 
-  function setSize(pr, n) {
+  function setSize(pr, n, rnd) {
     n = evenSize(n);
     pr.board.n = n; clampToSize(pr.board); resetCenter(pr.board);
     pr.n = n;
-    pr.robots = randomRobots(pr.board);
+    pr.robots = randomRobots(pr.board, rnd);
   }
 
-  function randomRobots(b, rnd = Math.random) {
+  function randomRobots(b, rnd) {
+    needRnd(rnd, 'randomRobots');
     const out = {}, used = new Set();
     for (const name of Object.keys(ROBOTS)) {
       for (let tries = 0; tries < 500; tries++) {
@@ -363,7 +367,6 @@
       const { n, open, mirrors, goal, who } = spec, R = spec.robots.length, NN = n * n;
       const maxDepth = spec.maxDepth || 12, maxNodes = spec.maxNodes || 3e6;
       const step = [-n, 1, n, -1], pos = Int32Array.from(spec.robots), guard = 4 * NN + 4;
-      const t0 = Date.now();
       function slide(ri, d) {
         let c = pos[ri], k = 0;
         for (;;) {
@@ -405,7 +408,7 @@
       for (const ri of cand) hs[ri] = lowerBound(ri);
       const hOf = () => { let m = 255; for (const ri of cand) { const v = hs[ri][pos[ri]]; if (v < m) m = v; } return m; };
       const h0 = hOf();
-      if (h0 === 255) return { status: 'impossible', nodes: 0, ms: Date.now() - t0 };
+      if (h0 === 255) return { status: 'impossible', nodes: 0 };
       const order = [...cand, ...Array.from({ length: R }, (_, i) => i).filter((i) => !cand.includes(i))];
       const key = () => { let k = 0; for (let i = 0; i < R; i++) k = k * NN + pos[i]; return k; };
       const tt = new Map(), path = [];
@@ -431,10 +434,10 @@
         return false;
       }
       for (limit = Math.max(1, h0); limit <= maxDepth; limit++) {
-        if (dfs(0)) return { status: 'solved', moves: path.slice(), nodes, ms: Date.now() - t0 };
-        if (aborted) return { status: 'timeout', depth: limit - 1, nodes, ms: Date.now() - t0 };
+        if (dfs(0)) return { status: 'solved', moves: path.slice(), nodes };
+        if (aborted) return { status: 'timeout', depth: limit - 1, nodes };
       }
-      return { status: 'none', depth: maxDepth, nodes, ms: Date.now() - t0 };
+      return { status: 'none', depth: maxDepth, nodes };
     }
     return { solve };
   }
@@ -1043,10 +1046,10 @@
 
   function trisOf(items) { const out = []; for (const it of items) itemTris(it, out); return out; }
 
-  function stlBinary(tris, name = 'ricochet') {
+  function stlBinary(tris, name = 'rebote') {
     const count = tris.length / 9;
     const buf = new ArrayBuffer(84 + count * 50), dv = new DataView(buf);
-    const header = `Ricochet Robots - ${name}`.slice(0, 80);
+    const header = `Rebote - ${name}`.slice(0, 80);
     for (let i = 0; i < header.length; i++) dv.setUint8(i, header.charCodeAt(i) & 0x7f);
     dv.setUint32(80, count, true);
     let o = 84;
@@ -1099,14 +1102,14 @@
       } else files.push({ name: `${pre}.stl`, items: rest });
     };
     for (const piece of buildModel(pr.board, p))
-      push('ricochet' + (piece.id ? `_${piece.id}` : ''), piece.items);
+      push('rebote' + (piece.id ? `_${piece.id}` : ''), piece.items);
     // Insertos: un archivo por color con todas las piezas de todos los paneles (un solo cambio de filamento por color)
     for (const color of Object.keys(COLORS)) {
       const its = inserts[color];
       if (!its || !its.length) continue;
       // primero los espejos (más altos), luego los objetivos
       its.sort((a, b) => (b.z1 - b.z0) - (a.z1 - a.z0));
-      files.push({ name: `ricochet_insertos_${color}.stl`, items: layoutPieces(its) });
+      files.push({ name: `rebote_insertos_${color}.stl`, items: layoutPieces(its) });
     }
     return files.map((f) => toFile(f.name, f.items));
   }
@@ -1116,7 +1119,7 @@
   function inlayFiles(pr, p) {
     const files = [], projects = [];
     for (const piece of buildModel(pr.board, p)) {
-      const pre = 'ricochet' + (piece.id ? `_${piece.id}` : '');
+      const pre = 'rebote' + (piece.id ? `_${piece.id}` : '');
       const parts = [];
       FILAMENTS.forEach((key, i) => {
         const its = piece.items.filter((it) => filamentOf(it) === key);
@@ -1212,7 +1215,7 @@
     ]);
   }
 
-  const robotStl = (p) => toFile('ricochet_robot.stl', robotItems(p));
+  const robotStl = (p) => toFile('rebote_robot.stl', robotItems(p));
 
   // ---------- ZIP (sin compresión) para entregar varios archivos en una sola descarga ----------
   const CRC_TABLE = (() => {
@@ -1303,7 +1306,7 @@
     const colorRGB = Object.entries(COLORS).map(([k, v]) => `    "${k}": ${tup(v.rgb)},`).join('\n');
 
     return `# -*- coding: utf-8 -*-
-# Macro generada por el Diseñador de tableros Ricochet Robots
+# Macro generada por el taller de tableros de Rebote
 # Uso: abre este archivo en FreeCAD (Archivo > Abrir) y pulsa "Ejecutar macro" (Ctrl+F6).
 # Crea un documento nuevo con el tablero como sólidos reales (exportable a STEP/STL/3MF).
 import FreeCAD as App
@@ -1358,7 +1361,7 @@ def prism(pts, z0, h):
     return Part.Face(Part.makePolygon(vs + [vs[0]])).extrude(App.Vector(0, 0, h))
 
 
-doc = App.newDocument("RicochetRobots")
+doc = App.newDocument("Rebote")
 
 
 def add(name, shape, rgb, dx=0.0, dy=0.0):
@@ -1427,8 +1430,459 @@ if App.GuiUp:
     import FreeCADGui
     FreeCADGui.activeDocument().activeView().viewIsometric()
     FreeCADGui.SendMsgToActiveView("ViewFit")
-App.Console.PrintMessage("Tablero Ricochet Robots generado.\\n")
+App.Console.PrintMessage("Tablero de Rebote generado.\\n")
 `;
+  }
+
+  // ---------- Partida (contracts/core-api.md) ----------
+  // Estado plano y serializable; las jugadas son acciones { type, … } que `apply` valida y aplica sobre una
+  // copia. El tiempo llega en la acción (`at`, en ms) y el azar como semilla: aquí no hay reloj ni azar.
+  // El solucionador no corre aquí: su resultado entra como la acción `solution`.
+  const GAME_VERSION = 1, PROTO = 2, MAX_PLAYERS = 6, MAX_BID = 99, BID_MS = 60000;
+  const FAIL_REASONS = ['gaveUp', 'outOfMoves', 'hostDecided', 'disconnected', 'absent'];
+  const LOG_WHY = ['covered', 'impossible', 'none', 'revealed', 'nobody'];
+  const NOTICES = ['covered-skip', 'covered-later', 'none-busy', 'unsolvable'];
+  const SOL_STATUS = ['solved', 'none', 'impossible', 'timeout'];
+  const DIR_NAMES = ['up', 'right', 'down', 'left'];
+  const isInt = (v) => Number.isInteger(v);
+  const intIn = (v, lo, hi) => (isInt(v) && v >= lo && v <= hi ? v : null);
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const cleanName = (s) => String(s ?? '').trim().slice(0, 20) || 'Sin nombre';
+
+  function shuffle(a, rnd) {
+    needRnd(rnd, 'shuffle');
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  // Orden de los objetivos para una semilla (el mismo que antes daba la interfaz).
+  const deckFor = (targets, seed) => shuffle(Object.keys(targets).sort(), seededRandom(seed + '/objetivos'));
+  const canReach = (t, name) => !!t && (t.color === 'multicolor' || t.color === name);
+  const plainBoard = (b) => clone({ n: b.n, ...serializeBoard(b) });
+
+  // El tablero de la partida va plano en el estado; para deslizar hace falta con Sets. Se reutiliza
+  // mientras el objeto plano sea el mismo (apply no lo copia: el tablero no cambia durante la partida).
+  const boardCache = new WeakMap();
+  function boardOf(g) {
+    let b = boardCache.get(g.board);
+    if (!b) { b = deserializeBoard(g.board.n, g.board); boardCache.set(g.board, b); }
+    return b;
+  }
+  const copyGame = (g) => { const c = clone({ ...g, board: null }); c.board = g.board; return c; };
+
+  // Robots válidos para el tablero: los cinco, dentro y sin repetirse. `free`: además, fuera de las casillas
+  // bloqueadas (para robots nuevos; al empezar se respetan los del tablero tal como estén).
+  function cleanRobots(b, o, free = false) {
+    if (!o || typeof o !== 'object') return null;
+    const out = {}, used = new Set();
+    for (const name of Object.keys(ROBOTS)) {
+      const p = o[name];
+      if (!Array.isArray(p) || intIn(p[0], 0, b.n - 1) == null || intIn(p[1], 0, b.n - 1) == null) return null;
+      const k = p[0] + ':' + p[1];
+      if (used.has(k) || (free && b.blocked.has(k))) return null;
+      used.add(k); out[name] = [p[0], p[1]];
+    }
+    return out;
+  }
+
+  const goalKey = (g) => (g && !g.over ? g.deck[g.i] || null : null);
+  const goalTarget = (g) => { const k = goalKey(g); return k ? boardOf(g).targets[k] || null : null; };
+  const optimal = (g) => (g && g.sol && g.sol.status === 'solved' ? g.sol.moves.length : null);
+  // Clasificación con varios: de más a menos fichas (empates en el orden de los jugadores); gana quien tenga
+  // más, si tiene al menos una.
+  function standings(g) {
+    const rank = g.players.map((_, pi) => ({ pi, n: g.scores[pi] })).sort((a, b) => b.n - a.n);
+    const top = rank.length ? rank[0].n : 0;
+    return { rank, top, winners: top > 0 ? rank.filter((x) => x.n === top).map((x) => x.pi) : [] };
+  }
+  const currentPlayer = (g) => (g && g.multi && g.phase === 'demo' && g.turn < g.order.length ? g.order[g.turn] : null);
+
+  // ¿Se puede mover un robot ahora? `by`: quien mueve (con varios, solo quien demuestra; sin `by`, quien sea).
+  function canMove(g, by) {
+    if (!g || g.over) return false;
+    if (g.explore || g.playing) return true;
+    if (g.solved) return false;
+    if (!g.multi) return true;
+    if (g.phase !== 'demo') return false;
+    const cur = currentPlayer(g);
+    if (cur == null || (by != null && by !== cur)) return false;
+    return g.moves < g.bids[cur].n; // agotó su apuesta: espera el fallo
+  }
+  function canUndo(g, by) {
+    if (!g || g.over || g.playing || !g.hist.length) return false;
+    if (g.explore) return true;
+    if (g.solved || (g.multi && g.phase !== 'demo')) return false;
+    return !g.multi || by == null || by === currentPlayer(g);
+  }
+
+  function goalCovered(g, b, k) {
+    const t = b.targets[k]; if (!t) return false;
+    return Object.keys(g.robots).some((n) => canReach(t, n) && g.robots[n][0] + ':' + g.robots[n][1] === k);
+  }
+  // Empieza el objetivo g.deck[g.i]. Como en el juego de mesa: si su robot ya está encima, ese objetivo se
+  // deja para después; si todos los que quedan lo están, se salta.
+  function startRound(g, b) {
+    if (goalCovered(g, b, g.deck[g.i])) {
+      const k0 = g.deck[g.i];
+      let tries = g.deck.length - g.i - 1;
+      while (tries-- > 0 && goalCovered(g, b, g.deck[g.i])) g.deck.push(g.deck.splice(g.i, 1)[0]);
+      if (goalCovered(g, b, g.deck[g.i])) {
+        const k = g.deck[g.i];
+        g.log.push({ k, moves: null, why: 'covered' });
+        g.notice = { code: 'covered-skip', k };
+        nextRound(g, b, false); return;
+      }
+      g.notice = { code: 'covered-later', k: k0 };
+    }
+    g.solved = false; g.explore = null; g.moves = 0; g.start = clone(g.robots);
+    g.sol = null; g.revealed = false; g.playing = false; g.replay = null; g.hist = [];
+    if (g.multi) { g.phase = 'bid'; g.bids = {}; g.timerEnd = null; g.order = []; g.turn = 0; g.failed = []; g.winner = null; }
+    g.round++;
+    g.stepAt = g.roundAt = g.now;
+  }
+  function stopExplore(g) {
+    if (!g.explore) return;
+    g.robots = g.explore.after; g.moves = g.explore.moves; g.hist = []; g.explore = null;
+  }
+  function nextRound(g, b, skipped) {
+    stopExplore(g);
+    if (skipped && !g.solved) g.log.push({ k: g.deck[g.i], moves: null });
+    if (skipped) g.notice = null;
+    g.i++;
+    if (g.i >= g.deck.length) { g.over = true; return; }
+    startRound(g, b);
+  }
+  function checkGoal(g, b, name) {
+    const k = goalKey(g), t = k && b.targets[k];
+    const here = g.robots[name][0] + ':' + g.robots[name][1] === k;
+    if (g.explore && !g.playing && canReach(t, name) && here) g.explore.found = g.moves;
+    if (g.solved || !canReach(t, name) || !here) return;
+    g.solved = true; g.myMoves = g.moves; g.think = Math.round(g.now - g.roundAt);
+    const opt = optimal(g);
+    if (g.multi && !g.revealed) {
+      const pi = g.order[g.turn];
+      g.winner = pi; g.scores[pi]++; g.phase = 'done';
+      g.log.push({ k, by: pi, moves: g.moves, bid: g.bids[pi].n, opt, ms: g.bids[pi].ms });
+      return;
+    }
+    g.log.push(g.revealed ? { k, moves: null, why: 'revealed', opt } : { k, robot: name, moves: g.moves, opt, ms: g.think });
+  }
+  // En línea, a quien le toca demostrar y no está en la sala pierde el turno; si no queda nadie, nadie lo logró.
+  function skipAbsent(g, present) {
+    if (g.net && Array.isArray(present)) {
+      const here = new Set(present.map(String));
+      while (g.turn < g.order.length && !here.has(String(g.players[g.order[g.turn]].peer))) {
+        g.failed.push(g.order[g.turn]);
+        g.lastFail = { pi: g.order[g.turn], why: 'absent' };
+        g.turn++;
+      }
+    }
+    if (g.turn >= g.order.length) {
+      g.phase = 'done'; g.solved = true; g.winner = null;
+      g.log.push({ k: g.deck[g.i], moves: null, why: 'nobody' });
+    }
+  }
+  // Demuestra primero la apuesta más baja; si empatan, la más antigua (s: orden en que se hicieron las apuestas).
+  function startDemo(g, b, present) {
+    g.order = Object.keys(g.bids).map(Number).sort((x, y) => g.bids[x].n - g.bids[y].n || g.bids[x].s - g.bids[y].s);
+    g.phase = 'demo'; g.turn = 0; g.stepAt = g.now;
+    g.robots = clone(g.start); g.moves = 0; g.hist = [];
+    skipAbsent(g, present);
+  }
+  // ¿La solución lleva un robot válido al objetivo desde la posición inicial de la ronda?
+  function solutionReaches(g, b, moves) {
+    const k = goalKey(g), t = b.targets[k];
+    let robots = clone(g.start), last = null;
+    for (const m of moves) { robots[m.robot] = slide(b, robots, m.robot, m.dir); last = m.robot; }
+    return !!last && canReach(t, last) && robots[last].join(':') === k;
+  }
+
+  // config: { board (plano: {n, walls, targets, blocked, mirrors}), robots, players: [{name, peer}] | null,
+  //           net, bidMs, maxDepth, deck, i, at, id }. Devuelve null si el tablero no tiene objetivos.
+  function newGame(seed, config = {}) {
+    const raw = config.board || {};
+    const b = deserializeBoard(evenSize(raw.n), raw);
+    const keys = Object.keys(b.targets);
+    if (!keys.length) return null;
+    const deck = Array.isArray(config.deck) ? [...new Set([...config.deck.filter((k) => b.targets[k]), ...keys.sort()])] : deckFor(b.targets, seed);
+    const players = Array.isArray(config.players) && config.players.length
+      ? config.players.slice(0, MAX_PLAYERS).map((p) => ({ name: cleanName(p && p.name), peer: p && p.peer != null ? String(p.peer).slice(0, 64) : null })) : null;
+    const at = Number.isFinite(config.at) ? config.at : 0;
+    const robots = cleanRobots(b, config.robots) || randomRobots(b, seededRandom(seed + '/robots'));
+    const g = {
+      v: GAME_VERSION, id: isInt(config.id) ? config.id : 0, seed: String(seed ?? ''), board: plainBoard(b),
+      deck, i: intIn(config.i, 0, deck.length - 1) ?? 0, round: 0, over: false,
+      multi: !!players, net: !!(players && config.net), players, scores: players ? players.map(() => 0) : null,
+      bidMs: intIn(config.bidMs, 1000, 600000) ?? BID_MS, maxDepth: intIn(config.maxDepth, 1, 40) ?? 12,
+      robots, start: clone(robots), moves: 0, hist: [], solved: false, myMoves: null, think: null,
+      revealed: false, playing: false, replay: null, sol: null, explore: null, notice: null, log: [], trail: null,
+      now: at, roundAt: at, stepAt: at,
+      phase: null, bids: {}, timerEnd: null, order: [], turn: 0, failed: [], winner: null, lastFail: null,
+    };
+    startRound(g, b);
+    return g;
+  }
+
+  const E = (code) => ({ ok: false, error: { code } });
+  // Aplica una acción. Devuelve { ok: true, game, events } con un estado nuevo, o { ok: false, error }
+  // sin tocar el estado recibido.
+  function apply(state, a) {
+    if (!state || !a || typeof a !== 'object' || typeof a.type !== 'string') return E('bad-action');
+    const g = copyGame(state), b = boardOf(g), events = [];
+    if (Number.isFinite(a.at)) g.now = a.at;
+    const by = a.by == null ? null : a.by;
+    if (by != null && (!g.multi || intIn(by, 0, g.players.length - 1) == null)) return E('bad-player');
+    const demoTurn = () => g.multi && g.phase === 'demo' && !g.explore && !g.playing;
+    if (g.over && a.type !== 'seat') return E('game-over');
+    switch (a.type) {
+      case 'move': {
+        if (!ROBOTS[a.robot] || !DIR_NAMES.includes(a.dir)) return E('bad-action');
+        if (demoTurn() && by == null) return E('bad-player');
+        if (!canMove(g, by)) return E(g.multi && g.phase === 'demo' && by !== currentPlayer(g) ? 'not-your-turn' : 'locked');
+        const path = slidePath(b, g.robots, a.robot, a.dir), to = path[path.length - 1];
+        if (to[0] === g.robots[a.robot][0] && to[1] === g.robots[a.robot][1]) return E('no-move');
+        const exploring = !!g.explore;
+        if (exploring ? !g.playing : !g.solved) g.hist.push(clone(g.robots));
+        g.robots[a.robot] = to; g.moves++;
+        if (!exploring) g.trail = { id: (g.trail ? g.trail.id : 0) + 1, name: a.robot, path };
+        events.push({ type: 'move', robot: a.robot, path });
+        checkGoal(g, b, a.robot);
+        if (g.solved) events.push({ type: 'solved' });
+        break;
+      }
+      case 'undo': {
+        if (demoTurn() && by == null) return E('bad-player');
+        if (!canUndo(g, by)) return E('locked');
+        const was = g.robots;
+        g.robots = g.hist.pop(); g.moves = Math.max(0, g.moves - 1);
+        const moved = Object.keys(g.robots).filter((n) => was[n].join() !== g.robots[n].join());
+        if (moved.length === 1) {
+          const name = moved[0];
+          for (const dir of ['up', 'down', 'left', 'right']) {
+            const path = slidePath(b, g.robots, name, dir);
+            if (path[path.length - 1].join() !== was[name].join()) continue;
+            path.reverse();
+            events.push({ type: 'move', robot: name, path });
+            if (!g.explore) g.trail = { id: (g.trail ? g.trail.id : 0) + 1, name, path };
+            break;
+          }
+        }
+        break;
+      }
+      case 'solution': {
+        const r = a.res;
+        if (a.round !== g.round || g.sol) return E('stale');
+        if (!r || !SOL_STATUS.includes(r.status)) return E('bad-action');
+        const sol = { status: r.status };
+        if (r.status === 'solved') {
+          if (!Array.isArray(r.moves) || !r.moves.length || r.moves.length > 99 || !r.moves.every((m) => m && ROBOTS[m.robot] && DIR_NAMES.includes(m.dir))) return E('bad-action');
+          sol.moves = r.moves.map((m) => ({ robot: m.robot, dir: m.dir }));
+          if (!solutionReaches(g, b, sol.moves)) return E('bad-solution');
+        } else sol.depth = intIn(r.depth, 0, 99) ?? 0;
+        g.sol = sol;
+        const busy = g.multi && (g.phase !== 'bid' || Object.keys(g.bids).length);
+        if (r.status === 'none' && busy) g.notice = { code: 'none-busy' };
+        else if (r.status === 'impossible' || r.status === 'none') {
+          const k = goalKey(g);
+          g.log.push({ k, moves: null, why: r.status });
+          g.notice = { code: 'unsolvable', k };
+          nextRound(g, b, false);
+          events.push({ type: 'skipped', k });
+        }
+        break;
+      }
+      case 'reveal':
+        if (g.multi || g.playing || g.solved || optimal(g) == null) return E('locked');
+        g.revealed = true; g.playing = true; g.notice = null;
+        g.robots = clone(g.start); g.moves = 0;
+        break;
+      case 'replay':
+        if (g.playing || !g.solved || g.revealed || optimal(g) == null) return E('locked');
+        g.playing = true; g.notice = null; g.replay = { after: clone(g.robots), moves: g.moves };
+        g.robots = clone(g.start); g.moves = 0;
+        break;
+      case 'playEnd':
+        if (!g.playing) return E('locked');
+        g.playing = false;
+        if (g.replay) { g.robots = g.replay.after; g.moves = g.replay.moves; g.replay = null; }
+        break;
+      case 'explore':
+        if (!g.solved || g.playing || g.explore) return E('locked');
+        g.explore = { after: clone(g.robots), moves: g.moves, found: null };
+        g.robots = clone(g.start); g.moves = 0; g.hist = [];
+        break;
+      case 'stopExplore':
+        if (!g.explore || g.playing) return E('locked');
+        stopExplore(g);
+        break;
+      case 'retry':
+        if (g.playing || (g.solved && !g.explore) || (g.multi && !g.explore)) return E('locked');
+        g.robots = clone(g.start); g.moves = 0; g.hist = [];
+        break;
+      case 'next':
+        if (g.playing || (g.multi && g.phase === 'demo')) return E('locked');
+        nextRound(g, b, true);
+        break;
+      case 'end':
+        if (g.playing) return E('locked');
+        stopExplore(g);
+        g.over = true;
+        break;
+      case 'reposition': {
+        if (g.playing || (g.multi && (g.phase !== 'bid' || g.timerEnd))) return E('locked');
+        const robots = cleanRobots(b, a.robots, true);
+        if (!robots) return E('bad-action');
+        g.robots = robots; g.moves = 0;
+        startRound(g, b);
+        break;
+      }
+      case 'bid': {
+        if (!g.multi || g.phase !== 'bid') return E('wrong-phase');
+        if (by == null) return E('bad-player');
+        const n = Math.round(Number(a.n));
+        if (!(n >= 1 && n <= MAX_BID)) return E('bad-bid');
+        const cur = g.bids[by];
+        if (cur && n >= cur.n) return E('bid-not-lower'); // solo se puede bajar la apuesta
+        g.bids[by] = { n, t: g.now, ms: Math.round(g.now - g.roundAt), s: 1 + Object.values(g.bids).reduce((m, x) => Math.max(m, x.s || 0), 0) };
+        if (!g.timerEnd) g.timerEnd = g.now + g.bidMs;
+        break;
+      }
+      case 'endBids': case 'timeUp':
+        if (!g.multi || g.phase !== 'bid') return E('wrong-phase');
+        if (!Object.keys(g.bids).length) return E('no-bids');
+        if (a.type === 'timeUp' && !(g.timerEnd && g.now >= g.timerEnd)) return E('too-soon');
+        startDemo(g, b, a.present);
+        break;
+      case 'fail': {
+        if (!g.multi || g.phase !== 'demo' || g.solved) return E('wrong-phase');
+        const turn = a.turn == null ? g.turn : a.turn;
+        if (turn !== g.turn) return E('stale'); // ese turno ya terminó
+        if (!FAIL_REASONS.includes(a.reason)) return E('bad-action');
+        const cur = currentPlayer(g);
+        if (by != null && by !== cur) return E('not-your-turn');
+        if (a.reason === 'outOfMoves' && g.moves < g.bids[cur].n) return E('too-soon');
+        g.failed.push(cur);
+        g.lastFail = { pi: cur, why: a.reason };
+        g.robots = clone(g.start); g.moves = 0; g.hist = [];
+        g.turn++; g.stepAt = g.now;
+        skipAbsent(g, a.present);
+        break;
+      }
+      case 'seat': { // en línea: quien vuelve recupera su lugar por nombre; quien llega nuevo se suma al final
+        if (!g.net || g.over) return E('wrong-phase');
+        if (!Array.isArray(a.present)) return E('bad-action');
+        const present = a.present.filter((p) => p && p.peer != null).map((p) => ({ peer: String(p.peer).slice(0, 64), name: cleanName(p.name) }));
+        const here = new Set(present.map((p) => p.peer));
+        for (const p of present) {
+          if (g.players.some((x) => x.peer === p.peer)) continue;
+          const seat = g.players.find((x) => x.name === p.name && !here.has(x.peer));
+          if (seat) { seat.peer = p.peer; events.push({ type: 'seat', name: p.name }); }
+          else if (g.players.length < MAX_PLAYERS) {
+            g.players.push({ name: p.name, peer: p.peer }); g.scores.push(0);
+            events.push({ type: 'join', name: p.name });
+          }
+        }
+        break;
+      }
+      default: return E('bad-action');
+    }
+    return { ok: true, game: g, events };
+  }
+  const validate = (g, a) => { const r = apply(g, a); return r.ok ? null : r.error; };
+
+  // ---------- Red (contracts/net-protocol.md) ----------
+  // Lo que el anfitrión manda: su estado sin el tablero (va aparte) y sin lo que solo ve él (explorar,
+  // reproducir la solución en su pantalla).
+  function netView(g) {
+    const v = copyGame(g);
+    delete v.board;
+    if (v.explore) { v.robots = v.explore.after; v.moves = v.explore.moves; v.explore = null; }
+    v.playing = false; v.replay = null;
+    return v;
+  }
+  function hostStateMsg(g, seq, now) {
+    return { proto: PROTO, seq, now, game: netView(g) };
+  }
+  // Estado de partida que llega de fuera: se reconstruye campo por campo con tipos y rangos.
+  // Devuelve null si no sirve (o si el tablero del anfitrión aún no llegó).
+  function sanitizeGame(o, boardPlain, offset = 0) {
+    if (!o || typeof o !== 'object' || !boardPlain) return null;
+    const b = deserializeBoard(evenSize(boardPlain.n), boardPlain), N = b.n;
+    if (!Array.isArray(o.deck) || !o.deck.length || o.deck.length > 400) return null;
+    const deck = [...new Set(o.deck.map(String).filter((k) => b.targets[k]))];
+    if (deck.length !== o.deck.length) return null;
+    if (!Array.isArray(o.players) || !o.players.length) return null;
+    const players = o.players.slice(0, MAX_PLAYERS).map((p) => ({ name: cleanName(p && p.name), peer: p && p.peer != null ? String(p.peer).slice(0, 64) : null }));
+    const np = players.length, idx = (v) => intIn(v, 0, np - 1);
+    const cell = (p) => Array.isArray(p) && intIn(p[0], 0, N - 1) != null && intIn(p[1], 0, N - 1) != null;
+    const robotsOf = (r) => { if (!r || typeof r !== 'object') return null; const out = {}; for (const k of Object.keys(ROBOTS)) { if (!cell(r[k])) return null; out[k] = [r[k][0], r[k][1]]; } return out; };
+    const robots = robotsOf(o.robots); if (!robots) return null;
+    const time = (v) => (Number.isFinite(v) && Math.abs(v) < 1e15 ? v + offset : null);
+    const bids = {};
+    for (const [k, v] of Object.entries(o.bids && typeof o.bids === 'object' ? o.bids : {}))
+      if (idx(+k) != null && v && intIn(v.n, 1, MAX_BID) != null) bids[+k] = { n: v.n, t: time(v.t) ?? 0, ms: intIn(v.ms, 0, 864e5), s: intIn(v.s, 0, 1e6) ?? 0 };
+    let sol = null;
+    if (o.sol && typeof o.sol === 'object' && SOL_STATUS.includes(o.sol.status)) {
+      sol = { status: o.sol.status };
+      if (o.sol.status === 'solved') {
+        sol.moves = (Array.isArray(o.sol.moves) ? o.sol.moves : []).slice(0, 99).filter((m) => m && ROBOTS[m.robot] && DIR_NAMES.includes(m.dir)).map((m) => ({ robot: m.robot, dir: m.dir }));
+        if (!sol.moves.length) sol = null;
+      } else sol.depth = intIn(o.sol.depth, 0, 99) ?? 0;
+    }
+    const keyOk = (k) => typeof k === 'string' && !!b.targets[k];
+    const notice = o.notice && NOTICES.includes(o.notice.code) ? { code: o.notice.code, ...(keyOk(o.notice.k) ? { k: o.notice.k } : {}) } : null;
+    const log = (Array.isArray(o.log) ? o.log : []).slice(0, 400).filter((e) => e && keyOk(e.k)).map((e) => {
+      const out = { k: e.k, moves: intIn(e.moves, 0, 999) };
+      if (idx(e.by) != null) out.by = e.by;
+      if (ROBOTS[e.robot]) out.robot = e.robot;
+      for (const f of ['bid', 'opt']) if (intIn(e[f], 0, 99) != null) out[f] = e[f];
+      if (intIn(e.ms, 0, 864e5) != null) out.ms = e.ms;
+      if (LOG_WHY.includes(e.why)) out.why = e.why;
+      return out;
+    });
+    const hist = (Array.isArray(o.hist) ? o.hist : []).slice(-999).map(robotsOf).filter(Boolean);
+    const i = intIn(o.i, 0, deck.length) ?? 0;
+    const trail = o.trail && intIn(o.trail.id, 0, 1e9) != null && ROBOTS[o.trail.name] && Array.isArray(o.trail.path)
+      ? { id: o.trail.id, name: o.trail.name, path: o.trail.path.slice(0, 4 * N * N).filter(cell).map((p) => [p[0], p[1]]) } : null;
+    const lastFail = o.lastFail && idx(o.lastFail.pi) != null && FAIL_REASONS.includes(o.lastFail.why) ? { pi: o.lastFail.pi, why: o.lastFail.why } : null;
+    const now = time(o.now) ?? 0;
+    return {
+      v: GAME_VERSION, id: intIn(o.id, 0, Number.MAX_SAFE_INTEGER) ?? 0, seed: String(o.seed ?? '').slice(0, 40), board: plainBoard(b),
+      deck, i, round: intIn(o.round, 0, 1e9) ?? 0, over: !!o.over || i >= deck.length,
+      multi: true, net: true, players, scores: players.map((_, j) => intIn(o.scores && o.scores[j], 0, 999) ?? 0),
+      bidMs: intIn(o.bidMs, 1000, 600000) ?? BID_MS, maxDepth: intIn(o.maxDepth, 1, 40) ?? 12,
+      robots, start: robotsOf(o.start) || clone(robots), moves: intIn(o.moves, 0, 999) ?? 0, hist,
+      solved: !!o.solved, myMoves: intIn(o.myMoves, 0, 999), think: intIn(o.think, 0, 864e5),
+      revealed: false, playing: false, replay: null, sol, explore: null, notice, log, trail,
+      now, roundAt: time(o.roundAt) ?? now, stepAt: time(o.stepAt) ?? now,
+      phase: ['bid', 'demo', 'done'].includes(o.phase) ? o.phase : 'bid', bids,
+      timerEnd: time(o.timerEnd), order: (Array.isArray(o.order) ? o.order : []).map(idx).filter((v) => v != null),
+      turn: intIn(o.turn, 0, np) ?? 0, failed: (Array.isArray(o.failed) ? o.failed : []).map(idx).filter((v) => v != null),
+      winner: idx(o.winner), lastFail,
+    };
+  }
+  // Mensaje de estado del anfitrión. `localNow`: el reloj del invitado, para pasar los tiempos a su reloj.
+  // Nunca lanza: { ok: true, game } | { ok: true, lobby } | { ok: true, closed } | { ok: false, code: 'proto' | 'bad-message' }.
+  function parseHostState(msg, boardPlain, localNow) {
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return { ok: false, code: 'bad-message' };
+    if (msg.proto !== PROTO) return { ok: false, code: 'proto', proto: msg.proto ?? null };
+    if (msg.closed) return { ok: true, closed: true };
+    if (msg.lobby) return { ok: true, lobby: true };
+    if (!Number.isFinite(msg.now)) return { ok: false, code: 'bad-message' };
+    try {
+      const game = sanitizeGame(msg.game, boardPlain, Number.isFinite(localNow) ? localNow - msg.now : 0);
+      return game ? { ok: true, game, seq: intIn(msg.seq, 0, 1e12) ?? 0 } : { ok: false, code: 'bad-message' };
+    } catch { return { ok: false, code: 'bad-message' }; }
+  }
+  // Lo que manda un invitado al anfitrión (temas 'bid' y 'act'). Nunca lanza. El anfitrión añade `by`.
+  function parseIntent(topic, msg) {
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return { ok: false, code: 'bad-message' };
+    if (msg.proto !== PROTO) return { ok: false, code: 'proto' };
+    if (topic === 'bid') return typeof msg.n === 'number' && Number.isFinite(msg.n) ? { ok: true, action: { type: 'bid', n: msg.n } } : { ok: false, code: 'bad-message' };
+    if (topic !== 'act') return { ok: false, code: 'bad-message' };
+    if (msg.a === 'move') return ROBOTS[msg.robot] && DIR_NAMES.includes(msg.dir) ? { ok: true, action: { type: 'move', robot: msg.robot, dir: msg.dir } } : { ok: false, code: 'bad-message' };
+    if (msg.a === 'undo') return { ok: true, action: { type: 'undo' } };
+    if (msg.a === 'fail') return { ok: true, action: { type: 'fail', reason: 'gaveUp' } };
+    return { ok: false, code: 'bad-message' };
   }
 
   const api = {
@@ -1438,6 +1892,8 @@ App.Console.PrintMessage("Tablero Ricochet Robots generado.\\n")
     hKey, vKey, isOuter, hasWall, allWallEdges, shapeUnit, markIsDot, edgeM,
     buildItems, buildModel, robotItems, itemTris, trisOf, triangulate,
     stlBinary, stlFiles, robotStl, freecadMacro, isSplit, zip, colorChangePlan, surfaceZ, isInlay, usesInserts, filamentOf, FILAMENTS, FILAMENT_NAMES, threeMf,
+    GAME_VERSION, PROTO, MAX_PLAYERS, FAIL_REASONS, shuffle, deckFor, plainBoard, newGame, apply, validate, canMove, canUndo,
+    goalKey, goalTarget, optimal, currentPlayer, standings, canReach, netView, hostStateMsg, sanitizeGame, parseHostState, parseIntent,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.RRCore = api;

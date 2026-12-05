@@ -38,3 +38,19 @@ test('el .zip empieza con la firma PK y la macro de FreeCAD es texto de Python',
   const macro = C.freecadMacro(pr, p);
   assert.match(macro, /import FreeCAD/);
 });
+
+test('ninguna exportación usa el nombre de un juego comercial (User Story 3)', () => {
+  const pr = project(), bad = /ricochet/i;
+  for (const p of [{ ...C.DEFAULT_PARAMS }, { ...C.DEFAULT_PARAMS, colorMode: 'relief' }, { ...C.DEFAULT_PARAMS, colorMode: 'inserts' }]) {
+    for (const f of C.stlFiles(pr, p)) {
+      assert.ok(!bad.test(f.name), f.name);
+      const bytes = Buffer.from(f.buffer.buffer || f.buffer);
+      assert.ok(!bad.test(bytes.toString('latin1')), 'contenido de ' + f.name);
+    }
+  }
+  const robot = C.robotStl(C.DEFAULT_PARAMS);
+  assert.ok(!bad.test(robot.name) && !bad.test(Buffer.from(robot.buffer.buffer || robot.buffer).toString('latin1')));
+  assert.ok(!bad.test(C.freecadMacro(pr, C.DEFAULT_PARAMS)));
+  const fs = require('node:fs'), path = require('node:path');
+  for (const f of ['core.js', 'index.html', 'photo.js']) assert.ok(!bad.test(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')), f);
+});

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prueba de humo en Chromium sin interfaz: juega tres objetivos en solitario y tres entre dos jugadores
-# (con apuestas, una demostración fallida y una exitosa), y falla si la página no marca
+# (con apuestas, una demostración fallida y una exitosa) y una en línea simulada (anfitrión e invitado en
+# la misma página, con reconexión), y falla si la página no marca
 # data-humo="ok" con data-errores="0".
 set -u
 cd "$(dirname "$0")/.."
@@ -25,4 +26,5 @@ run() {
 }
 run solo 60000
 run varios 60000
+run red 120000
 exit $fail

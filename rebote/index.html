@@ -423,13 +423,18 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
   };
 
+  // ---------- Azar ----------
+  // El núcleo no tiene azar propio: la interfaz elige una semilla nueva y le pasa su generador.
+  const newSeed = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from({ length: 6 }, () => L[Math.floor(Math.random() * L.length)]).join(''); };
+  const freshRnd = () => C.seededRandom(newSeed());
+
   // ---------- Estado ----------
   let pr = null, params;
   try {
     const saved = store.get(LS_PROJECT) || store.get(LS_OLD);
     if (saved) pr = C.deserializeProject(JSON.parse(saved));
   } catch { pr = null; }
-  if (!pr) pr = C.newProject(16);
+  if (!pr) pr = C.newProject(16, freshRnd());
   try {
     const saved = store.get(LS_PARAMS);
     if (saved) params = { ...C.DEFAULT_PARAMS, ...JSON.parse(saved) };
@@ -747,45 +752,92 @@
   let trails = [];
   // Con varios jugadores (o en línea) los robots solo se mueven en la demostración.
   const lobbyLock = () => ui.mode === 'play' && !ui.game && ui.pmode !== 'solo';
+  // Quién decide si se puede mover es el núcleo; aquí solo se elige a nombre de quién se pregunta.
   function robotsLocked() {
     const g = ui.game;
     if (lobbyLock()) return true;
-    if (g && g.explore) return false;
-    if (g && !g.over && g.solved && !g.playing) return true; // ya resuelto: solo se mueve al explorar
-    if (!g || !g.multi || g.playing) return false;
-    if (g.phase !== 'demo' || g.solved) return true;
-    return !!(g.net && !netMyTurn());
+    if (!g) return false;
+    if (g.over) return !!g.multi;
+    if (g.net && !g.explore && !g.playing && g.phase === 'demo') return !netMyTurn() || !C.canMove(g, mySeat());
+    return !C.canMove(g);
   }
+  // A nombre de quién va un movimiento o un «deshacer»: con varios en un dispositivo, de quien demuestra.
+  const actor = (g) => (g.multi && g.phase === 'demo' && !g.explore && !g.playing ? (g.net ? mySeat() : C.currentPlayer(g)) : undefined);
   function moveRobot(dir) {
     const name = ui.robot; if (!pr.robots[name]) return;
-    const gm = ui.game;
+    const g = ui.game;
     if (lobbyLock()) return; // con varios jugadores, nadie mueve hasta que empiece la partida
-    const exploring = !!(gm && gm.explore);
-    if (gm && !gm.over && gm.solved && !gm.playing && !exploring) return;
-    if (gm && gm.multi && !gm.playing && !exploring && gm.phase !== 'demo') return; // en las apuestas nadie toca los robots
-    if (gm && gm.net && !gm.playing && !exploring && !ui.netRemote) {
-      // En línea mueve solo quien demuestra: los demás envían su movimiento al anfitrión, que lo aplica.
+    if (!g || (g.over && !g.multi)) { freeMove(name, dir); return; }
+    if (g.net && !g.playing && !g.explore) {
+      // En línea mueve solo quien demuestra: los invitados envían su movimiento al anfitrión, que lo valida.
       if (!netMyTurn()) return;
-      if (ui.net.role === 'client') { ui.net.conn.emit('act', { a: 'move', robot: name, dir }); return; }
+      if (ui.net.role === 'client') { netSendIntent('act', { a: 'move', robot: name, dir }); return; }
     }
+    act({ type: 'move', robot: name, dir, by: actor(g) });
+  }
+  // Sin partida (o ya terminada en solitario) los robots se mueven libres, con el contador de movimientos.
+  function freeMove(name, dir) {
     const path = C.slidePath(pr.board, pr.robots, name, dir), to = path[path.length - 1];
     if (to[0] === pr.robots[name][0] && to[1] === pr.robots[name][1]) return;
     trails.push({ name, path, t: performance.now() });
-    if (!exploring) ui.lastTrail = { id: (ui.lastTrail ? ui.lastTrail.id : 0) + 1, name, path };
-    if (gm && (exploring ? !gm.playing : !gm.solved)) gm.hist.push(JSON.stringify(pr.robots));
     if (!ui.start) ui.start = JSON.stringify(pr.robots);
     checkpoint();
     pr.robots[name] = to;
     ui.moves++;
-    checkGoal(name);
-    if (gm && gm.multi && gm.phase === 'demo' && !gm.playing && !gm.solved && ui.moves >= gm.bids[gm.order[gm.turn]].n) {
-      syncPalette(); changed();
-      const turn = gm.turn;
-      setTimeout(() => { if (ui.game === gm && ui.moves >= gm.bids[gm.order[turn]].n) failDemo('se quedó sin movimientos', turn); }, 450);
-      return;
-    }
     syncPalette(); changed();
   }
+
+  // ---------- Partida: la interfaz aplica acciones del núcleo (core.js) y dibuja el resultado ----------
+  const now = () => Date.now();
+  const pcolor = (i) => PLAYER_COLORS[i % PLAYER_COLORS.length];
+  const netClient = () => !!(ui.net && ui.net.role === 'client');
+  const herePeers = () => (ui.net ? ui.net.conn.peers().map((p) => p.peer) : []);
+  const NEEDS_PRESENT = new Set(['endBids', 'timeUp', 'fail']);
+  // Aplica una acción a la partida en curso. Devuelve false si el núcleo la rechaza (y nada cambia).
+  function act(a) {
+    const prev = ui.game; if (!prev) return false;
+    const action = { at: now(), ...a };
+    if (prev.net && ui.net && ui.net.role === 'host' && NEEDS_PRESENT.has(a.type) && !a.present) action.present = herePeers();
+    const r = C.apply(prev, action);
+    if (!r.ok) return false;
+    if (a.type === 'move') checkpoint();
+    ui.game = r.game;
+    for (const ev of r.events) if (ev.type === 'move') trails.push({ name: ev.robot, path: ev.path, t: performance.now() });
+    gameSynced(prev, a.type);
+    return true;
+  }
+  // Pone la pantalla al día con ui.game (después de una acción o de un estado que llega del anfitrión).
+  function gameSynced(prev, type) {
+    const g = ui.game; if (!g) return;
+    pr.robots = JSON.parse(JSON.stringify(g.robots)); ui.moves = g.moves; ui.start = JSON.stringify(g.start);
+    // Robot del objetivo elegido al empezar una ronda, una demostración o al explorar.
+    const fresh = !prev || prev.id !== g.id || prev.round !== g.round || (prev.phase !== 'demo' && g.phase === 'demo') || (!prev.explore && g.explore);
+    if (fresh && !g.over) { const t = goalTarget(); if (t && t.color !== 'multicolor' && pr.robots[t.color]) ui.robot = t.color; }
+    ensureSolver();
+    // Quien demuestra y agota su apuesta sin llegar falla, un momento después (para que se vea el último movimiento).
+    if (type === 'move' && !netClient() && g.multi && g.phase === 'demo' && !g.solved && !g.playing && !C.canMove(g)) {
+      const { id, round, turn } = g;
+      setTimeout(() => { const x = ui.game; if (x && x.id === id && x.round === round && x.turn === turn) act({ type: 'fail', reason: 'outOfMoves', turn }); }, 450);
+    }
+    renderBids(); syncPalette(); changed(); renderGame();
+  }
+  // El solucionador corre en el Worker; su resultado entra al núcleo como la acción `solution`.
+  function ensureSolver() {
+    const g = ui.game;
+    if (!g || g.over || g.sol || (g.net && netClient())) return;
+    const key = g.id + ':' + g.round;
+    if (ui.solving === key) return;
+    ui.solving = key;
+    Solver.cancel();
+    const { id, round } = g;
+    Solver.run(C.solverSpec(pr.board, g.start, C.goalKey(g), { maxDepth: g.maxDepth, maxNodes: 1e7 })).then((res) => {
+      if (ui.solving === key) ui.solving = null;
+      if (!ui.game || ui.game.id !== id || res.status === 'cancelled') return;
+      act({ type: 'solution', round, res: { status: res.status, moves: res.moves, depth: res.depth } });
+    });
+  }
+  let gameSeq = 0;
+  const nextGameId = () => Date.now() * 10 + (gameSeq++ % 10);
 
   // ---------- Solucionador (en un Web Worker para no congelar la página; si no se puede, en el hilo principal) ----------
   const Solver = (() => {
@@ -844,10 +896,8 @@
   const ROBOT_NAMES = { rojo: 'rojo', verde: 'verde', azul: 'azul', amarillo: 'amarillo', plata: 'plateado' };
   const SHAPE_NAMES = { circulo: 'círculo', triangulo: 'triángulo', cuadrado: 'cuadrado', hexagono: 'hexágono', estrella: 'estrella', vortice: 'vórtice' };
   const COLOR_ADJ = { rojo: 'rojo', verde: 'verde', azul: 'azul', amarillo: 'amarillo', multicolor: 'multicolor' };
-  function shuffle(a, rnd = Math.random) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-  const goalKey = () => ui.game && !ui.game.over && ui.game.deck[ui.game.i];
-  const goalTarget = () => goalKey() && pr.board.targets[goalKey()];
-  const canReach = (t, name) => t.color === 'multicolor' || t.color === name;
+  const goalKey = () => C.goalKey(ui.game);
+  const goalTarget = () => { const k = goalKey(); return k ? pr.board.targets[k] || null : null; };
 
   // ---------- Semilla y código para compartir ----------
   // La semilla da el mismo tablero, robots y orden de objetivos. El código (en el enlace, ?t=rr1.…) lleva además
@@ -855,7 +905,6 @@
   // curso, orden de los objetivos y cuál toca. La dirección de la página lleva siempre el código de ahora.
   const boardSig = () => JSON.stringify(C.serializeProject(pr).board);
   const cleanSeed = (s) => String(s ?? '').trim().toUpperCase().slice(0, 40);
-  const newSeed = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from({ length: 6 }, () => L[Math.floor(Math.random() * L.length)]).join(''); };
   function urlWith(code) {
     const u = new URL(location.href);
     u.searchParams.delete('t');
@@ -867,7 +916,7 @@
     const g = ui.game, live = g && !g.over;
     return C.encodeState({
       board: pr.board,
-      robots: live && ui.start ? JSON.parse(ui.start) : pr.robots,
+      robots: live ? g.start : pr.robots,
       deck: live ? g.deck : null,
       i: live ? g.i : 0,
     });
@@ -893,7 +942,7 @@
     text = cleanSeed(text); if (!text) return false;
     checkpoint();
     n = C.evenSize(n);
-    if (n !== pr.n) { C.setSize(pr, n); $('#size').value = n; }
+    if (n !== pr.n) { C.setSize(pr, n, freshRnd()); $('#size').value = n; }
     const rnd = C.seededRandom(text);
     pr.board = C.randomBoard(n, rnd, { mirrors });
     pr.robots = C.randomRobots(pr.board, rnd);
@@ -905,7 +954,7 @@
   function applyCode(code, { fromUrl = false } = {}) {
     const st = C.decodeState(code); if (!st) return false;
     checkpoint();
-    if (st.board.n !== pr.n) { C.setSize(pr, st.board.n); $('#size').value = st.board.n; }
+    if (st.board.n !== pr.n) { C.setSize(pr, st.board.n, freshRnd()); $('#size').value = st.board.n; }
     pr.board = st.board;
     pr.robots = st.robots;
     ui.moves = 0; ui.start = null;
@@ -938,76 +987,37 @@
 
   function startGame() {
     const targets = Object.keys(pr.board.targets), sd = ui.seed;
-    const deck = sd && sd.code ? [...new Set([...sd.deck.filter((k) => pr.board.targets[k]), ...targets.sort()])]
-      : sd ? shuffle(targets.sort(), C.seededRandom(sd.text + '/objetivos')) : shuffle(targets);
-    if (!deck.length) { $('#gameHint').textContent = 'Este tablero no tiene objetivos: coloca algunos primero.'; return; }
+    if (!targets.length) { $('#gameHint').textContent = 'Este tablero no tiene objetivos: coloca algunos primero.'; return; }
     let players = null;
     if (ui.pmode === 'online') {
       if (!ui.net || ui.net.role !== 'host') { $('#gameHint').textContent = 'En línea, la partida la empieza quien creó la sala.'; return; }
       const ps = netPlayers();
       if (ps.length < 2) { $('#netInfo').textContent = 'Hace falta al menos otro jugador en la sala.'; return; }
-      players = ps;
+      players = ps.map((p) => ({ name: p.name, peer: p.peer }));
     } else if (ui.pmode === 'multi') {
       if (ui.players.length < 2) { $('#gameHint').textContent = 'Para jugar entre varios añade al menos dos jugadores.'; return; }
-      players = ui.players.map((p, i) => ({ name: p.name || `Jugador ${i + 1}`, color: PLAYER_COLORS[i % PLAYER_COLORS.length] }));
+      players = ui.players.map((p, i) => ({ name: p.name || `Jugador ${i + 1}` }));
     }
-    const multi = !!players;
     if (sd) pr.robots = JSON.parse(sd.robots);
+    // Con semilla, el orden de los objetivos sale de ella; sin semilla, de una semilla nueva al azar.
     // Un código abre en el objetivo en que iba la partida (solo la primera vez: al volver a empezar, desde el 1).
-    if (sd && sd.code && sd.i == null) sd.deck = shuffle(deck).slice(); // el código se copió sin partida en curso
-    const i0 = sd && sd.code && sd.i != null && sd.i < deck.length ? sd.i : 0;
-    if (sd && sd.code) sd.i = 0;
-    ui.game = { deck, i: i0, log: [], solved: false, multi, net: ui.pmode === 'online' };
-    if (multi) { ui.game.players = players; ui.game.scores = players.map(() => 0); }
+    let deck, i0 = 0;
+    if (sd && sd.code) {
+      deck = [...new Set([...sd.deck.filter((k) => pr.board.targets[k]), ...targets.sort()])];
+      if (sd.i == null) sd.deck = (deck = C.shuffle(deck, freshRnd())).slice(); // el código se copió sin partida en curso
+      i0 = sd.i != null && sd.i < deck.length ? sd.i : 0;
+      sd.i = 0;
+    }
+    Solver.cancel(); ui.solving = null;
+    ui.game = C.newGame(sd && sd.text ? sd.text : newSeed(), {
+      board: C.plainBoard(pr.board), robots: pr.robots, players, net: ui.pmode === 'online',
+      bidMs: ui.bidTime * 1000, maxDepth: MAX_DEPTH, deck, i: i0, at: now(), id: nextGameId(),
+    });
     if (ui.game.net) netSendBoard();
     ui.tool = 'robot';
     renderPlayers();
-    startRound();
+    gameSynced(null, 'start');
     document.dispatchEvent(new Event('rr-change'));
-  }
-  // ¿El objetivo ya tiene encima un robot que vale para él? (sería una ronda de 0 movimientos)
-  function goalCovered(k) {
-    const t = pr.board.targets[k]; if (!t) return false;
-    const [r, c] = k.split(':').map(Number);
-    return Object.keys(pr.robots).some((n) => canReach(t, n) && pr.robots[n][0] === r && pr.robots[n][1] === c);
-  }
-  function startRound() {
-    const g = ui.game;
-    // Como en el juego de mesa: si su robot ya está encima, ese objetivo se deja para después.
-    if (goalCovered(g.deck[g.i])) {
-      const k0 = g.deck[g.i];
-      let tries = g.deck.length - g.i - 1;
-      while (tries-- > 0 && goalCovered(g.deck[g.i])) g.deck.push(g.deck.splice(g.i, 1)[0]);
-      if (goalCovered(g.deck[g.i])) {
-        const t0 = pr.board.targets[g.deck[g.i]];
-        g.log.push({ t: t0, moves: null, why: 'su robot ya estaba encima' });
-        g.notice = `El ${targetName(t0)} ya tenía su robot encima: se saltó.`;
-        nextRound(false); return;
-      }
-      g.notice = `El ${targetName(pr.board.targets[k0])} ya tenía su robot encima: queda para después.`;
-    }
-    const t = goalTarget();
-    g.solved = false; g.explore = null;
-    ui.moves = 0; ui.start = JSON.stringify(pr.robots);
-    if (t && t.color !== 'multicolor' && pr.robots[t.color]) ui.robot = t.color;
-    g.sol = null; g.revealed = false; g.playing = false; g.hist = []; g.showMin = false;
-    if (g.multi) { stopTimer(); g.phase = 'bid'; g.bids = {}; g.timerEnd = null; g.order = []; g.turn = 0; g.failed = []; g.winner = null; renderBids(); }
-    const token = g.token = {};
-    g.stepAt = g.roundAt = performance.now();
-    syncPalette(); renderGame(); render();
-    Solver.cancel();
-    solveNow(goalKey()).then((res) => {
-      if (ui.game !== g || g.token !== token || res.status === 'cancelled') return;
-      g.sol = res;
-      const busy = g.multi && (g.phase !== 'bid' || Object.keys(g.bids).length);
-      if (res.status === 'none' && busy) { g.notice = `No se encontró solución en ${MAX_DEPTH} movimientos o menos.`; renderGame(); return; }
-      if (res.status === 'impossible' || res.status === 'none') {
-        g.log.push({ t, moves: null, why: res.status === 'impossible' ? 'imposible' : `sin solución en ≤${MAX_DEPTH}` });
-        g.notice = `El ${targetName(t)} no tenía solución desde esta posición: se saltó.`;
-        nextRound(false); return;
-      }
-      renderGame();
-    });
   }
   // ---------- Tiempo que tomó pensar cada solución ----------
   // Solo: hasta llegar al objetivo. Con varios: hasta la apuesta que se demuestra.
@@ -1024,126 +1034,42 @@
       return b && b.ms != null ? b.ms : null;
     }
     if (g.revealed) return null;
-    return g.solved ? g.think : performance.now() - g.roundAt;
+    return g.solved ? g.think : now() - g.roundAt;
   }
   function renderClock() {
     const ms = thinkTime(ui.game), el = $('#gameClock'), txt = ms == null ? '' : `⏱ ${fmtTime(ms)}`;
     if (el.textContent !== txt) el.textContent = txt;
     el.hidden = !txt;
   }
-  setInterval(renderClock, 250);
-  function checkGoal(name) {
-    const g = ui.game, t = goalTarget();
-    if (g && g.explore && !g.playing && t && canReach(t, name) && pr.robots[name].join(':') === goalKey()) g.explore.found = ui.moves;
-    if (!g || g.solved || !t || !canReach(t, name)) return;
-    const [r, c] = pr.robots[name];
-    if (`${r}:${c}` !== goalKey()) return;
-    g.solved = true; g.myMoves = ui.moves; g.think = Math.round(performance.now() - g.roundAt);
-    const opt = g.sol && g.sol.status === 'solved' ? g.sol.moves.length : null;
-    if (g.multi && !g.revealed) {
-      const pi = g.order[g.turn];
-      g.winner = pi; g.scores[pi]++; g.phase = 'done';
-      g.log.push({ t, by: pi, moves: ui.moves, bid: g.bids[pi].n, opt, ms: g.bids[pi].ms });
-      renderBids(); renderPlayers(); renderGame();
-      return;
-    }
-    g.log.push(g.revealed ? { t, moves: null, why: `solución vista (${opt} mov.)` } : { t, robot: name, moves: ui.moves, opt, ms: g.think });
-    renderGame();
-  }
+  // Cada 250 ms: el reloj de pensar y el reloj de arena. Al acabarse, el anfitrión (o el dispositivo) lo
+  // comunica al núcleo; los invitados solo lo dibujan.
+  setInterval(() => {
+    renderClock();
+    const g = ui.game;
+    if (!g || !g.multi || g.over || g.phase !== 'bid' || !g.timerEnd) return;
+    if (!(g.net && netClient()) && now() >= g.timerEnd) act({ type: 'timeUp' });
+    else renderGame();
+  }, 250);
   // Ya resuelto, se pueden probar otras rutas desde el inicio. Al salir (o al seguir) los robots vuelven a
   // donde los dejó la solución que cuenta. En línea cada quien explora en su pantalla.
-  function startExplore() {
-    const g = ui.game; if (!g || g.over || !g.solved || g.playing || g.explore) return;
-    g.explore = { after: JSON.stringify(pr.robots), moves: ui.moves, found: null };
-    pr.robots = JSON.parse(ui.start); ui.moves = 0; g.hist = [];
-    const t = goalTarget();
-    if (t && t.color !== 'multicolor' && pr.robots[t.color]) ui.robot = t.color;
-    syncPalette(); changed();
-  }
-  function stopExplore() {
-    const g = ui.game; if (!g || !g.explore) return;
-    pr.robots = JSON.parse(g.explore.after); ui.moves = g.explore.moves; g.hist = []; g.explore = null;
-    syncPalette(); changed();
-  }
-  $('#gameExplore').onclick = () => { if (ui.game && ui.game.explore) stopExplore(); else startExplore(); };
-  function nextRound(skipped) {
-    const g = ui.game; if (!g) return;
-    stopExplore();
-    stopTimer();
-    if (skipped && !g.solved) g.log.push({ t: goalTarget(), moves: null });
-    if (skipped) g.notice = null;
-    g.i++;
-    if (g.i >= g.deck.length) { g.over = true; syncPalette(); renderGame(); render(); return; }
-    startRound();
-  }
+  $('#gameExplore').onclick = () => { if (ui.game) act({ type: ui.game.explore ? 'stopExplore' : 'explore' }); };
+  // show: deja a la vista el resultado si ya se jugó algún objetivo; si no (o show = false), se descarta.
   function endGame(show = true) {
     if (!ui.game) return;
-    stopExplore();
-    Solver.cancel(); stopTimer();
-    if (show && ui.game.log.length) ui.game.over = true; else ui.game = null;
+    if (ui.game.explore && !ui.game.over) act({ type: 'stopExplore' });
+    Solver.cancel(); ui.solving = null;
+    const r = show && ui.game.log.length ? C.apply(ui.game, { type: 'end', at: now() }) : null;
+    ui.game = r && r.ok ? r.game : null;
     renderGame();
     ui.moves = 0; ui.start = null;
     syncPalette(); render();
   }
   // ---------- Varios jugadores: apuestas, reloj de arena y demostración ----------
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-  let timerId = null;
-  function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
-  function placeBid(pi, n) {
-    const g = ui.game; if (!g || !g.multi || g.phase !== 'bid') return false;
-    n = Math.round(n);
-    if (!(n >= 1 && n <= 99)) return false;
-    const cur = g.bids[pi];
-    if (cur && n >= cur.n) return false; // solo se puede bajar la apuesta
-    const now = performance.now();
-    g.bids[pi] = { n, t: now, ms: Math.round(now - g.roundAt) };
-    if (!g.timerEnd) {
-      g.timerEnd = Date.now() + ui.bidTime * 1000;
-      timerId = setInterval(() => {
-        if (ui.game !== g || g.phase !== 'bid') { stopTimer(); return; }
-        if (Date.now() >= g.timerEnd) startDemo(); else renderGame();
-      }, 250);
-    }
-    renderBids(); renderGame();
-    return true;
-  }
-  function startDemo() {
-    const g = ui.game; if (!g || !g.multi || g.phase !== 'bid') return;
-    stopTimer();
-    g.order = Object.keys(g.bids).map(Number).sort((a, b) => g.bids[a].n - g.bids[b].n || g.bids[a].t - g.bids[b].t);
-    if (!g.order.length) return;
-    g.phase = 'demo'; g.turn = 0; g.stepAt = performance.now();
-    pr.robots = JSON.parse(ui.start); ui.moves = 0; g.hist = [];
-    skipAbsent(g);
-    const t = goalTarget();
-    if (t && t.color !== 'multicolor' && pr.robots[t.color]) ui.robot = t.color;
-    renderBids(); changed(); renderGame();
-  }
-  function failDemo(why, turn) {
-    const g = ui.game; if (!g || !g.multi || g.phase !== 'demo' || g.solved) return;
-    if (turn != null && turn !== g.turn) return; // ese turno ya terminó (p. ej. se rindió y además se agotaron los movimientos)
-    g.failed.push(g.order[g.turn]);
-    g.lastFail = `${g.players[g.order[g.turn]].name} ${why}`;
-    pr.robots = JSON.parse(ui.start); ui.moves = 0; g.hist = [];
-    g.turn++; g.stepAt = performance.now();
-    skipAbsent(g);
-    renderBids(); changed(); renderGame();
-  }
-  // En línea, si a quien le toca demostrar no está en la sala, pierde el turno; si ya no queda nadie, nadie lo logró.
-  function skipAbsent(g) {
-    if (g.net && ui.net) {
-      const here = new Set(ui.net.conn.peers().map((p) => p.peer));
-      while (g.turn < g.order.length && !here.has(g.players[g.order[g.turn]].peer)) {
-        g.failed.push(g.order[g.turn]);
-        g.lastFail = `${g.players[g.order[g.turn]].name} no está en la sala`;
-        g.turn++;
-      }
-    }
-    if (g.turn >= g.order.length) {
-      g.phase = 'done'; g.solved = true; g.winner = null;
-      g.log.push({ t: goalTarget(), moves: null, why: 'nadie lo logró' });
-    }
-  }
+  const placeBid = (pi, n) => act({ type: 'bid', by: pi, n });
+  const startDemo = () => act({ type: 'endBids' });
+  const FAIL_TEXT = { gaveUp: 'se rindió', outOfMoves: 'se quedó sin movimientos', hostDecided: 'no lo logró (lo decidió el anfitrión)', disconnected: 'se desconectó', absent: 'no está en la sala' };
+  const failText = (g) => (g.lastFail && g.players[g.lastFail.pi] ? `${g.players[g.lastFail.pi].name} ${FAIL_TEXT[g.lastFail.why]}` : '');
   function renderBids() {
     const g = ui.game, box = $('#bidBox');
     const act = document.activeElement, keep = act && act.closest && act.closest('#bidBox') && act.dataset.pi != null ? { pi: act.dataset.pi, val: act.value } : null;
@@ -1154,16 +1080,16 @@
     const rows = g.phase === 'bid' ? g.players.map((_, i) => i)
       : [...g.order, ...g.players.map((_, i) => i).filter((i) => !g.order.includes(i))];
     // Redibujar solo si cambió algo: si se reemplaza el botón entre que se presiona y se suelta, el clic se pierde.
-    const sig = JSON.stringify([g.phase, rows, g.bids && Object.fromEntries(Object.entries(g.bids).map(([k, v]) => [k, v.n])), g.turn, g.failed, g.winner, mine, g.players.map((p) => p.name + p.color)]);
+    const sig = JSON.stringify([g.phase, rows, g.bids && Object.fromEntries(Object.entries(g.bids).map(([k, v]) => [k, v.n])), g.turn, g.failed, g.winner, mine, g.players.map((p) => p.name)]);
     if (box.dataset.sig === sig && box.children.length) { gameAlerts(); netDirty(); return; }
     box.dataset.sig = sig;
     box.replaceChildren(...rows.map((pi) => {
       const p = g.players[pi], b = g.bids[pi], row = document.createElement('div');
-      row.className = 'bid-row'; row.dataset.pi = pi; row.style.setProperty('--pc', p.color);
+      row.className = 'bid-row'; row.dataset.pi = pi; row.style.setProperty('--pc', pcolor(pi));
       if (g.phase === 'demo' && g.order[g.turn] === pi) row.classList.add('turn');
       if (g.failed.includes(pi)) row.classList.add('failed');
       if (g.winner === pi) row.classList.add('won');
-      const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = p.color;
+      const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = pcolor(pi);
       const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = p.name;
       const bid = document.createElement('span'); bid.className = 'bid'; bid.textContent = b ? b.n : '—';
       let tail;
@@ -1177,9 +1103,9 @@
         tail.onsubmit = (e) => {
           e.preventDefault();
           if (g.net && ui.net.role === 'client') {
-            const v = Math.round(+inp.value);
-            if (!(v >= 1 && v <= 99) || (b && v >= b.n)) { inp.select(); return; }
-            ui.net.conn.emit('bid', { n: v }); inp.value = ''; return;
+            const v = +inp.value; // el invitado revisa con su copia del estado; el anfitrión vuelve a validar
+            if (C.validate(g, { type: 'bid', by: pi, n: v })) { inp.select(); return; }
+            netSendIntent('bid', { n: Math.round(v) }); inp.value = ''; return;
           }
           if (!placeBid(pi, +inp.value)) inp.select();
         };
@@ -1234,11 +1160,11 @@
   $('#bidTime').value = ui.bidTime;
   $('#bidTime').onchange = () => { ui.bidTime = Math.max(10, Math.min(300, +$('#bidTime').value || 60)); $('#bidTime').value = ui.bidTime; store.set('rr-bid-time', String(ui.bidTime)); };
   $('#bidDone').onclick = startDemo;
-  const tooSoon = () => !ui.game || performance.now() - (ui.game.stepAt || 0) < 700;
+  const tooSoon = () => !ui.game || now() - (ui.game.stepAt || 0) < 700;
   $('#demoFail').onclick = () => {
     const g = ui.game; if (tooSoon()) return;
-    if (g && g.net && ui.net.role === 'client') { if (netMyTurn()) ui.net.conn.emit('act', { a: 'fail' }); return; }
-    failDemo(g && g.net && !netMyTurn() ? 'no lo logró (lo decidió el anfitrión)' : 'se rindió', g && g.turn);
+    if (g.net && ui.net.role === 'client') { if (netMyTurn()) netSendIntent('act', { a: 'fail' }); return; }
+    act({ type: 'fail', reason: g.net && !netMyTurn() ? 'hostDecided' : 'gaveUp', turn: g.turn });
   };
 
   // ---------- En línea ----------
@@ -1402,6 +1328,7 @@
     });
   }
   async function openNet(code, role) {
+    if (ui.humoHub) return ui.humoHub.endpoint(role === 'host' ? 'anfitrion' : 'invitado-ui'); // prueba de humo de red
     const name = 'rebote-' + code.toLowerCase();
     const forceLocal = /[?&]net=local\b/.test(location.search) || location.protocol === 'file:';
     if (forceLocal) {
@@ -1432,9 +1359,11 @@
     return null;
   }
   const netMe = () => (ui.net ? ui.net.conn.me() : null);
+  // Mi lugar en la partida en línea (-1 si no juego) y si me toca demostrar.
+  const mySeat = () => (ui.game && ui.game.net ? ui.game.players.findIndex((p) => p.peer === netMe()) : -1);
   function netMyTurn() {
-    const g = ui.game;
-    return !!(g && g.net && g.phase === 'demo' && !g.solved && g.players[g.order[g.turn]] && g.players[g.order[g.turn]].peer === netMe());
+    const g = ui.game, cur = C.currentPlayer(g);
+    return !!(g && g.net && !g.solved && cur != null && cur === mySeat());
   }
   const netName = () => ($('#netName').value.trim() || 'Sin nombre').slice(0, 20);
   function netPlayers() { // anfitrión primero, luego el resto por orden de nombre
@@ -1461,6 +1390,7 @@
       ? 'Prueba local: abre esta página en otra pestaña de este navegador y únete con el código.'
       : n.role === 'host' ? (n.conn.kind === 'peer' ? 'Comparte el código: quien abra esta página puede unirse.' : 'Comparte el código: quien tenga acceso a esta página puede unirse.') : 'Esperando a que el anfitrión empiece…';
     if (n.role === 'client' && ui.game && !ui.game.over) $('#netInfo').textContent = '';
+    if (n.protoText) $('#netInfo').textContent = n.protoText; // el aviso de otra versión no se tapa
   }
   async function netStart(role, code) {
     if (ui.net) return;
@@ -1468,29 +1398,25 @@
     if (ui.netBusy) return; ui.netBusy = true;
     let conn; try { conn = await openNet(code, role); } finally { ui.netBusy = false; }
     if (!conn || ui.net) { if (conn) conn.leave(); return; }
-    const n = ui.net = { role, code, conn, unsub: [], hostPeer: null, seq: 0, trailId: 0, tick: null, sendT: 0, sendTimer: null };
+    const n = ui.net = { role, code, conn, unsub: [], hostPeer: null, seq: 0, trailId: null, sendT: 0, sendTimer: null, protoWarned: false };
     conn.presence({ name, role, code });
     if (role === 'host') {
-      n.unsub.push(conn.on('bid', (m) => {
+      // Lo que mandan los invitados son intenciones: el núcleo las valida antes de aplicarlas.
+      const intent = (topic) => (m) => {
         const g = ui.game; if (!g || !g.net || m.sameTab) return;
-        const pi = g.players.findIndex((p) => p.peer === m.peer);
-        if (pi >= 0 && m.data && typeof m.data.n === 'number') placeBid(pi, m.data.n);
-      }));
-      n.unsub.push(conn.on('act', (m) => {
-        const g = ui.game, d = m.data || {}; if (!g || !g.net || m.sameTab || g.phase !== 'demo' || g.solved) return;
-        const cur = g.players[g.order[g.turn]]; if (!cur || cur.peer !== m.peer) return;
-        ui.netRemote = true;
-        try {
-          if (d.a === 'move' && C.ROBOTS[d.robot] && ['up', 'down', 'left', 'right'].includes(d.dir)) { ui.robot = d.robot; moveRobot(d.dir); }
-          else if (d.a === 'undo') undoMove();
-          else if (d.a === 'fail') failDemo('se rindió');
-        } finally { ui.netRemote = false; }
-      }));
+        const p = C.parseIntent(topic, m.data);
+        if (!p.ok) { if (p.code === 'proto') netProtoWarn('Alguien en la sala tiene otra versión de Rebote: que recargue la página.'); return; }
+        const pi = g.players.findIndex((x) => x.peer === m.peer); if (pi < 0) return;
+        if (act({ ...p.action, by: pi }) && p.action.type === 'move') { ui.robot = p.action.robot; syncPalette(); render(); }
+      };
+      n.unsub.push(conn.on('bid', intent('bid')));
+      n.unsub.push(conn.on('act', intent('act')));
       n.unsub.push(conn.onPeers(() => {
         renderNet();
-        const g = ui.game, here = new Set(conn.peers().map((p) => p.peer));
-        if (g && g.net && !g.over) netSeat(g, here);
-        if (g && g.net && g.phase === 'demo' && !g.solved) { const cur = g.players[g.order[g.turn]]; if (cur && !here.has(cur.peer)) failDemo('se desconectó'); }
+        const g = ui.game, here = new Set(herePeers());
+        if (g && g.net && !g.over) netSeat(g);
+        const gg = ui.game, cur = gg && gg.net && !gg.over ? C.currentPlayer(gg) : null; // ¿se fue quien demuestra?
+        if (cur != null && !gg.solved && !here.has(gg.players[cur].peer)) act({ type: 'fail', reason: 'disconnected' });
         const known = n.known || new Set(); n.known = here;
         if ([...here].some((p) => !known.has(p))) { netSendBoard(); netDirty(true); }
       }));
@@ -1505,28 +1431,26 @@
           n.hostGoneT = n.hostGoneT || setTimeout(() => { if (ui.net === n && !conn.peers().some((p) => p.peer === n.hostPeer)) { netLeave(); $('#netInfo').textContent = 'El anfitrión salió de la sala.'; } }, 5000);
         } else if (n.hostGoneT) { clearTimeout(n.hostGoneT); n.hostGoneT = null; }
       }));
-      n.tick = setInterval(() => { const g = ui.game; if (g && g.net && g.phase === 'bid' && g.timerEnd) renderGame(); }, 250);
       if (ui.game) endGame(false);
     }
     renderNet(); syncPalette(); render();
   }
-  // Anfitrión: quien vuelve a entrar (recarga, mala señal) trae otro id de conexión. Se le devuelve su lugar
-  // por nombre si ese jugador no está presente; quien llega nuevo con la partida empezada se suma al final.
-  function netSeat(g, here) {
-    const present = ui.net.conn.peers().filter((p) => p.presence && p.presence.code === ui.net.code);
-    let changed = false;
-    for (const p of present) {
-      if (g.players.some((x) => x.peer === p.peer)) continue;
-      const name = String(p.presence.name || 'Sin nombre').slice(0, 20);
-      const seat = g.players.find((x) => x.name === name && !here.has(x.peer));
-      if (seat) { seat.peer = p.peer; changed = true; }
-      else if (g.players.length < PLAYER_COLORS.length) {
-        g.players.push({ name, color: PLAYER_COLORS[g.players.length], peer: p.peer });
-        g.scores.push(0); changed = true;
-      }
-    }
-    if (changed) { renderBids(); renderGame(); netDirty(true); }
+  // Anfitrión: quien vuelve a entrar (recarga, mala señal) trae otro id de conexión. El núcleo le devuelve su
+  // lugar por nombre si ese jugador no está presente; quien llega nuevo con la partida empezada se suma al final.
+  function netSeat(g) {
+    const present = ui.net.conn.peers().filter((p) => p.presence && p.presence.code === ui.net.code)
+      .map((p) => ({ peer: p.peer, name: String(p.presence.name || 'Sin nombre').slice(0, 20) }));
+    const r = C.apply(g, { type: 'seat', present, at: now() });
+    if (r.ok && r.events.length) { ui.game = r.game; gameSynced(g, 'seat'); netDirty(true); }
   }
+  // Otra versión del protocolo: un aviso claro (una vez por conexión) en vez de una partida rota.
+  function netProtoWarn(text) {
+    const n = ui.net; if (!n || n.protoWarned) return;
+    n.protoWarned = true; n.protoText = text;
+    $('#netInfo').textContent = text;
+    toast(text, { warn: true });
+  }
+  const netSendIntent = (topic, data) => { if (ui.net) ui.net.conn.emit(topic, { proto: C.PROTO, ...data }); };
   function netHost() {
     const n = ui.net; if (!n) return null;
     if (!n.hostPeer) { const h = n.conn.peers().find((p) => p.presence && p.presence.role === 'host' && p.presence.code === n.code && !p.isMe); if (h) n.hostPeer = h.peer; }
@@ -1535,9 +1459,9 @@
   function netLeave() {
     const n = ui.net; if (!n) return;
     if (n.role === 'host' && ui.game && ui.game.net) endGame(false);
-    if (n.role === 'host') n.conn.emit('state', { closed: true });
+    if (n.role === 'host') n.conn.emit('state', { proto: C.PROTO, closed: true });
     n.unsub.forEach((u) => { try { u(); } catch { /* ya cerrado */ } });
-    clearInterval(n.keep); clearInterval(n.tick); clearTimeout(n.sendTimer); clearTimeout(n.hostGoneT);
+    clearInterval(n.keep); clearTimeout(n.sendTimer); clearTimeout(n.hostGoneT);
     setTimeout(() => n.conn.leave(), 50);
     ui.net = null;
     if (n.role === 'client') { ui.game = null; pr = n.savedPr; $('#size').value = pr.n; renderBids(); renderGame(); }
@@ -1553,77 +1477,44 @@
   function netSendBoard() {
     const n = ui.net; if (!n || n.role !== 'host') return;
     const s = C.serializeProject(pr);
-    n.conn.emit('board', { n: s.n, board: s.board });
+    n.conn.emit('board', { proto: C.PROTO, n: s.n, board: s.board });
   }
+  // El estado de la partida tal cual lo lleva el núcleo (sin el tablero, que va aparte), con la versión del
+  // protocolo y el reloj del anfitrión para que cada invitado pase los tiempos al suyo.
   function netSendState(force) {
     const n = ui.net, g = ui.game; if (!n || n.role !== 'host') return;
-    if (!g || !g.net) { n.lastSig = null; n.conn.emit('state', { lobby: true }); return; }
-    const board = pr.board, keyOf = (t) => Object.keys(board.targets).find((k) => board.targets[k] === t) || null;
-    const st = {
-      robots: g.explore ? JSON.parse(g.explore.after) : pr.robots, start: ui.start ? JSON.parse(ui.start) : pr.robots, moves: g.explore ? g.explore.moves : ui.moves, deck: g.deck, i: g.i, over: !!g.over, phase: g.phase,
-      players: g.players, scores: g.scores, bids: Object.fromEntries(Object.entries(g.bids || {}).map(([k, b]) => [k, b.n])),
-      times: Object.fromEntries(Object.entries(g.bids || {}).map(([k, b]) => [k, b.ms])), elapsed: Math.round(performance.now() - g.roundAt),
-      order: g.order, turn: g.turn, failed: g.failed, winner: g.winner, solved: !!g.solved, myMoves: g.myMoves,
-      remaining: g.timerEnd && g.phase === 'bid' ? Math.max(0, g.timerEnd - Date.now()) : null,
-      sol: g.sol ? { status: g.sol.status, depth: g.sol.depth, moves: (g.sol.moves || []).map((m) => [m.robot, m.dir]) } : null,
-      lastFail: g.lastFail || null, notice: g.notice || null,
-      log: g.log.map((e) => ({ k: keyOf(e.t), by: e.by, moves: e.moves, bid: e.bid, opt: e.opt, why: e.why, ms: e.ms })),
-      trail: ui.lastTrail || null,
-    };
+    if (!g || !g.net) { n.lastSig = null; n.conn.emit('state', { proto: C.PROTO, lobby: true }); return; }
+    const msg = C.hostStateMsg(g, 0, now());
     // Solo se reenvía si algo cambió (el reloj lo cuenta cada invitado) o cada pocos segundos por si se perdió algo.
-    const sig = JSON.stringify({ ...st, remaining: null, elapsed: null });
+    const sig = JSON.stringify({ ...msg.game, now: null });
     if (!force && sig === n.lastSig) return;
     n.lastSig = sig;
-    n.conn.emit('state', { seq: ++n.seq, ...st });
+    msg.seq = ++n.seq;
+    n.conn.emit('state', msg);
   }
-  // --- invitados: aplicar lo que manda el anfitrión (datos no confiables: se validan) ---
-  const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
-  const MAX_MS = 864e5;
+  // --- invitados: aplicar lo que manda el anfitrión (datos no confiables: los valida el núcleo) ---
   function netApplyBoard(d) {
+    if (!d || d.proto !== C.PROTO) { netProtoWarn('El anfitrión tiene otra versión de Rebote. Recarguen la página los dos para jugar juntos.'); return; }
     try {
       pr = C.deserializeProject({ version: 3, n: d.n, board: d.board, robots: pr.robots }); $('#size').value = pr.n;
       ui.check = null; render(); document.dispatchEvent(new Event('rr-change'));
     } catch { /* tablero inválido: se ignora */ }
   }
   function netApplyState(s) {
-    const n = ui.net; if (!n || !s || typeof s !== 'object') return;
-    if (s.closed) { netLeave(); $('#netInfo').textContent = 'El anfitrión cerró la sala.'; return; }
-    if (s.lobby) { if (ui.game) { ui.game = null; renderBids(); renderGame(); syncPalette(); render(); } renderNet(); return; }
-    const N = pr.n, board = pr.board, prev = ui.game;
-    if (!Array.isArray(s.players) || !Array.isArray(s.deck)) return;
-    const robots = {};
-    for (const k of Object.keys(C.ROBOTS)) { const p = s.robots && s.robots[k]; if (!Array.isArray(p) || int(p[0], 0, N - 1) == null || int(p[1], 0, N - 1) == null) return; robots[k] = [p[0], p[1]]; }
-    const players = s.players.slice(0, PLAYER_COLORS.length).map((p, i) => ({ name: String((p && p.name) || 'Sin nombre').slice(0, 20), color: PLAYER_COLORS[i], peer: String((p && p.peer) || '') }));
-    const np = players.length, idx = (v) => int(v, 0, np - 1);
-    const bids = {};
-    for (const [k, v] of Object.entries(s.bids || {})) if (idx(+k) != null && int(v, 1, 99) != null) bids[+k] = { n: v, ms: int(s.times && s.times[k], 0, MAX_MS) };
-    const sol = s.sol && typeof s.sol === 'object' ? { status: String(s.sol.status), depth: int(s.sol.depth, 0, 99) ?? 0,
-      moves: Array.isArray(s.sol.moves) ? s.sol.moves.filter((m) => Array.isArray(m) && C.ROBOTS[m[0]] && DIR_ARROW[m[1]]).map(([robot, dir]) => ({ robot, dir })) : undefined } : null;
-    const i = int(s.i, 0, s.deck.length) ?? 0;
-    const g = {
-      net: true, multi: true, deck: s.deck.map(String).filter((k) => board.targets[k]), i, over: !!s.over,
-      phase: ['bid', 'demo', 'done'].includes(s.phase) ? s.phase : 'bid', players, scores: players.map((_, j) => int(s.scores && s.scores[j], 0, 999) ?? 0),
-      bids, order: (Array.isArray(s.order) ? s.order : []).map(idx).filter((v) => v != null), turn: int(s.turn, 0, np) ?? 0,
-      failed: (Array.isArray(s.failed) ? s.failed : []).map(idx).filter((v) => v != null), winner: idx(s.winner),
-      solved: !!s.solved, myMoves: int(s.myMoves, 0, 999) ?? 0, timerEnd: typeof s.remaining === 'number' ? Date.now() + Math.min(s.remaining, 600000) : null,
-      sol, lastFail: s.lastFail ? String(s.lastFail).slice(0, 80) : null, notice: s.notice ? String(s.notice).slice(0, 120) : null,
-      log: (Array.isArray(s.log) ? s.log : []).filter((e) => e && board.targets[e.k]).map((e) => ({ t: board.targets[e.k], by: idx(e.by) ?? undefined,
-        moves: int(e.moves, 0, 999), bid: int(e.bid, 1, 99), opt: int(e.opt, 0, 99), why: e.why ? String(e.why).slice(0, 60) : undefined, ms: int(e.ms, 0, MAX_MS) })),
-      roundAt: int(s.elapsed, 0, MAX_MS) != null ? performance.now() - s.elapsed : null,
-      hist: [], playing: !!(prev && prev.playing), showMin: !!(prev && prev.showMin && prev.i === i), revealed: false,
-    };
-    if (g.deck.length !== s.deck.length) return; // el tablero aún no llegó
-    if (prev && prev.explore && prev.i === i && g.phase === 'done' && !g.over) return; // explorando en local hasta que siga la partida
-    if (g.playing) return; // reproduciendo la óptima en local: se aplica el siguiente estado
-    const t = s.trail;
-    if (t && Number.isInteger(t.id) && t.id !== n.trailId && C.ROBOTS[t.name] && Array.isArray(t.path)) {
-      n.trailId = t.id;
-      const path = t.path.filter((c) => Array.isArray(c) && int(c[0], 0, N - 1) != null && int(c[1], 0, N - 1) != null);
-      if (prev && path.length > 1) trails.push({ name: t.name, path, t: performance.now() });
+    const n = ui.net; if (!n) return;
+    const r = C.parseHostState(s, C.plainBoard(pr.board), now());
+    if (!r.ok) { if (r.code === 'proto') netProtoWarn('El anfitrión tiene otra versión de Rebote. Recarguen la página los dos para jugar juntos.'); return; }
+    if (r.closed) { netLeave(); $('#netInfo').textContent = 'El anfitrión cerró la sala.'; return; }
+    if (r.lobby) { if (ui.game) { ui.game = null; renderBids(); renderGame(); syncPalette(); render(); } renderNet(); return; }
+    const prev = ui.game, g = r.game;
+    if (prev && prev.explore && prev.i === g.i && g.phase === 'done' && !g.over) return; // explorando en local hasta que siga la partida
+    if (prev && prev.playing) return; // reproduciendo la óptima en local: se aplica el siguiente estado
+    const t = g.trail, tid = t ? g.id + ':' + t.id : null;
+    if (t && tid !== n.trailId) {
+      n.trailId = tid;
+      if (prev && t.path.length > 1) trails.push({ name: t.name, path: t.path, t: performance.now() });
     }
-    const start = {};
-    for (const k of Object.keys(C.ROBOTS)) { const p = s.start && s.start[k]; start[k] = Array.isArray(p) && int(p[0], 0, N - 1) != null && int(p[1], 0, N - 1) != null ? [p[0], p[1]] : robots[k]; }
-    ui.game = g; pr.robots = robots; ui.start = JSON.stringify(start); ui.moves = int(s.moves, 0, 999) ?? 0; ui.tool = 'robot';
+    ui.game = g; pr.robots = JSON.parse(JSON.stringify(g.robots)); ui.start = JSON.stringify(g.start); ui.moves = g.moves; ui.tool = 'robot';
     if (!prev || prev.i !== g.i) { const gt = goalTarget(); if (gt && gt.color !== 'multicolor') ui.robot = gt.color; }
     renderBids(); syncPalette(); renderNet(); render(); document.dispatchEvent(new Event('rr-change'));
     if (g.over) renderGame(); // syncPalette no dibuja el resultado final
@@ -1641,6 +1532,15 @@
       <polygon points="${pts}" fill="${t.color === 'multicolor' ? 'url(#gIconGrad)' : C.COLORS[t.color].hex}" stroke="rgba(0,0,0,.3)" stroke-width="0.05"/>`;
   }
   const targetName = (t) => `${SHAPE_NAMES[t.shape] || t.shape} ${COLOR_ADJ[t.color]}`;
+  // Textos de lo que el núcleo deja anotado con un código.
+  const whyText = (e, g) => ({ covered: 'su robot ya estaba encima', impossible: 'imposible', none: `sin solución en ≤${g.maxDepth}`,
+    revealed: `solución vista (${e.opt} mov.)`, nobody: 'nadie lo logró' }[e.why] || 'saltado');
+  function noticeText(g) {
+    const n = g.notice; if (!n) return '';
+    const t = n.k && pr.board.targets[n.k], name = t ? targetName(t) : 'objetivo';
+    return { 'covered-skip': `El ${name} ya tenía su robot encima: se saltó.`, 'covered-later': `El ${name} ya tenía su robot encima: queda para después.`,
+      'none-busy': `No se encontró solución en ${g.maxDepth} movimientos o menos.`, unsolvable: `El ${name} no tenía solución desde esta posición: se saltó.` }[n.code] || '';
+  }
   function renderGame() {
     syncUrl();
     const g = ui.game, bar = $('#gameBar');
@@ -1650,11 +1550,11 @@
     if (!g || g.over) renderBids();
     renderPlayers(); renderClock();
     const log = g ? g.log : [];
-    $('#gameLog').replaceChildren(...log.map((e) => {
-      const li = document.createElement('li');
-      if (e.by != null) { li.textContent = `${targetName(e.t)}: ${g.players[e.by].name} en ${e.moves} (apostó ${e.bid}${e.opt != null ? `, óptimo ${e.opt}` : ''})${logTime(e)}`; return li; }
-      li.textContent = `${targetName(e.t)}: ` + (e.moves == null ? (e.why || 'saltado')
-        : `${e.moves} mov.${e.opt != null ? (e.moves <= e.opt ? ' · óptimo' : ` · óptimo ${e.opt}`) : ''}${e.robot && e.t.color === 'multicolor' ? ` (robot ${ROBOT_NAMES[e.robot]})` : ''}${logTime(e)}`);
+    $('#gameLog').replaceChildren(...log.filter((e) => pr.board.targets[e.k]).map((e) => {
+      const li = document.createElement('li'), t = pr.board.targets[e.k];
+      if (e.by != null) { li.textContent = `${targetName(t)}: ${g.players[e.by].name} en ${e.moves} (apostó ${e.bid}${e.opt != null ? `, óptimo ${e.opt}` : ''})${logTime(e)}`; return li; }
+      li.textContent = `${targetName(t)}: ` + (e.moves == null ? whyText(e, g)
+        : `${e.moves} mov.${e.opt != null ? (e.moves <= e.opt ? ' · óptimo' : ` · óptimo ${e.opt}`) : ''}${e.robot && t.color === 'multicolor' ? ` (robot ${ROBOT_NAMES[e.robot]})` : ''}${logTime(e)}`);
       if (e.moves == null) li.className = 'skip';
       return li;
     }));
@@ -1666,8 +1566,8 @@
       const best = done.filter((e) => e.opt != null && e.moves <= e.opt).length;
       $('#bidDone').hidden = true; $('#demoFail').hidden = true;
       if (g.multi) {
-        const rank = g.players.map((p, i) => ({ p, n: g.scores[i] })).sort((a, b) => b.n - a.n);
-        const top = rank[0].n, winners = rank.filter((x) => x.n === top && top > 0).map((x) => x.p.name);
+        const st = C.standings(g), rank = st.rank.map((x) => ({ p: g.players[x.pi], n: x.n }));
+        const top = st.top, winners = st.winners.map((pi) => g.players[pi].name);
         $('#gameSub').textContent = (winners.length ? `${winners.length > 1 ? 'Empate entre ' + winners.join(' y ') : 'Gana ' + winners[0]} con ${top} ficha${top === 1 ? '' : 's'}` : 'Nadie ganó fichas')
           + ' · ' + rank.map((x) => `${x.p.name} ${x.n}`).join(' · ') + avgTime(log);
       } else $('#gameSub').textContent = `${done.length} de ${log.length} objetivos logrados · ${best} con la solución óptima · ${total} movimientos en total` + (done.length ? ` · media ${(total / done.length).toFixed(1)}` : '') + avgTime(log);
@@ -1681,27 +1581,27 @@
     $('#gameIcon').innerHTML = t ? targetIcon(t) : '';
     $('#gameTitle').textContent = t ? (t.color === 'multicolor' ? `Cualquier robot al ${targetName(t)}` : `Robot ${ROBOT_NAMES[t.color]} al ${targetName(t)}`) : '';
     const s = g.sol, opt = s && s.status === 'solved' ? s.moves.length : null;
-    const pl = (k) => `${k} movimiento${k === 1 ? '' : 's'}`;
+    const pl = (k) => `${k} movimiento${k === 1 ? '' : 's'}`, showMin = ui.showMin === g.id + ':' + g.round, notice = noticeText(g);
     const EYE = '<path d="M1 8s2.6-5 7-5 7 5 7 5-2.6 5-7 5-7-5-7-5z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/>';
     const EYE_OFF = EYE + '<path d="M2.5 13.5l11-11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>';
-    const eye = `<button class="eye" title="${g.showMin ? 'Ocultar' : 'Mostrar'} el mínimo de movimientos" aria-label="${g.showMin ? 'Ocultar' : 'Mostrar'} el mínimo"><svg viewBox="0 0 16 16" width="15" height="15">${g.showMin ? EYE_OFF : EYE}</svg></button>`;
+    const eye = `<button class="eye" title="${showMin ? 'Ocultar' : 'Mostrar'} el mínimo de movimientos" aria-label="${showMin ? 'Ocultar' : 'Mostrar'} el mínimo"><svg viewBox="0 0 16 16" width="15" height="15">${showMin ? EYE_OFF : EYE}</svg></button>`;
     const hideMin = g.multi && g.phase !== 'done';
-    const info = !s ? 'buscando la solución…' : opt != null ? (hideMin ? 'mínimo: se revela al final' : `mínimo: <b class="min-val">${g.showMin ? opt : '••'}</b>${eye}`) : s.status === 'timeout' ? `muy difícil: no se encontró en ${s.depth + 1} o menos` : '';
+    const info = !s ? 'buscando la solución…' : opt != null ? (hideMin ? 'mínimo: se revela al final' : `mínimo: <b class="min-val">${showMin ? opt : '••'}</b>${eye}`) : s.status === 'timeout' ? `muy difícil: no se encontró en ${s.depth + 1} o menos` : '';
     const fmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
     const cur = g.multi && g.phase === 'demo' ? g.order[g.turn] : null;
     if (g.multi) {
       const head = `Objetivo ${g.i + 1} de ${g.deck.length}`;
       $('#gameSub').innerHTML = g.phase === 'bid'
-        ? `${head} · ${g.timerEnd ? `⏳ <b class="${g.timerEnd - Date.now() <= 10000 ? 'hurry' : ''}">${fmt(g.timerEnd - Date.now())}</b>` : '¿En cuántos movimientos? La primera apuesta pone en marcha el reloj'} · ${info}` + (g.notice ? ` · ${esc(g.notice)}` : '')
+        ? `${head} · ${g.timerEnd ? `⏳ <b class="${g.timerEnd - Date.now() <= 10000 ? 'hurry' : ''}">${fmt(g.timerEnd - Date.now())}</b>` : '¿En cuántos movimientos? La primera apuesta pone en marcha el reloj'} · ${info}` + (notice ? ` · ${esc(notice)}` : '')
         : g.phase === 'demo'
-          ? `${head} · Demuestra <b>${esc(g.players[cur].name)}</b>: ${ui.moves} de ${pl(g.bids[cur].n)}` + (g.lastFail && g.turn > 0 ? ` · ${esc(g.lastFail)}` : '')
+          ? `${head} · Demuestra <b>${esc(g.players[cur].name)}</b>: ${ui.moves} de ${pl(g.bids[cur].n)}` + (g.lastFail && g.turn > 0 ? ` · ${esc(failText(g))}` : '')
           : g.winner != null
             ? `¡${esc(g.players[g.winner].name)} lo logró en ${pl(g.myMoves)} y gana la ficha!${opt != null ? (g.myMoves <= opt ? ' Fue la solución óptima.' : ` La óptima era de ${opt}.`) : ''}`
             : `Nadie lo logró.${opt != null ? ` Se podía en ${pl(opt)}.` : ''}`;
     } else $('#gameSub').innerHTML = g.solved
       ? (g.revealed ? `Solución en ${pl(opt)} · objetivo ${g.i + 1} de ${g.deck.length}`
         : `¡Llegó en ${pl(g.myMoves)}!${opt != null ? (g.myMoves <= opt ? ' Es la solución óptima.' : ` La óptima era de ${opt}.`) : ''} · objetivo ${g.i + 1} de ${g.deck.length}`)
-      : `Objetivo ${g.i + 1} de ${g.deck.length} · ${pl(ui.moves)} · ${info}` + (g.notice ? ` · ${g.notice}` : '');
+      : `Objetivo ${g.i + 1} de ${g.deck.length} · ${pl(ui.moves)} · ${info}` + (notice ? ` · ${esc(notice)}` : '');
     const ex = g.explore;
     if (ex) $('#gameSub').textContent = `Explorando: ${pl(ui.moves)}` + (ex.found != null ? ` · llegaste en ${ex.found}` : '') + (opt != null ? ` · la óptima es de ${opt}` : '');
     $('#gameExplore').hidden = !g.solved; $('#gameExplore').textContent = ex ? 'Dejar de explorar' : 'Explorar otras';
@@ -1796,7 +1696,7 @@
       for (const [k, n] of Object.entries(bids)) if (a.bids[k] !== n) {
         const p = g.players[+k];
         flashes[k] = performance.now();
-        if (p && !isMe(+k)) toast(a.bids[k] ? `${p.name} baja a ${n}` : `${p.name} apuesta ${n}`, { color: p.color });
+        if (p && !isMe(+k)) toast(a.bids[k] ? `${p.name} baja a ${n}` : `${p.name} apuesta ${n}`, { color: pcolor(+k) });
       }
       if (g.timerEnd) {
         const rem = g.timerEnd - Date.now();
@@ -1805,37 +1705,33 @@
       }
     } else if (g.phase === 'demo' && cur != null && (a.phase !== 'demo' || a.cur !== cur) && !g.solved) {
       const p = g.players[cur];
-      if (p) toast(isMe(cur) ? '¡Te toca demostrar!' : `Demuestra ${p.name}`, { color: p.color, sound: 'turn' });
+      if (p) toast(isMe(cur) ? '¡Te toca demostrar!' : `Demuestra ${p.name}`, { color: pcolor(cur), sound: 'turn' });
     } else if (g.phase === 'done' && a.phase !== 'done') {
       const p = g.winner != null ? g.players[g.winner] : null;
-      toast(p ? (isMe(g.winner) ? '¡Ganaste la ficha!' : `¡${p.name} gana la ficha!`) : 'Nadie lo logró', p ? { color: p.color, sound: 'win' } : { sound: 'fail' });
+      toast(p ? (isMe(g.winner) ? '¡Ganaste la ficha!' : `¡${p.name} gana la ficha!`) : 'Nadie lo logró', p ? { color: pcolor(g.winner), sound: 'win' } : { sound: 'fail' });
     }
     a.bids = bids; a.phase = g.phase; a.cur = cur;
     applyFlash();
   }
   function playSolution() {
-    const g = ui.game; if (!g || !g.sol || g.sol.status !== 'solved' || g.playing) return;
+    const g = ui.game; if (!g || g.over || g.playing || C.optimal(g) == null) return;
     // Ya resuelto: solo se muestra y al final los robots vuelven a donde los dejó el jugador.
-    const replay = g.solved, after = JSON.stringify(pr.robots), afterMoves = ui.moves;
-    if (!replay) g.revealed = true;
-    g.playing = true; g.notice = null;
-    pr.robots = JSON.parse(ui.start); ui.moves = 0; changed(); renderGame();
-    const moves = g.sol.moves.slice();
+    const replay = g.solved;
+    if (!act({ type: replay ? 'replay' : 'reveal' })) return;
+    const { id, round } = g, moves = g.sol.moves.slice();
+    const alive = () => ui.game && ui.game.id === id && ui.game.round === round && ui.game.playing;
     const tick = () => {
-      if (ui.game !== g) return;
+      if (!alive()) return;
       const m = moves.shift();
-      if (!m) {
-        if (replay) { setTimeout(() => { if (ui.game !== g) return; g.playing = false; pr.robots = JSON.parse(after); ui.moves = afterMoves; changed(); renderGame(); }, 900); return; }
-        g.playing = false; renderGame(); return;
-      }
-      ui.robot = m.robot; moveRobot(m.dir);
+      if (!m) { if (replay) setTimeout(() => { if (alive()) act({ type: 'playEnd' }); }, 900); else act({ type: 'playEnd' }); return; }
+      ui.robot = m.robot; act({ type: 'move', robot: m.robot, dir: m.dir });
       setTimeout(tick, 650);
     };
     setTimeout(tick, 400);
   }
   $('#gameShow').onclick = playSolution;
   $('#gameReplay').onclick = playSolution;
-  // Traza del movimiento deshecho, recorrida al revés. `was`: robots antes de deshacer.
+  // Sin partida: traza del movimiento deshecho, recorrida al revés. `was`: robots antes de deshacer.
   function undoTrail(was) {
     const moved = Object.keys(pr.robots).filter((n) => was[n] && was[n].join() !== pr.robots[n].join());
     if (moved.length !== 1) return;
@@ -1845,32 +1741,29 @@
       if (path[path.length - 1].join() !== was[name].join()) continue;
       path.reverse();
       trails.push({ name, path, t: performance.now() });
-      if (!(ui.game && ui.game.explore)) ui.lastTrail = { id: (ui.lastTrail ? ui.lastTrail.id : 0) + 1, name, path };
       return;
     }
   }
   function undoMove() {
-    const was = pr.robots;
     const g = ui.game;
-    if (g && g.net && !g.explore && !ui.netRemote) {
-      if (!netMyTurn() || g.solved) return;
-      if (ui.net.role === 'client') { ui.net.conn.emit('act', { a: 'undo' }); return; }
-    }
     if (g) {
-      if (g.playing || (!g.explore && (g.solved || (g.multi && g.phase !== 'demo'))) || !g.hist.length) return;
-      pr.robots = JSON.parse(g.hist.pop()); ui.moves = Math.max(0, ui.moves - 1);
-      undoTrail(was);
-      changed(); renderGame();
+      if (g.over) return;
+      if (g.net && !g.explore && !g.playing) {
+        if (!netMyTurn() || g.solved) return;
+        if (ui.net.role === 'client') { netSendIntent('act', { a: 'undo' }); return; }
+      }
+      act({ type: 'undo', by: actor(g) });
     } else if (ui.tool === 'robot' && undoStack.length) {
+      const was = pr.robots;
       $('#undo').click(); ui.moves = Math.max(0, ui.moves - 1);
       undoTrail(was); syncPalette(); render();
     }
   }
   $('#gameBack').onclick = undoMove;
-  $('#gameSub').addEventListener('click', (e) => { if (e.target.closest('.eye') && ui.game) { ui.game.showMin = !ui.game.showMin; renderGame(); } });
+  $('#gameSub').addEventListener('click', (e) => { const g = ui.game; if (e.target.closest('.eye') && g) { const k = g.id + ':' + g.round; ui.showMin = ui.showMin === k ? null : k; renderGame(); } });
   $('#gameStart').onclick = startGame;
-  $('#gameNext').onclick = () => { if (ui.game && performance.now() - (ui.game.roundAt || 0) > 700) nextRound(true); };
-  $('#gameRetry').onclick = () => { if (!ui.game || (ui.game.solved && !ui.game.explore)) return; pr.robots = JSON.parse(ui.start); ui.moves = 0; ui.game.hist = []; changed(); renderGame(); };
+  $('#gameNext').onclick = () => { if (ui.game && now() - (ui.game.roundAt || 0) > 700) act({ type: 'next' }); };
+  $('#gameRetry').onclick = () => act({ type: 'retry' });
   $('#gameEnd').onclick = () => { if (ui.game && ui.game.over) { ui.game = null; renderGame(); renderPlayers(); syncPalette(); render(); netDirty(); } else endGame(true); };
 
   // Clic en una casilla (2D o 3D): elige el robot que haya ahí o desliza el elegido hacia ese lado.
@@ -1934,7 +1827,7 @@
   function applyBlock(board, k, add) { if (add) { board.blocked.add(k); delete board.targets[k]; delete board.mirrors[k]; } else board.blocked.delete(k); }
   function addL(board, [r, c]) {
     const corners = [[C.hKey(r, c), C.vKey(r, c)], [C.hKey(r, c), C.vKey(r, c + 1)], [C.hKey(r + 1, c), C.vKey(r, c)], [C.hKey(r + 1, c), C.vKey(r, c + 1)]];
-    for (const k of corners[Math.floor(Math.random() * 4)]) if (!C.isOuter(board, k)) board.walls.add(k);
+    for (const k of corners[Math.floor(freshRnd()() * 4)]) if (!C.isOuter(board, k)) board.walls.add(k);
   }
   svg.addEventListener('pointermove', (ev) => {
     const [x, y] = toBoard(ev);
@@ -1986,7 +1879,16 @@
     if (!ui.start) return;
     checkpoint(); pr.robots = JSON.parse(ui.start); ui.start = null; ui.moves = 0; syncPalette(); changed();
   };
-  $('#randomRobots').onclick = () => { if ((ui.game && ui.game.multi && (ui.game.phase !== 'bid' || ui.game.timerEnd)) || (ui.net && ui.net.role === 'client')) return; checkpoint(); pr.robots = C.randomRobots(pr.board); ui.moves = 0; if (!ui.game || ui.game.over) setSeed(null); if (ui.game && !ui.game.over) { startRound(); changed(); return; } ui.start = null; syncPalette(); changed(); };
+  $('#randomRobots').onclick = () => {
+    const g = ui.game;
+    if (netClient() || (g && g.over && g.multi)) return; // entre varios, terminada la partida los robots quedan quietos
+    const robots = C.randomRobots(pr.board, freshRnd());
+    if (g && !g.over) { // la ronda vuelve a empezar, si el núcleo lo permite (con varios, solo antes de apostar)
+      if (C.validate(g, { type: 'reposition', robots })) return;
+      checkpoint(); act({ type: 'reposition', robots }); return;
+    }
+    checkpoint(); pr.robots = robots; ui.moves = 0; setSeed(null); ui.start = null; syncPalette(); changed();
+  };
 
   // ---------- Controles del tablero ----------
   $('#size').value = pr.n;
@@ -1994,11 +1896,11 @@
     const n = C.evenSize($('#size').value);
     $('#size').value = n;
     if (n === pr.n) return;
-    checkpoint(); C.setSize(pr, n); changed();
+    checkpoint(); C.setSize(pr, n, freshRnd()); changed();
   });
   const boardOp = (fn) => () => { checkpoint(); fn(pr.board); changed(); };
   $('#playRandom').onclick = () => { if (ui.game) return; applySeed(newSeed()); };
-  $('#random').onclick = () => { checkpoint(); pr.board = C.randomBoard(pr.n, Math.random, { mirrors: $('#randMirrors').checked }); changed(); };
+  $('#random').onclick = () => { checkpoint(); pr.board = C.randomBoard(pr.n, freshRnd(), { mirrors: $('#randMirrors').checked }); changed(); };
   $('#clearWalls').onclick = boardOp((b) => b.walls.clear());
   $('#clearAll').onclick = boardOp((b) => { b.walls.clear(); b.targets = {}; b.mirrors = {}; b.blocked.clear(); });
   $('#resetCenter').onclick = boardOp((b) => C.resetCenter(b));
@@ -2051,7 +1953,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     msg(`Descargado: ${name}`);
   }
-  $('#saveJson').onclick = () => download('ricochet_proyecto.json', JSON.stringify(C.serializeProject(pr), null, 1), 'application/json');
+  $('#saveJson').onclick = () => download('rebote_proyecto.json', JSON.stringify(C.serializeProject(pr), null, 1), 'application/json');
   $('#loadJson').onclick = () => $('#fileInput').click();
   $('#fileInput').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -2082,10 +1984,10 @@
   // ---------- Exportar ----------
   $('#exportStl').onclick = () => {
     const files = C.stlFiles(pr, params);
-    download(params.colorMode === 'inlay' ? 'ricochet_tablero_3mf.zip' : `ricochet_tablero_${files.length}_stl.zip`, C.zip(files.map((f) => ({ name: f.name, data: f.buffer }))), 'application/zip');
+    download(params.colorMode === 'inlay' ? 'rebote_tablero_3mf.zip' : `rebote_tablero_${files.length}_stl.zip`, C.zip(files.map((f) => ({ name: f.name, data: f.buffer }))), 'application/zip');
   };
   $('#exportRobot').onclick = () => { const f = C.robotStl(params); download(f.name, f.buffer, 'model/stl'); };
-  $('#exportFc').onclick = () => download('ricochet_tablero.FCMacro', C.freecadMacro(pr, params), 'text/x-python');
+  $('#exportFc').onclick = () => download('rebote_tablero.FCMacro', C.freecadMacro(pr, params), 'text/x-python');
 
   // API para el visor 3D
   // Al jugar, el tablero 3D puede ocupar el centro y el 2D pasar al panel lateral.
@@ -2115,7 +2017,7 @@
     if (ui.game) endGame(false);
     checkpoint();
     const n = C.evenSize(o.n);
-    if (n !== pr.n) { C.setSize(pr, n); $('#size').value = n; }
+    if (n !== pr.n) { C.setSize(pr, n, freshRnd()); $('#size').value = n; }
     pr.board = C.deserializeProject({ version: 3, n, board: o.board }).board;
     // Los robots que se vieron en la foto van donde estaban; los que faltan, al azar en casillas libres.
     const robots = {}, used = new Set();
@@ -2123,12 +2025,12 @@
       const k = `${p[0]}:${p[1]}`;
       if (C.ROBOTS[name] && p[0] >= 0 && p[1] >= 0 && p[0] < n && p[1] < n && !used.has(k) && !pr.board.blocked.has(k)) { robots[name] = [p[0], p[1]]; used.add(k); }
     }
-    const rnd = C.randomRobots(pr.board);
+    const rnd = freshRnd(), spots = C.randomRobots(pr.board, rnd);
     for (const name of Object.keys(C.ROBOTS)) if (!robots[name]) {
-      let p = rnd[name];
+      let p = spots[name];
       if (!p || used.has(`${p[0]}:${p[1]}`)) {
         for (let t = 0; t < 500; t++) {
-          const q = [Math.floor(Math.random() * n), Math.floor(Math.random() * n)], k = q.join(':');
+          const q = [Math.floor(rnd() * n), Math.floor(rnd() * n)], k = q.join(':');
           if (!used.has(k) && !pr.board.blocked.has(k) && !pr.board.targets[k]) { p = q; break; }
         }
       }
@@ -2165,16 +2067,65 @@
   $('#netName').value = store.get('rr-net-name') || '';
   if (q.get('humo')) humo(q.get('humo'));
 
-  // ---------- Prueba de humo (?humo=solo | ?humo=varios) ----------
+  // ---------- Prueba de humo (?humo=solo | ?humo=varios | ?humo=red) ----------
   // Juega sola con las mismas funciones que usan los botones y el teclado, y deja el resultado en
   // <body data-humo="ok|fallo" data-errores="N"> para tests/smoke.sh.
+  // Transporte en memoria para ?humo=red: anfitrión e invitados en la misma página, con la misma forma que las
+  // otras conexiones (emit, on, presence, peers, onPeers, me, leave).
+  function memoryHub() {
+    const eps = new Map();
+    const fireAll = () => eps.forEach((o) => o._fire());
+    return {
+      endpoint(id) {
+        const hs = {};
+        let pres = {}, cbs = [];
+        const ep = {
+          kind: 'memoria',
+          emit(topic, data) {
+            if (!eps.has(id)) return;
+            const d = JSON.parse(JSON.stringify(data ?? null));
+            eps.forEach((o, oid) => setTimeout(() => o._recv(topic, d, id, oid === id), 0));
+          },
+          on(topic, fn) { (hs[topic] ||= []).push(fn); return () => { hs[topic] = hs[topic].filter((x) => x !== fn); }; },
+          presence(p) { pres = { ...pres, ...p }; fireAll(); },
+          peers() { return [...eps].map(([pid, o]) => ({ peer: pid, presence: o._pres(), isMe: pid === id })); },
+          onPeers(fn) { cbs.push(fn); setTimeout(fn, 0); return () => { cbs = cbs.filter((x) => x !== fn); }; },
+          me: () => id,
+          leave() { eps.delete(id); fireAll(); },
+          _recv(topic, data, from, sameTab) { if (eps.has(id)) (hs[topic] || []).forEach((f) => f({ topic, data, peer: from, sameTab })); },
+          _pres: () => pres,
+          _fire() { setTimeout(() => cbs.forEach((f) => f()), 0); },
+        };
+        eps.set(id, ep); fireAll();
+        return ep;
+      },
+    };
+  }
+  // Invitado sin pantalla: habla el mismo protocolo y valida lo que recibe con el núcleo.
+  function headlessGuest(hub, id, name, code) {
+    const ep = hub.endpoint(id), gst = { ep, board: null, game: null };
+    ep.presence({ name, role: 'client', code });
+    ep.on('board', (m) => {
+      if (m.peer !== 'anfitrion') return;
+      if (!m.data || m.data.proto !== C.PROTO) { console.error('tablero sin la versión del protocolo'); return; }
+      gst.board = C.plainBoard(C.deserializeProject({ version: 3, n: m.data.n, board: m.data.board }).board);
+    });
+    ep.on('state', (m) => {
+      if (m.peer !== 'anfitrion' || !gst.board) return;
+      const r = C.parseHostState(m.data, gst.board, Date.now());
+      if (!r.ok && r.code === 'proto') console.error('estado sin la versión del protocolo');
+      if (r.ok && r.game) gst.game = r.game;
+    });
+    gst.send = (topic, data) => ep.emit(topic, { proto: C.PROTO, ...data });
+    return gst;
+  }
   async function humo(kind) {
     let errors = 0;
     addEventListener('error', () => { errors++; });
     addEventListener('unhandledrejection', () => { errors++; });
     const ce = console.error; console.error = (...a) => { errors++; ce.apply(console, a); };
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const until = async (f, ms = 30000) => { const t0 = Date.now(); while (!f()) { if (Date.now() - t0 > ms) throw new Error('tiempo agotado'); await wait(50); } };
+    const until = async (f, ms = 30000, what = '') => { const t0 = Date.now(); while (!f()) { if (Date.now() - t0 > ms) throw new Error('tiempo agotado ' + what); await wait(50); } };
     const done = (ok, info) => {
       document.body.dataset.humo = ok && !errors ? 'ok' : 'fallo';
       document.body.dataset.errores = String(errors);
@@ -2182,19 +2133,26 @@
       p.textContent = `humo=${document.body.dataset.humo} errores=${errors} ${info}`;
       document.body.append(p);
     };
+    const G = () => ui.game; // cada acción deja un estado nuevo: siempre se lee el de ahora
     const play = async (moves) => { for (const m of moves) { ui.robot = m.robot; moveRobot(m.dir); await wait(30); } };
+    // Espera un objetivo con solución (los que no tienen se saltan solos; los muy difíciles se saltan aquí).
+    const solvedRound = async () => {
+      await until(() => G().over || (G().sol && G().sol.status === 'solved') || (G().sol && G().sol.status === 'timeout'), 30000, 'solución');
+      while (!G().over && G().sol && G().sol.status !== 'solved') { act({ type: 'next' }); await until(() => G().over || G().sol, 30000, 'solución'); }
+      if (G().over) throw new Error('la partida terminó antes de tiempo');
+      return G().sol.moves;
+    };
     try {
-      const multi = kind === 'varios';
       if (ui.game) endGame(false);
+      if (kind === 'red') { done(...(await humoRed())); return; }
+      const multi = kind === 'varios';
       ui.pmode = multi ? 'multi' : 'solo';
       if (multi) ui.players = [{ name: 'Ana' }, { name: 'Beto' }];
       if (!applySeed('HUMO23', { n: 16, mirrors: true })) throw new Error('semilla');
       startGame();
-      const g = ui.game, facts = { objetivos: 0, fallo: false };
-      while (facts.objetivos < 3 && !g.over) {
-        await until(() => g.over || (g.sol && g.sol.status === 'solved'));
-        if (g.over) break;
-        const sol = g.sol.moves, n = sol.length;
+      const facts = { objetivos: 0, fallo: false };
+      while (facts.objetivos < 3) {
+        const sol = await solvedRound(), n = sol.length;
         if (multi) {
           // Ana apuesta de menos en la segunda ronda (falla y pasa el turno); Beto apuesta el mínimo.
           const anaFails = facts.objetivos === 1 && n > 1;
@@ -2203,23 +2161,105 @@
           startDemo();
           if (anaFails) {
             await play(sol.slice(0, 1));
-            await until(() => g.turn === 1);
+            await until(() => G().turn === 1);
             facts.fallo = true;
           }
           await play(sol);
-          if (g.winner !== (anaFails ? 1 : 0)) throw new Error('ganador equivocado en la ronda ' + (facts.objetivos + 1));
+          if (G().winner !== (anaFails ? 1 : 0)) throw new Error('ganador equivocado en la ronda ' + (facts.objetivos + 1));
         } else {
           await play(sol);
-          if (!g.solved || g.myMoves !== n) throw new Error(`no llegó con la solución (${g.myMoves} de ${n})`);
+          if (!G().solved || G().myMoves !== n) throw new Error(`no llegó con la solución (${G().myMoves} de ${n})`);
         }
         const st = C.decodeState(currentCode());
-        if (!st || JSON.stringify(st.deck) !== JSON.stringify(g.deck) || st.i !== g.i) throw new Error('el código no lleva la partida');
+        if (!st || JSON.stringify(st.deck) !== JSON.stringify(G().deck) || st.i !== G().i) throw new Error('el código no lleva la partida');
         facts.objetivos++;
-        nextRound(true);
+        act({ type: 'next' });
       }
-      const extra = multi ? ` puntos=${g.scores.join('-')} fallo=${facts.fallo}` : ` registro=${g.log.length}`;
+      const extra = multi ? ` puntos=${G().scores.join('-')} fallo=${facts.fallo}` : ` registro=${G().log.length}`;
       done(facts.objetivos >= 3 && (!multi || facts.fallo), `objetivos=${facts.objetivos}${extra}`);
     } catch (e) { done(false, String(e && e.message)); }
+
+    // En línea simulada: esta página es la anfitriona (Ana) y Beto es un invitado sin pantalla. Beto gana dos
+    // rondas (la segunda después de reconectarse con otra conexión), se desconecta en su turno de la tercera y
+    // Ana la gana. Al final la página entra como invitada a una sala de otra versión y debe avisarlo.
+    async function humoRed() {
+      const hub = ui.humoHub = memoryHub(), code = 'HUMO';
+      $('#netName').value = 'Ana';
+      ui.pmode = 'online'; renderPlayers();
+      if (!applySeed('HUMO23', { n: 16, mirrors: true })) throw new Error('semilla');
+      await netStart('host', code);
+      if (!ui.net) throw new Error('no se creó la sala');
+      let beto = headlessGuest(hub, 'beto1', 'Beto', code);
+      await until(() => netPlayers().length === 2, 5000, 'invitado en la sala');
+      startGame();
+      if (!G() || !G().net || G().players.map((p) => p.name).join() !== 'Ana,Beto') throw new Error('jugadores de la partida');
+      const facts = { rondas: 0, rechazos: 0, version: false, reconexion: false, ausente: false };
+      // Un invitado con otra versión: el anfitrión lo avisa y no aplica nada.
+      beto.ep.emit('bid', { n: 3 });
+      await until(() => ui.net.protoWarned, 5000, 'aviso de versión');
+      if (Object.keys(G().bids).length) throw new Error('aplicó un mensaje sin versión');
+      facts.version = true;
+      const sees = (f, what) => until(() => beto.game && f(beto.game), 10000, what);
+      const betoWins = async () => {
+        const sol = await solvedRound(), n = sol.length, round = G().round;
+        await sees((v) => v.round === round && v.sol && v.sol.status === 'solved', 'el invitado ve la ronda');
+        // Mover fuera de turno (aún se apuesta) se rechaza: los robots no cambian.
+        const before = JSON.stringify(G().robots), m0 = beto.game.sol.moves[0];
+        beto.send('act', { a: 'move', robot: m0.robot, dir: m0.dir });
+        await wait(150);
+        if (JSON.stringify(G().robots) !== before) throw new Error('aceptó un movimiento fuera de turno');
+        facts.rechazos++;
+        beto.send('bid', { n });
+        await until(() => G().bids[1], 5000, 'apuesta del invitado');
+        if (!placeBid(0, n + 1)) throw new Error('apuesta del anfitrión');
+        startDemo();
+        await sees((v) => v.phase === 'demo' && C.currentPlayer(v) === 1, 'turno del invitado');
+        for (const m of beto.game.sol.moves) { beto.send('act', { a: 'move', robot: m.robot, dir: m.dir }); await wait(60); }
+        await until(() => G().phase === 'done', 10000, 'demostración del invitado');
+        if (G().winner !== 1) throw new Error('ganador equivocado');
+        await sees((v) => v.phase === 'done' && v.winner === 1, 'el invitado ve que ganó');
+        facts.rondas++;
+        act({ type: 'next' });
+      };
+      await betoWins();
+      // Reconexión: Beto pierde la conexión y vuelve con otra; recupera su lugar y sus puntos.
+      beto.ep.leave();
+      await until(() => !herePeers().includes('beto1'), 5000, 'salida del invitado');
+      beto = headlessGuest(hub, 'beto2', 'Beto', code);
+      await until(() => G().players[1].peer === 'beto2' && beto.game && beto.game.scores[1] === 1, 10000, 'reconexión');
+      if (G().players.length !== 2) throw new Error('la reconexión sumó otro jugador');
+      facts.reconexion = true;
+      await betoWins();
+      // Beto se desconecta en su turno: pierde el turno y demuestra Ana.
+      const sol = await solvedRound(), n = sol.length;
+      await sees((v) => v.round === G().round, 'el invitado ve la ronda');
+      beto.send('bid', { n });
+      await until(() => G().bids[1], 5000, 'apuesta del invitado');
+      placeBid(0, n + 1); startDemo();
+      await until(() => C.currentPlayer(G()) === 1, 5000, 'turno del invitado');
+      beto.ep.leave();
+      await until(() => C.currentPlayer(G()) === 0, 10000, 'turno perdido');
+      if (!G().lastFail || G().lastFail.why !== 'disconnected') throw new Error('no se marcó la desconexión');
+      facts.ausente = true;
+      await play(G().sol.moves);
+      if (G().winner !== 0) throw new Error('Ana no ganó la tercera');
+      const puntos = G().scores.join('-');
+      netLeave();
+      // Ahora como invitada en la sala de un anfitrión de otra versión (sin `proto`): aviso claro, sin partida.
+      const viejo = hub.endpoint('viejo');
+      viejo.presence({ name: 'Viejo', role: 'host', code: 'VIEJ' });
+      $('#netName').value = 'Ana';
+      await netStart('client', 'VIEJ');
+      await until(() => netHost() === 'viejo', 5000, 'anfitrión viejo');
+      viejo.emit('board', { n: 16, board: C.serializeProject(pr).board });
+      viejo.emit('state', { seq: 1, robots: pr.robots, deck: [], players: [] });
+      await until(() => ui.net.protoWarned, 5000, 'aviso al invitado');
+      await wait(200);
+      const aviso = /otra versión/.test($('#netInfo').textContent) && !ui.game;
+      netLeave();
+      const ok = facts.rondas === 2 && facts.reconexion && facts.ausente && facts.version && facts.rechazos === 2 && aviso && puntos === '1-2';
+      return [ok, `rondas=${facts.rondas + 1} puntos=${puntos} reconexion=${facts.reconexion} ausente=${facts.ausente} version=${facts.version && aviso}`];
+    }
   }
 })();
 </script>

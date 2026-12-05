@@ -19,7 +19,7 @@ test('core.js no usa pantalla, almacenamiento ni red', () => {
   assert.deepEqual(win, [], 'window. fuera del export');
 });
 
-test('core.js no usa azar externo ni reloj', { todo: 'spec 002-alineacion-guias, FR-002' }, () => {
+test('core.js no usa azar externo ni reloj', () => {
   for (const [re, what] of [[/Math\.random/, 'Math.random'], [/\bDate\b/, 'Date'], [/\bperformance\b/, 'performance']])
     assert.ok(!re.test(js), 'aparece ' + what);
 });
