@@ -7,48 +7,131 @@
 <meta name="description" content="Escalera: juego de fichas numeradas. Forma escaleras y grupos, reorganiza la mesa y quédate sin fichas.">
 <title>Escalera</title>
 <style>
+/* openboard:comun:inicio */
+/* Copia de comun/base.css: no la edites aquí. Cambia el original y corre `npm run sync` en la raíz. */
+/* openboard: sistema visual común (guías, «Sistema visual y de interacción»).
+   Cada juego define aparte solo los colores de su mesa; sus colores oscuros van en
+   :root[data-scheme="dark"], que pone OpenBoardUI. */
+:root {
+  --bg: #f4efe4; --panel: #fffaf0; --ink: #23201a; --muted: #5e574a; --line: #cfc4ad;
+  --accent: #1f5f8b; --accent-ink: #ffffff; --bad: #b3261e; --ok: #2e7d32; --focus: #e0a000;
+  --shadow: 0 2px 8px rgba(0,0,0,.15); --toast: #23201a; --toast-ink: #fffaf0; --toast-warn: #ff6b5b;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --radius: 10px; --radius-lg: 14px; --tap: 44px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
+  --accent: #6fb3e6; --accent-ink: #0d1b26; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
+  --shadow: 0 2px 8px rgba(0,0,0,.5); --toast: #ece7dc; --toast-ink: #17191c; --toast-warn: #b3261e;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
+    --accent: #6fb3e6; --accent-ink: #0d1b26; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
+    --shadow: 0 2px 8px rgba(0,0,0,.5); --toast: #ece7dc; --toast-ink: #17191c; --toast-warn: #b3261e;
+    color-scheme: dark;
+  }
+}
+
+/* Reset mínimo */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+body { font: 16px/1.4 var(--font); -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+h1, h2, h3 { margin: .3em 0; line-height: 1.2; }
+button, select, input, textarea { font: inherit; color: inherit; }
+a { color: var(--accent); }
+[hidden] { display: none !important; }
+
+/* Controles */
+button {
+  min-height: var(--tap); min-width: var(--tap); padding: 8px 14px; border-radius: var(--radius);
+  border: 1px solid var(--line); background: var(--panel); cursor: pointer; touch-action: manipulation;
+}
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.danger { color: var(--bad); }
+button:disabled, button[aria-disabled="true"] { opacity: .45; cursor: default; }
+select, input[type=text], input[type=number], input[type=search], textarea {
+  min-height: var(--tap); padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--line);
+  background: var(--panel); max-width: 100%;
+}
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Botón grande con subtítulo (modos del inicio, menús) */
+.big { width: 100%; text-align: left; padding: 14px 16px; font-size: 1.05rem; }
+.big small { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; }
+.big.primary small { color: inherit; opacity: .92; }
+
+/* Segmentado: botones con aria-pressed */
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.seg > button { border: 0; border-radius: 0; border-right: 1px solid var(--line); }
+.seg > button:last-child { border-right: 0; }
+.seg > button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+/* Casilla con su texto, del alto de un botón */
+.check { display: flex; gap: 10px; align-items: center; min-height: var(--tap); }
+.check input { width: 22px; height: 22px; flex: none; margin: 0; }
+
+/* Etiqueta de tecla */
+kbd {
+  display: inline-block; min-width: 1.4em; padding: 0 .3em; border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 4px; font: 600 .75em/1.5 var(--mono); text-align: center; color: var(--muted); background: transparent;
+}
+button kbd { margin: 0 .35em 0 0; vertical-align: .1em; }
+button > kbd:last-child:not(:first-child) { margin: 0 0 0 .35em; }
+button.primary kbd { color: inherit; border-color: currentColor; }
+@media (hover: none) and (pointer: coarse) { kbd.key { display: none; } }
+
+/* Pantallas, disposición y paneles */
+.screen { min-height: 100%; }
+.wrap { max-width: 720px; margin: 0 auto; padding: var(--s4); }
+.stack > * + * { margin-top: var(--s3); }
+.row { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: center; }
+.grow { flex: 1; }
+.muted { color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px; }
+
+/* Avisos breves */
+#toasts {
+  position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; display: flex;
+  flex-direction: column; gap: 6px; max-width: min(420px, calc(100% - 24px)); pointer-events: none;
+}
+.toast {
+  background: var(--toast); color: var(--toast-ink); padding: 10px 14px; border-radius: var(--radius);
+  box-shadow: var(--shadow); font-size: .95rem; animation: ob-toast .2s ease-out;
+}
+.toast.warn { border-left: 4px solid var(--toast-warn); }
+@keyframes ob-toast { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Sin animaciones: preferencia del sistema o ajuste «Sin animaciones» */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+:root.reduce-motion *, :root.reduce-motion *::before, :root.reduce-motion *::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important;
+}
+/* openboard:comun:fin */
+  /* ---------- Colores de la mesa (los generales vienen del bloque común) */
   :root {
-    --bg: #f4f1ea; --panel: #ffffff; --ink: #1d1b18; --muted: #5e584f; --line: #cfc7b8;
     --felt: #2f6b4f; --felt2: #285c44; --slot: rgba(255,255,255,.16); --slotline: rgba(255,255,255,.8);
-    --tile: #fffaf0; --tileline: #b9ad97; --accent: #1f5fae; --accent-ink: #ffffff; --bad: #b3261e; --ok: #2e7d32;
+    --tile: #fffaf0; --tileline: #b9ad97;
     --c0: #c62828; --c1: #1557b0; --c2: #9a5b00; --c3: #222222;
     --p0: #00796b; --p1: #6a1b9a; --p2: #c43e00; --p3: #ad1457;
-    --focus: #ffbf00; --shadow: 0 2px 8px rgba(0,0,0,.18);
   }
-  :root[data-theme="dark"] {
-    --bg: #17181b; --panel: #23252a; --ink: #f1efe9; --muted: #b5b0a6; --line: #3c3f46;
+  :root[data-scheme="dark"] {
     --felt: #1d3b2f; --felt2: #183226; --slot: rgba(255,255,255,.08); --slotline: rgba(255,255,255,.7);
-    --tile: #2c2d33; --tileline: #5b5d66; --accent: #7fb0ff; --accent-ink: #0d1626; --bad: #ff8a80; --ok: #81c784;
+    --tile: #2c2d33; --tileline: #5b5d66;
     --c0: #ff7b72; --c1: #79b8ff; --c2: #f2b84b; --c3: #f0f0f0;
     --p0: #4db6ac; --p1: #ce93d8; --p2: #ffab76; --p3: #f48fb1;
-    --shadow: 0 2px 8px rgba(0,0,0,.5);
   }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; }
-  body { background: var(--bg); color: var(--ink); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-  button, select, input { font: inherit; color: inherit; }
-  button { min-height: 44px; min-width: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; touch-action: manipulation; }
-  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
-  button:disabled { opacity: .45; cursor: default; }
-  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-  select, input[type=text], input[type=number] { min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); max-width: 100%; }
   label { display: block; }
-  h1, h2, h3 { margin: .3em 0; line-height: 1.2; }
-  [hidden] { display: none !important; }
-  .screen { min-height: 100%; }
-  .wrap { max-width: 720px; margin: 0 auto; padding: 16px; }
-  .stack > * + * { margin-top: 12px; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .grow { flex: 1; }
-  .muted { color: var(--muted); }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
-  .big { width: 100%; text-align: left; padding: 14px 16px; font-size: 1.05rem; }
-  .big small { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; }
-  .big.primary small { color: inherit; opacity: .92; }
   .logo { display: flex; align-items: center; gap: 10px; }
   .field { display: grid; gap: 4px; }
-  .check { display: flex; gap: 10px; align-items: center; min-height: 44px; grid-column: 1 / -1; }
-  .check input { width: 22px; height: 22px; flex: none; }
+  .check { grid-column: 1 / -1; }
   .tile.locked { opacity: .6; cursor: not-allowed; }
   .combo-bg.locked { fill: rgba(0,0,0,.18); }
   .field > span { font-size: .9rem; color: var(--muted); }
@@ -56,7 +139,7 @@
   .seatrow { display: grid; grid-template-columns: 44px 1fr auto auto; gap: 6px; align-items: center; }
   .badge { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; font-weight: 700; font-size: .85rem; flex: none; }
   .m0 { background: var(--p0); } .m1 { background: var(--p1); } .m2 { background: var(--p2); } .m3 { background: var(--p3); }
-  :root[data-theme="dark"] .badge { color: #111; }
+  :root[data-scheme="dark"] .badge { color: #111; }
 
   /* ---------- Jugar */
   #sJugar { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
@@ -99,7 +182,9 @@
   @keyframes fly { from { opacity: 0; transform: translateY(-1.2px); } to { opacity: 1; transform: none; } }
   .freshring { fill: none; stroke: var(--focus); stroke-width: .06; animation: fade 2.2s ease-out forwards; animation-delay: var(--fd, 0ms); }
   @keyframes fade { from { opacity: 1; } to { opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .fresh > .anim, .freshring { animation: none; } .freshring { opacity: 0; } }
+  /* Sin animaciones (sistema o ajuste): el anillo de lo recién jugado no se queda fijo. */
+  @media (prefers-reduced-motion: reduce) { .freshring { opacity: 0; } }
+  :root.reduce-motion .freshring { opacity: 0; }
   #ghost { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 50; filter: drop-shadow(0 6px 8px rgba(0,0,0,.35)); }
 
   /* ---------- Capas */
@@ -108,14 +193,12 @@
   #modal table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
   #modal th, #modal td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
   #modal td.n { text-align: right; }
-  #toasts { position: fixed; left: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 60; max-width: calc(100% - 24px); pointer-events: none; }
-  .toast { background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 10px; box-shadow: var(--shadow); max-width: 420px; }
   .mini { display: block; width: 100%; background: var(--felt); border-radius: 10px; }
   .rules svg { display: block; max-width: 100%; }
   .k { display: none; margin-left: 6px; font-size: .75em; padding: 0 4px; opacity: .8; background: transparent; color: inherit; border-color: currentColor; }
   @media (hover: hover) and (pointer: fine) and (min-width: 700px) { .k { display: inline-block; } }
   .keys.big-keys { font-size: 1rem; }
-  kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 0 6px; font: .9em ui-monospace, monospace; background: var(--panel); }
+  .keys kbd { font-size: .9em; color: var(--ink); }
   .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; }
   .codebox { font: 700 2rem ui-monospace, monospace; letter-spacing: .2em; }
   @media (max-width: 480px) {
@@ -142,18 +225,21 @@
         <div><h1>Escalera</h1><div class="muted">Forma escaleras y grupos, reorganiza la mesa y quédate sin fichas.</div></div>
       </div>
       <div id="continueBox" class="stack"></div>
-      <button class="big primary" data-go="bots">Jugar contra bots<small>Tú contra 1 a 3 rivales de la computadora</small></button>
-      <button class="big" data-go="solo">Solitario<small>Vacía tu atril robando lo menos posible</small></button>
-      <button class="big" data-go="local">Varios en este dispositivo<small>De 2 a 4 personas, pasándose el turno</small></button>
-      <button class="big" data-go="online">En línea<small>Crea una sala o entra con un código</small></button>
+      <button class="big primary" data-go="bots" data-key="C">Contra la computadora<small>Tú contra 1 a 3 rivales de la computadora</small></button>
+      <button class="big" data-go="solo" data-key="S">Solitario<small>Vacía tu atril robando lo menos posible</small></button>
+      <button class="big" data-go="local" data-key="V">Varios en este dispositivo<small>De 2 a 4 personas, pasándose el turno</small></button>
+      <button class="big" data-go="online" data-key="L">En línea<small>Crea una sala o entra con un código</small></button>
       <div class="row">
-        <button id="btnOpenFile">Abrir partida…</button>
-        <button id="btnRules">Reglas</button>
+        <button id="btnOpenFile" data-key="A">Abrir partida…</button>
+        <button id="btnRules" data-key="R">Reglas</button>
+      </div>
+      <div class="row">
         <label class="row"><span class="muted">Tema</span>
           <select id="themeSel" aria-label="Tema">
             <option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option>
           </select>
         </label>
+        <label class="check"><input type="checkbox" id="motionChk"> Sin animaciones</label>
       </div>
       <input id="fileInput" type="file" accept=".json,application/json" hidden>
     </div>
@@ -162,7 +248,7 @@
   <!-- ======================================================= Configurar -->
   <section id="sConfig" class="screen" hidden>
     <div class="wrap stack">
-      <div class="row"><button data-back aria-label="Volver">←</button><h2 id="cfgTitle" class="grow">Configurar</h2></div>
+      <div class="row"><button data-back data-esc aria-label="Volver" aria-keyshortcuts="Escape" title="Volver (Esc)">←</button><h2 id="cfgTitle" class="grow">Configurar</h2></div>
       <form id="cfgForm" class="stack" autocomplete="off"></form>
     </div>
   </section>
@@ -170,7 +256,7 @@
   <!-- ======================================================= Sala en línea -->
   <section id="sLobby" class="screen" hidden>
     <div class="wrap stack">
-      <div class="row"><button id="lobbyBack" aria-label="Salir de la sala">←</button><h2 class="grow">Sala en línea</h2></div>
+      <div class="row"><button id="lobbyBack" data-esc aria-label="Salir de la sala" aria-keyshortcuts="Escape" title="Salir de la sala (Esc)">←</button><h2 class="grow">Sala en línea</h2></div>
       <div id="lobbyBody" class="stack"></div>
     </div>
   </section>
@@ -178,7 +264,7 @@
   <!-- ======================================================= Reglas -->
   <section id="sReglas" class="screen rules" hidden>
     <div class="wrap stack">
-      <div class="row"><button data-back aria-label="Volver">←</button><h2 class="grow">Cómo se juega</h2></div>
+      <div class="row"><button data-back data-esc aria-label="Volver" aria-keyshortcuts="Escape" title="Volver (Esc)">←</button><h2 class="grow">Cómo se juega</h2></div>
       <div id="rulesBody" class="stack"></div>
     </div>
   </section>
@@ -204,14 +290,268 @@
   </section>
 </div>
 <div id="overlay" hidden><div id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></div></div>
-<div id="toasts" aria-live="polite"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
 <div id="ghost" hidden></div>
 
+<script>
+/* openboard:comun:inicio */
+/* Copia de comun/ui.js: no la edites aquí. Cambia el original y corre `npm run sync` en la raíz. */
+// openboard: interacción común (guías, «Sistema visual y de interacción»). Sin dependencias.
+// Expone window.OpenBoardUI: tema, «Sin animaciones», sonido, avisos, pantallas, atajos con su
+// etiqueta, Esc con una pila de «cerrar/volver» y copiar al portapapeles.
+(function (root) {
+  'use strict';
+  if (!root || !root.document || root.OpenBoardUI) return;
+  const doc = root.document;
+  const html = doc.documentElement;
+  const KEYS = { theme: 'openboard-tema', motion: 'openboard-sin-animaciones', sound: 'openboard-sonido' };
+  const THEMES = ['auto', 'light', 'dark'];
+
+  const store = {
+    get(k) { try { return root.localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { root.localStorage.setItem(k, v); return true; } catch (e) { return false; } },
+    del(k) { try { root.localStorage.removeItem(k); } catch (e) { /* sin almacenamiento */ } },
+  };
+  const media = (q) => { try { return root.matchMedia ? root.matchMedia(q) : null; } catch (e) { return null; } };
+  const onMedia = (m, fn) => { if (!m) return; try { m.addEventListener('change', fn); } catch (e) { try { m.addListener(fn); } catch (e2) { /* navegador viejo */ } } };
+  const darkMQ = media('(prefers-color-scheme: dark)');
+  const motionMQ = media('(prefers-reduced-motion: reduce)');
+
+  // ------------------------------------------------------------ Cambios de ajustes
+  const listeners = [];
+  function emit(what) { listeners.slice().forEach((fn) => { try { fn(what); } catch (e) { setTimeout(() => { throw e; }); } }); }
+
+  // ------------------------------------------------------------ Tema
+  let theme = THEMES.indexOf(store.get(KEYS.theme)) >= 0 ? store.get(KEYS.theme) : 'auto';
+  const scheme = () => (theme === 'dark' || (theme === 'auto' && darkMQ && darkMQ.matches) ? 'dark' : 'light');
+  function applyTheme() {
+    html.setAttribute('data-theme', theme);
+    html.setAttribute('data-scheme', scheme());
+  }
+  function setTheme(v, opts) {
+    if (THEMES.indexOf(v) < 0) v = 'auto';
+    theme = v;
+    if (!opts || opts.save !== false) store.set(KEYS.theme, v);
+    applyTheme();
+    emit('theme');
+  }
+  onMedia(darkMQ, () => { applyTheme(); emit('theme'); });
+
+  // ------------------------------------------------------------ Sin animaciones y sonido
+  let noMotion = store.get(KEYS.motion) === '1';
+  function applyMotion() { html.classList.toggle('reduce-motion', noMotion); }
+  function setNoMotion(on, opts) {
+    noMotion = !!on;
+    if (!opts || opts.save !== false) store.set(KEYS.motion, noMotion ? '1' : '0');
+    applyMotion();
+    emit('motion');
+  }
+  const reducedMotion = () => noMotion || !!(motionMQ && motionMQ.matches);
+  onMedia(motionMQ, () => emit('motion'));
+  let sound = store.get(KEYS.sound) !== '0';
+  function setSound(on, opts) {
+    sound = !!on;
+    if (!opts || opts.save !== false) store.set(KEYS.sound, sound ? '1' : '0');
+    emit('sound');
+  }
+
+  // Une un <select> de tema o una casilla a su ajuste, en los dos sentidos.
+  function bindTheme(select) {
+    if (!select) return;
+    select.value = theme;
+    select.addEventListener('change', () => setTheme(select.value));
+    listeners.push(() => { if (select.value !== theme) select.value = theme; });
+  }
+  function bindCheck(input, get, set) {
+    if (!input) return;
+    input.checked = get();
+    input.addEventListener('change', () => set(input.checked));
+    listeners.push(() => { input.checked = get(); });
+  }
+
+  // ------------------------------------------------------------ Avisos breves (nunca alert)
+  function toastBox() {
+    let box = doc.getElementById('toasts');
+    if (!box) { box = doc.createElement('div'); box.id = 'toasts'; doc.body.appendChild(box); }
+    if (!box.getAttribute('role')) box.setAttribute('role', 'status');
+    if (!box.getAttribute('aria-live')) box.setAttribute('aria-live', 'polite');
+    return box;
+  }
+  function toast(text, opts) {
+    opts = opts || {};
+    const box = toastBox();
+    const t = doc.createElement('div');
+    t.className = 'toast' + (opts.warn ? ' warn' : '');
+    t.textContent = String(text);
+    box.appendChild(t);
+    while (box.children.length > 4) box.removeChild(box.firstChild);
+    setTimeout(() => { if (t.parentNode) t.parentNode.removeChild(t); }, opts.ms || (opts.warn ? 5000 : 3500));
+    return t;
+  }
+
+  // ------------------------------------------------------------ Pantallas
+  let current = null;
+  function showScreen(id) {
+    let shown = null;
+    doc.querySelectorAll('.screen').forEach((s) => { const on = s.id === id; s.hidden = !on; if (on) shown = s; });
+    current = id;
+    return shown;
+  }
+
+  // ------------------------------------------------------------ Esc: pila de «cerrar/volver»
+  const escStack = [];
+  // Apila fn para la próxima Esc y devuelve con qué quitarla (p. ej. si el diálogo se cerró con un botón).
+  // Al pulsar Esc se llama la de arriba y se quita, salvo que devuelva false (diálogo que no se cierra).
+  function pushEsc(fn) {
+    const entry = { fn };
+    escStack.push(entry);
+    return () => { const i = escStack.indexOf(entry); if (i >= 0) escStack.splice(i, 1); };
+  }
+  const usable = (el) => !!el && el.isConnected && !el.disabled && el.getAttribute('aria-disabled') !== 'true' && !el.closest('[hidden]');
+  function escTarget() {
+    const scr = current && doc.getElementById(current);
+    const b = scr && scr.querySelector('[data-esc]');
+    return usable(b) ? b : null;
+  }
+
+  // ------------------------------------------------------------ Atajos con su etiqueta visible
+  const shortcuts = [];
+  function parseKey(spec) {
+    const parts = String(spec).split('+');
+    const key = parts.pop();
+    return { key: key.length === 1 ? key.toLowerCase() : key, shift: parts.indexOf('Shift') >= 0, letter: /^[a-z]$/i.test(key) };
+  }
+  function keyLabel(spec) {
+    const p = parseKey(spec);
+    const k = { Escape: 'Esc', Enter: 'Enter', ' ': 'Espacio', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' }[p.key] || p.key.toUpperCase();
+    return (p.shift ? '⇧' : '') + k;
+  }
+  // key: 'Z', 'Shift+Z', 'M', '?'. target: botón (se pulsa) o función(evento).
+  // opts: screen (id donde vale), when() (condición extra), modal (vale con un diálogo abierto),
+  // label (false para no agregar la etiqueta), underline (subraya la letra en el texto del botón).
+  function shortcut(spec, target, opts) {
+    opts = opts || {};
+    const s = Object.assign({ spec, target }, parseKey(spec), { screen: opts.screen || null, when: opts.when || null, modal: !!opts.modal });
+    shortcuts.push(s);
+    if (target && target.nodeType === 1) {
+      const prev = target.getAttribute('aria-keyshortcuts');
+      target.setAttribute('aria-keyshortcuts', prev ? prev + ' ' + spec : spec);
+      if (opts.underline && s.letter) {
+        for (const n of target.childNodes) {
+          if (n.nodeType !== 3) continue;
+          const i = n.nodeValue.toLowerCase().indexOf(s.key);
+          if (i < 0) continue;
+          const rest = n.splitText(i);
+          const u = doc.createElement('u');
+          u.textContent = rest.nodeValue[0];
+          rest.nodeValue = rest.nodeValue.slice(1);
+          target.insertBefore(u, rest);
+          break;
+        }
+      }
+      if (opts.label !== false && !target.querySelector('kbd')) {
+        const k = doc.createElement('kbd');
+        k.className = 'key';
+        k.setAttribute('aria-hidden', 'true');
+        k.textContent = keyLabel(spec);
+        if (opts.labelAt === 'end') target.appendChild(k); else target.insertBefore(k, target.firstChild);
+      }
+    }
+    return () => { const i = shortcuts.indexOf(s); if (i >= 0) shortcuts.splice(i, 1); };
+  }
+  const typing = (t) => !!t && (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable);
+  function matches(s, e) {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k !== s.key) return false;
+    return !s.letter || e.shiftKey === s.shift;
+  }
+  doc.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.isComposing) return;
+    const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (e.key === 'Escape') {
+      if (escStack.length) {
+        const top = escStack[escStack.length - 1];
+        stop();
+        if (top.fn(e) !== false) { const i = escStack.indexOf(top); if (i >= 0) escStack.splice(i, 1); }
+        return;
+      }
+      const b = escTarget();
+      if (b) { stop(); b.click(); }
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+    for (let i = shortcuts.length - 1; i >= 0; i--) {
+      const s = shortcuts[i];
+      if (!matches(s, e)) continue;
+      if (escStack.length && !s.modal) continue;
+      if (s.screen && s.screen !== current) continue;
+      if (s.when && !s.when()) continue;
+      if (typeof s.target === 'function') { stop(); s.target(e); return; }
+      if (usable(s.target)) { stop(); s.target.click(); return; }
+    }
+  });
+
+  // ------------------------------------------------------------ Copiar al portapapeles
+  // Devuelve una promesa con true si se copió; si no, el juego muestra el texto para copiarlo a mano.
+  function copyText(text) {
+    const fallback = () => {
+      try {
+        const ta = doc.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+        doc.body.appendChild(ta);
+        ta.select();
+        const ok = doc.execCommand && doc.execCommand('copy');
+        ta.remove();
+        return !!ok;
+      } catch (e) { return false; }
+    };
+    try {
+      if (root.navigator.clipboard && root.navigator.clipboard.writeText) {
+        return root.navigator.clipboard.writeText(text).then(() => true, () => fallback());
+      }
+    } catch (e) { /* sin portapapeles */ }
+    return Promise.resolve(fallback());
+  }
+
+  applyTheme();
+  applyMotion();
+
+  root.OpenBoardUI = {
+    version: 1,
+    KEYS,
+    store,
+    theme: () => theme,
+    scheme,
+    setTheme,
+    hasSavedTheme: () => THEMES.indexOf(store.get(KEYS.theme)) >= 0,
+    bindTheme,
+    reducedMotion,
+    noMotion: () => noMotion,
+    setNoMotion,
+    bindMotion: (input) => bindCheck(input, () => noMotion, setNoMotion),
+    sound: () => sound,
+    setSound,
+    bindSound: (input) => bindCheck(input, () => sound, setSound),
+    onChange: (fn) => { listeners.push(fn); },
+    toast,
+    showScreen,
+    screen: () => current,
+    pushEsc,
+    shortcut,
+    keyLabel,
+    copyText,
+  };
+})(typeof window !== 'undefined' ? window : null);
+/* openboard:comun:fin */
+</script>
 <script src="core.js"></script>
 <script>
 (function () {
   'use strict';
   const C = window.EscaleraCore;
+  const OB = window.OpenBoardUI;
 
   // ------------------------------------------------------------ Textos (R12)
   const TEXTOS = {
@@ -262,7 +602,7 @@
   const params = new URLSearchParams(location.search);
   const HUMO = params.get('humo');
   const NET_LOCAL = params.get('net') === 'local' || location.protocol === 'file:';
-  const reducedMotion = () => HUMO || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const reducedMotion = () => HUMO || OB.reducedMotion();
   const randU32 = () => { try { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0]; } catch (e) { return (performance.now() * 1000) >>> 0; } };
   const randToken = () => { const A = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'; let s = ''; for (let i = 0; i < 24; i++) s += A[randU32() % A.length]; return s; };
   const store = {
@@ -285,33 +625,36 @@
   const origError = console.error.bind(console);
   console.error = function () { errorCount++; origError.apply(null, arguments); };
 
-  function toast(text, ms) {
-    const t = el('div', { class: 'toast', role: 'status', text });
-    $('#toasts').append(t);
-    setTimeout(() => t.remove(), HUMO ? 10 : ms || 3500);
+  // Avisos breves (comun/ui.js). opts: milisegundos o { ms, warn }.
+  function toast(text, opts) {
+    opts = typeof opts === 'number' ? { ms: opts } : Object.assign({}, opts);
+    if (HUMO) opts.ms = 10;
+    return OB.toast(text, opts);
   }
 
   // ------------------------------------------------------------ Preferencias y tema
   let prefs = C.decodePrefs(store.get(K.prefs)).prefs;
   const savePrefs = () => store.set(K.prefs, C.encodePrefs(prefs));
-  function applyTheme() {
-    const dark = prefs.theme === 'dark' || (prefs.theme === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  }
-  applyTheme();
-  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) { /* navegador viejo */ }
-  $('#themeSel').value = prefs.theme;
-  $('#themeSel').addEventListener('change', (e) => { prefs.theme = e.target.value; savePrefs(); applyTheme(); });
+  // Tema y «Sin animaciones» son comunes a todos los juegos (openboard-tema, openboard-sin-animaciones).
+  // El tema de escalera-prefs-v1 se adopta una vez si aún no hay uno común, y se sigue guardando ahí.
+  if (!OB.hasSavedTheme() && prefs.theme !== 'auto') OB.setTheme(prefs.theme);
+  OB.bindTheme($('#themeSel'));
+  OB.bindMotion($('#motionChk'));
+  OB.onChange((what) => { if (what === 'theme' && prefs.theme !== OB.theme()) { prefs.theme = OB.theme(); savePrefs(); } });
 
   // ------------------------------------------------------------ Pantallas y modal
   function show(id) {
-    $$('.screen').forEach((s) => { s.hidden = s.id !== id; });
+    OB.showScreen(id);
     ui.screen = id;
     if (id !== 'sJugar') stopClock();
   }
   let modalOnClose = null;
+  let modalEsc = null; // quita el «cerrar» del diálogo de la pila de Esc
   function openModal(title, body, buttons, opts) {
     opts = opts || {};
+    if (modalEsc) modalEsc();
+    // Esc cierra el diálogo, salvo el bloqueado («Pasa a…»), que se traga la tecla.
+    modalEsc = OB.pushEsc(opts.kind === 'locked' ? () => false : () => { modalEsc = null; closeModal(); });
     const m = $('#modal');
     m.innerHTML = '';
     m.append(el('h2', { id: 'modalTitle', text: title }));
@@ -330,13 +673,13 @@
     if (first && !HUMO) first.focus();
   }
   function closeModal() {
+    if (modalEsc) { modalEsc(); modalEsc = null; }
     $('#overlay').hidden = true;
     ui.modal = null;
     const f = modalOnClose;
     modalOnClose = null;
     if (f) f();
   }
-  $('#overlay').addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.modal && ui.modal !== 'locked') { e.stopPropagation(); closeModal(); } });
 
   // ------------------------------------------------------------ Dibujo de fichas (R10)
   const TW = 1, TH = 1.4, GAP = 0.08, CGAP = 0.5, RGAP = 0.35, PAD = 0.3;
@@ -966,7 +1309,6 @@
       return;
     }
     const lk = k.toLowerCase();
-    if (lk === 'z') { e.preventDefault(); if (e.shiftKey) draftRedo(); else draftUndo(); return; }
     if (lk === 'n' && ui.draft) {
       e.preventDefault();
       ui.keyboard = true;
@@ -980,7 +1322,6 @@
       return;
     }
     if (k === '?') { e.preventDefault(); showKeys(); return; }
-    if (lk === 'm') { e.preventDefault(); openGameMenu(); return; }
     if (lk === 'o') { e.preventDefault(); if (!$('#bSortC').disabled) sortBy(prefs.rackSort === 'color' ? 'number' : 'color'); return; }
     if (lk === 'r') { e.preventDefault(); draftReset(); return; }
     if (lk === 'c') { e.preventDefault(); confirmPlay(); return; }
@@ -1011,7 +1352,7 @@
       text += ' ' + (names.length === 1 ? 'Esta ficha es' : 'Estas fichas son') + ' de la mesa: ' + names.join(', ') + '. Arma tu bajada solo con fichas de tu atril; desde tu siguiente turno podrás reorganizar la mesa.';
     }
     ui.errCombo = { ci: err.combo != null ? err.combo : -1, cis: err.combos || (err.combo != null ? [err.combo] : []), text };
-    toast(text);
+    toast(text, { warn: true });
     render();
   }
   // ¿Cambió la mesa en este turno? (fichas puestas o movidas que se perderían al robar)
@@ -1051,6 +1392,12 @@
   $('#bSortN').addEventListener('click', () => sortBy('number'));
   $('#bHint').addEventListener('click', () => askHint());
   $('#bMenu').addEventListener('click', openGameMenu);
+  // Teclas comunes (comun/ui.js): Z, Mayús+Z y M pulsan su botón; las demás teclas de la mesa,
+  // arriba en «Teclado».
+  const inGame = { screen: 'sJugar', when: () => !ui.modal };
+  OB.shortcut('Z', $('#bUndo'), inGame);
+  OB.shortcut('Shift+Z', $('#bRedo'), inGame);
+  OB.shortcut('M', $('#bMenu'), inGame);
 
   // Aplica una acción a la partida local o del anfitrión.
   function commit(action) {
@@ -1272,8 +1619,7 @@
       openModal('Copiar enlace', el('div', { class: 'stack' }, el('p', { text: 'Copia este enlace para jugar el mismo reparto:' }), inp), [{ label: 'Cerrar', primary: true }]);
       setTimeout(() => { inp.focus(); inp.select(); }, 0);
     };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => toast('Enlace copiado.'), fallback);
-    else fallback();
+    OB.copyText(url).then((ok) => { if (ok) toast('Enlace copiado.'); else fallback(); });
   }
   function downloadGame() {
     if (!ui.game || ui.role === 'guest') return;
@@ -1292,7 +1638,7 @@
     if (d.partial && d.partial.actions.length) {
       openModal('Archivo dañado', el('p', { text: msg + ' Puedes abrir la parte válida (' + d.partial.actions.length + ' jugadas).' }),
         [{ label: 'Cancelar' }, { label: 'Abrir la parte válida', primary: true, fn: () => startFromSave(Object.assign({ ok: true }, d.partial), K.game, 'Se abrió la parte válida.') }]);
-    } else toast(msg);
+    } else toast(msg, { warn: true });
   }
   $('#btnOpenFile').addEventListener('click', () => $('#fileInput').click());
   $('#fileInput').addEventListener('change', (e) => {
@@ -1307,7 +1653,7 @@
   });
   const ATAJOS = [
     ['Tab / Mayús+Tab', 'Ir al atril y pasar a la ficha siguiente / anterior'], ['← → ↑ ↓', 'Moverse por el atril y la mesa'], ['Enter o Espacio', 'Tomar la ficha marcada / soltarla donde está el cursor'],
-    ['N', 'Soltar la ficha en una combinación nueva'], ['Esc', 'Soltar la ficha / devolver al atril la que pusiste'],
+    ['N', 'Soltar la ficha en una combinación nueva'], ['Esc', 'Cerrar el diálogo; en la mesa, soltar la ficha o devolver al atril la que pusiste'],
     ['Z / Mayús+Z', 'Deshacer / rehacer un movimiento'], ['R', 'Regresar la mesa al inicio del turno'],
     ['C', 'Confirmar la jugada y terminar el turno'], ['D', 'Robar y pasar (pide confirmar si ya moviste fichas)'], ['O', 'Ordenar el atril (alterna color / número)'],
     ['P', 'Pista (si están activas)'], ['M', 'Menú de la partida'], ['?', 'Ver estos atajos']];
@@ -1366,7 +1712,7 @@
     }
   }
   function describe(cfg) {
-    const m = { solo: 'Solitario', bots: 'Contra bots', local: 'Un dispositivo', online: 'En línea' }[cfg.mode];
+    const m = { solo: 'Solitario', bots: 'Contra la computadora', local: 'Varios en este dispositivo', online: 'En línea' }[cfg.mode];
     return m + ' · ' + cfg.seats.map((s) => s.name).join(', ');
   }
   $$('[data-go]').forEach((b) => b.addEventListener('click', () => {
@@ -1375,6 +1721,8 @@
   }));
   $$('[data-back]').forEach((b) => b.addEventListener('click', () => { if (ui.rulesFromGame) { ui.rulesFromGame = false; show('sJugar'); render(); } else { renderHome(); show('sInicio'); } }));
   $('#btnRules').addEventListener('click', () => showRules(false));
+  // Atajos del inicio: la letra se ve en su etiqueta y subrayada en el nombre.
+  $$('#sInicio [data-key]').forEach((b) => OB.shortcut(b.getAttribute('data-key'), b, { screen: 'sInicio', underline: true }));
 
   // ------------------------------------------------------------ Configurar (FR-010, FR-012)
   function sel(name, options, value, label) {
@@ -1424,7 +1772,7 @@
     preset = preset || {};
     const form = $('#cfgForm');
     form.innerHTML = '';
-    $('#cfgTitle').textContent = { bots: 'Jugar contra bots', solo: 'Solitario', local: 'Varios en este dispositivo' }[mode];
+    $('#cfgTitle').textContent = { bots: 'Contra la computadora', solo: 'Solitario', local: 'Varios en este dispositivo' }[mode];
     let hintSel;
     if (mode === 'bots' || mode === 'solo') {
       form.append(el('label', { class: 'field' }, el('span', { text: 'Tu nombre' }), el('input', { type: 'text', name: 'name', maxlength: 20, value: prefs.name || 'Tú', required: true, 'aria-label': 'Tu nombre' })));
@@ -1779,7 +2127,7 @@
     if (window.claude && typeof window.claude.use === 'function') {
       try { const nr = await window.claude.use('room', { name: 'escalera-' + code }); if (nr) return roomNet(nr); } catch (e) { why.push('sala de claude.ai: ' + (e && e.message)); }
     }
-    if (typeof BroadcastChannel !== 'undefined') { toast('Sin conexión directa (' + why.join('; ') + '): la sala solo funciona entre pestañas de este navegador.', 6000); return localNet(code); }
+    if (typeof BroadcastChannel !== 'undefined') { toast('Sin conexión directa (' + why.join('; ') + '): la sala solo funciona entre pestañas de este navegador.', { ms: 6000, warn: true }); return localNet(code); }
     return { error: 'No se pudo conectar (' + why.join('; ') + ').' };
   }
   function netLeave() {
