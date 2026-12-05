@@ -26,9 +26,18 @@ Registro de decisiones de openboard: qué se decidió, por qué y qué se descar
 
 ## Despliegue en Cloudflare Workers con archivos estáticos (2026-12-05)
 
-- `wrangler.jsonc` publica la raíz del repo como archivos estáticos. `.assetsignore` deja fuera pruebas, specs, documentación y configuración. No hay paso de compilación: los juegos se siguen abriendo como `file://`.
+- `wrangler.jsonc` publica la raíz del repo como archivos estáticos. `.assetsignore` deja fuera pruebas, specs, documentación, configuración y `comun/` (su contenido ya va copiado dentro de cada página). No hay paso de compilación: los juegos se siguen abriendo como `file://`.
 - Por ahora no hay Worker con código. El primero será el de los reportes (`/api/solicitud`, tomado de estado-gob).
-- Se publica solo desde GitHub Actions, con los workflows de `camiones-basura-gdl`.
+- Se publica solo desde GitHub Actions, con los workflows de `camiones-basura-gdl`:
+  - `release.yml`: con cada push a `main` calcula la versión a partir de los commits (Conventional Commits). Si hay `feat` o `fix`, espera aprobación en el ambiente «production», despliega y crea el tag y el Release.
+  - `desplegar.yml`: publica a mano un tag (para regresar a una versión) o `main`.
+  - `vista-previa.yml` y `vista-previa-fork.yml`: una URL de vista previa en cada PR.
+  - `pr-titulo.yml`: el título del PR sigue Conventional Commits.
+  - `pruebas.yml` (propio de openboard): `npm run check`, `npm test` y `wrangler deploy --dry-run` en cada PR.
+- Merge solo con squash, como en los demás repos de la organización: el título del PR queda como el commit en `main`, y de ahí salen la versión y las notas. Los merges anteriores al despliegue se quedan como están.
+- La portada muestra la versión al pie (`class="ver"`), que el despliegue reemplaza; en local se ve «dev».
+- `404.html` en la raíz para las rutas que no existen (`not_found_handling: "404-page"`).
+- `compatibility_date` es 2026-11-17, la más nueva que acepta el wrangler fijado en los workflows (4.160.1). Para archivos estáticos no cambia nada.
 
 ## Reportes: formulario sin cuenta y enlace a GitHub (2026-12-05)
 

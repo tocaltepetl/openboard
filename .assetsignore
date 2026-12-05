@@ -15,6 +15,9 @@ docs
 */tests
 */package.json
 */.gitignore
-comun/sync.js
+comun
 servicios
 LICENSE
+.shots
+.prof-*
+.wrangler

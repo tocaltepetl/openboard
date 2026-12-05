@@ -2,7 +2,7 @@
 
 Compendio de juegos de mesa para el navegador. Cada juego es una página estática: abre su `index.html` y juega, sin instalar nada ni crear cuenta. La portada ([`index.html`](index.html) en la raíz) lista los juegos para elegir uno.
 
-Se publicará en **juegos.tocaltepetl.org** (portada en `/` y cada juego en `/<carpeta>/`); todavía no está desplegado.
+Se publica en **[juegos.tocaltepetl.org](https://juegos.tocaltepetl.org)**: portada en `/` y cada juego en `/<carpeta>/`. Cada versión (`feat` o `fix` en el título del PR) se despliega desde GitHub Actions tras aprobarla; ver [`docs/decisiones.md`](docs/decisiones.md).
 
 | Juego | Carpeta | De qué trata |
 | --- | --- | --- |

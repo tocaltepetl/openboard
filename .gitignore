@@ -12,3 +12,6 @@ Thumbs.db
 .prof-*/
 .shot.png
 .shots/
+
+# Estado local de wrangler dev
+.wrangler/
