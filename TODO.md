@@ -62,12 +62,31 @@ openboard es parte de la organización **tocaltepetl** y se publica en **`juegos
 - [ ] **Criterios para salir de beta:** cumple la checklist de `guias-juegos-de-mesa.md`, tiene guía y tutorial, y pasó un tiempo sin reportes graves abiertos.
 - [ ] **«Propón un juego»:** una plantilla para quien no programa (nombre, cómo se gana, cómo es un turno, cuántos juegan). Esa propuesta sirve de entrada para `/speckit-specify`, y el juego que salga entra como beta.
 
-## 5. Privacidad en el modo en línea
+## 5. Participar sin programar: proponer cambios y verlos antes de enviarlos
+
+La persona edita dentro del juego, ve el resultado jugando y, si le gusta, lo envía. Muchas aportaciones son **datos** y no código: tableros, ambientaciones, variantes de reglas, textos de la guía. Así nadie ejecuta código ajeno.
+
+- [ ] **Contenido como datos:** separar en archivos de datos versionados lo que se puede proponer en cada juego:
+  - Rebote: tableros;
+  - Comarca: ambientaciones y mapas;
+  - Escalera: variantes de reglas;
+  - todos: textos de la guía y preguntas frecuentes.
+  El núcleo valida esos datos antes de usarlos (principio V).
+- [ ] **Modo «Proponer un cambio»** en cada juego, con el mismo botón y el mismo recorrido para todos (`comun/`). Editar → probar jugando al instante → enviar. Rebote ya tiene un editor de tableros, y Comarca ya tiene ambientaciones y un editor de mapas.
+- [ ] **Probar antes de enviar:** la propuesta se juega en la misma página, sin guardar sobre lo propio. También se puede compartir con un enlace (código de estado) para que otras personas la prueben antes de enviarla.
+- [ ] **«Enviar propuesta»:** el Worker de reportes (mismo diseño que `/api/solicitud`) abre un **PR automático** con el archivo de datos y una descripción en lenguaje sencillo, con la etiqueta `propuesta` y `via-web`.
+- [ ] **Validar en el servidor también:** el Worker y la integración continua revisan la propuesta con el mismo núcleo antes de abrir o aceptar el PR. Lo inválido se rechaza con un mensaje claro.
+- [ ] **Vista previa del PR:** el workflow de vista previa publica la propuesta en su propia URL y la comenta en el PR. Quien la envió recibe ese enlace en la página, sin cuenta.
+- [ ] **Seguimiento sin cuenta ni correo:** al enviar se muestra el enlace al PR (se puede leer sin cuenta) y en qué va: en revisión, aceptada o con cambios pedidos.
+- [ ] **Una persona revisa e integra siempre;** nada se integra solo.
+- [ ] Prueba de humo que recorra el flujo completo con una propuesta de ejemplo, hasta el paso antes de enviarla.
+
+## 6. Privacidad en el modo en línea
 
 - [ ] **Reemplazar el servidor público de PeerJS** por una conexión propia: un Worker con Durable Objects que solo une a los jugadores de una sala y no guarda nada. La política de privacidad de tocaltepetl no acepta llamadas a terceros con datos del usuario. Requiere enmendar la constitución de cada juego («sin servidor propio») y anotarlo en `docs/decisiones.md`. La conexión entre pares sigue siendo directa.
 - [ ] Servir three.js (vista 3D de Rebote) desde el propio sitio en vez de unpkg, o anotar por qué se queda.
 
-## 6. Para quien programa
+## 7. Para quien programa
 
 - [ ] Integración continua en GitHub Actions: `npm run check`, las pruebas de todos los juegos y las pruebas de humo en cada pull request.
 - [ ] Etiqueta «buena primera tarea» en issues pequeñas y bien explicadas.
