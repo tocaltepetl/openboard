@@ -6,70 +6,130 @@
 <meta name="color-scheme" content="light dark">
 <title>Comarca</title>
 <style>
+/* openboard:comun:inicio */
+/* Copia de comun/base.css: no la edites aquí. Cambia el original y corre `npm run sync` en la raíz. */
+/* openboard: sistema visual común (guías, «Sistema visual y de interacción»).
+   Cada juego define aparte solo los colores de su mesa; sus colores oscuros van en
+   :root[data-scheme="dark"], que pone OpenBoardUI. */
 :root {
   --bg: #f4efe4; --panel: #fffaf0; --ink: #23201a; --muted: #5e574a; --line: #cfc4ad;
-  --accent: #1f5f8b; --accent-ink: #fff; --danger: #a3261b; --ok: #2f6b2f; --sea: #9cc9d9; --sea2: #86b8ca;
-  --focus: #e0a000; --shadow: 0 2px 8px rgba(0,0,0,.15); --toast: #23201a; --toast-ink: #fffaf0;
-  --hit: rgba(224,160,0,.30); --hit-line: #a36c00;
-  --p0: #c0392b; --p1: #2a62b8; --p2: #efe6cf; --p3: #e07b12;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  --accent: #1f5f8b; --accent-ink: #ffffff; --bad: #b3261e; --ok: #2e7d32; --focus: #e0a000;
+  --shadow: 0 2px 8px rgba(0,0,0,.15); --toast: #23201a; --toast-ink: #fffaf0; --toast-warn: #ff6b5b;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --radius: 10px; --radius-lg: 14px; --tap: 44px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
 }
-[data-theme="dark"] {
+:root[data-theme="dark"] {
   --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
-  --accent: #6fb3e6; --accent-ink: #0d1b26; --danger: #ff8a7a; --ok: #8fd18f; --sea: #1d3b4a; --sea2: #234757;
-  --focus: #ffc533; --toast: #ece7dc; --toast-ink: #17191c; --hit: rgba(255,197,51,.28); --hit-line: #ffc533;
+  --accent: #6fb3e6; --accent-ink: #0d1b26; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
+  --shadow: 0 2px 8px rgba(0,0,0,.5); --toast: #ece7dc; --toast-ink: #17191c; --toast-warn: #b3261e;
+  color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
-  [data-theme="auto"] {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
     --bg: #17191c; --panel: #22252a; --ink: #ece7dc; --muted: #b3ab9b; --line: #3c4047;
-    --accent: #6fb3e6; --accent-ink: #0d1b26; --danger: #ff8a7a; --ok: #8fd18f; --sea: #1d3b4a; --sea2: #234757;
-    --focus: #ffc533; --toast: #ece7dc; --toast-ink: #17191c; --hit: rgba(255,197,51,.28); --hit-line: #ffc533;
+    --accent: #6fb3e6; --accent-ink: #0d1b26; --bad: #ff8a80; --ok: #81c784; --focus: #ffc533;
+    --shadow: 0 2px 8px rgba(0,0,0,.5); --toast: #ece7dc; --toast-ink: #17191c; --toast-warn: #b3261e;
+    color-scheme: dark;
   }
 }
-/* Ambientaciones: mar (fondo del tablero) y acento. Van después de los temas para ganarles. */
-[data-skin="fantasia"] { --sea: #7fb0a8; --sea2: #6ea29a; --accent: #2f6a3c; }
-[data-skin="fantasia"][data-theme="dark"] { --sea: #16302d; --sea2: #1c3a36; --accent: #8fd19a; --accent-ink: #0c1f12; }
-[data-skin="marte"] { --sea: #6b3326; --sea2: #7d3e2e; --accent: #b8452a; }
-[data-skin="marte"][data-theme="dark"] { --sea: #26110c; --sea2: #331810; --accent: #ff9a6e; --accent-ink: #2a0f06; }
-@media (prefers-color-scheme: dark) {
-  [data-skin="fantasia"][data-theme="auto"] { --sea: #16302d; --sea2: #1c3a36; --accent: #8fd19a; --accent-ink: #0c1f12; }
-  [data-skin="marte"][data-theme="auto"] { --sea: #26110c; --sea2: #331810; --accent: #ff9a6e; --accent-ink: #2a0f06; }
-}
-* { box-sizing: border-box; }
+
+/* Reset mínimo */
+*, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
-body { font-size: 16px; line-height: 1.4; -webkit-text-size-adjust: 100%; }
-h1, h2, h3 { line-height: 1.15; margin: .4em 0; }
-button, select, input { font: inherit; color: inherit; }
-button {
-  min-height: 44px; min-width: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line);
-  background: var(--panel); cursor: pointer; touch-action: manipulation;
-}
-button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
-button.danger { color: var(--danger); }
-button:disabled { opacity: .5; cursor: not-allowed; }
-button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible, a:focus-visible {
-  outline: 3px solid var(--focus); outline-offset: 2px;
-}
-input, select { min-height: 44px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); }
+body { font: 16px/1.4 var(--font); -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+h1, h2, h3 { margin: .3em 0; line-height: 1.2; }
+button, select, input, textarea { font: inherit; color: inherit; }
 a { color: var(--accent); }
-kbd, .key {
-  display: inline-block; min-width: 1.4em; padding: 0 .3em; border: 1px solid var(--line); border-bottom-width: 2px;
-  border-radius: 4px; font: 600 .75em/1.5 ui-monospace, monospace; text-align: center; color: var(--muted); margin-right: .3em;
+[hidden] { display: none !important; }
+
+/* Controles */
+button {
+  min-height: var(--tap); min-width: var(--tap); padding: 8px 14px; border-radius: var(--radius);
+  border: 1px solid var(--line); background: var(--panel); cursor: pointer; touch-action: manipulation;
 }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.hidden { display: none !important; }
-.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.col { display: flex; flex-direction: column; gap: 8px; }
-.muted { color: var(--muted); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.danger { color: var(--bad); }
+button:disabled, button[aria-disabled="true"] { opacity: .45; cursor: default; }
+select, input[type=text], input[type=number], input[type=search], textarea {
+  min-height: var(--tap); padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--line);
+  background: var(--panel); max-width: 100%;
+}
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Botón grande con subtítulo (modos del inicio, menús) */
+.big { width: 100%; text-align: left; padding: 14px 16px; font-size: 1.05rem; }
+.big small { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; }
+.big.primary small { color: inherit; opacity: .92; }
+
+/* Segmentado: botones con aria-pressed */
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.seg > button { border: 0; border-radius: 0; border-right: 1px solid var(--line); }
+.seg > button:last-child { border-right: 0; }
+.seg > button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+/* Casilla con su texto, del alto de un botón */
+.check { display: flex; gap: 10px; align-items: center; min-height: var(--tap); }
+.check input { width: 22px; height: 22px; flex: none; margin: 0; }
+
+/* Etiqueta de tecla */
+kbd {
+  display: inline-block; min-width: 1.4em; padding: 0 .3em; border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 4px; font: 600 .75em/1.5 var(--mono); text-align: center; color: var(--muted); background: transparent;
+}
+button kbd { margin: 0 .35em 0 0; vertical-align: .1em; }
+button > kbd:last-child:not(:first-child) { margin: 0 0 0 .35em; }
+button.primary kbd { color: inherit; border-color: currentColor; }
+@media (hover: none) and (pointer: coarse) { kbd.key { display: none; } }
+
+/* Pantallas, disposición y paneles */
 .screen { min-height: 100%; }
-.wrap { max-width: 720px; margin: 0 auto; padding: 16px; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow); }
+.wrap { max-width: 720px; margin: 0 auto; padding: var(--s4); }
+.stack > * + * { margin-top: var(--s3); }
+.row { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: center; }
+.grow { flex: 1; }
+.muted { color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px; }
+
+/* Avisos breves */
+#toasts {
+  position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; display: flex;
+  flex-direction: column; gap: 6px; max-width: min(420px, calc(100% - 24px)); pointer-events: none;
+}
+.toast {
+  background: var(--toast); color: var(--toast-ink); padding: 10px 14px; border-radius: var(--radius);
+  box-shadow: var(--shadow); font-size: .95rem; animation: ob-toast .2s ease-out;
+}
+.toast.warn { border-left: 4px solid var(--toast-warn); }
+@keyframes ob-toast { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Sin animaciones: preferencia del sistema o ajuste «Sin animaciones» */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+:root.reduce-motion *, :root.reduce-motion *::before, :root.reduce-motion *::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important;
+}
+/* openboard:comun:fin */
+/* ---------- Colores de la mesa (los generales vienen del bloque común) */
+:root { --sea: #9cc9d9; --sea2: #86b8ca; --hit: rgba(224,160,0,.30); --hit-line: #a36c00; }
+:root[data-scheme="dark"] { --sea: #1d3b4a; --sea2: #234757; --hit: rgba(255,197,51,.28); --hit-line: #ffc533; }
+/* Ambientaciones: mar (fondo del tablero) y acento. */
+:root[data-skin="fantasia"] { --sea: #7fb0a8; --sea2: #6ea29a; --accent: #2f6a3c; }
+:root[data-skin="fantasia"][data-scheme="dark"] { --sea: #16302d; --sea2: #1c3a36; --accent: #8fd19a; --accent-ink: #0c1f12; }
+:root[data-skin="marte"] { --sea: #6b3326; --sea2: #7d3e2e; --accent: #b8452a; }
+:root[data-skin="marte"][data-scheme="dark"] { --sea: #26110c; --sea2: #331810; --accent: #ff9a6e; --accent-ink: #2a0f06; }
+/* Campos sin type (nombres, semilla, código): igual que los de texto del bloque común. */
+input:not([type]) { min-height: var(--tap); padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel); max-width: 100%; }
+kbd { margin-right: .3em; }
+.col { display: flex; flex-direction: column; gap: 8px; }
 
 /* Inicio */
-#home .title { font-size: 2.4rem; letter-spacing: .02em; margin-top: .6em; }
-#home .menu { display: grid; gap: 10px; grid-template-columns: 1fr; margin: 18px 0; }
-#home .menu button { text-align: left; padding: 12px 16px; font-size: 1.05rem; }
-@media (min-width: 560px) { #home .menu { grid-template-columns: 1fr 1fr; } }
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo svg { flex: none; }
 
 /* Jugar */
 #play { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; height: 100vh; height: 100dvh; }
@@ -80,11 +140,11 @@ kbd, .key {
 .die { width: 26px; height: 26px; display: block; }
 #dice { align-items: center; }
 #dice .sum { font-weight: 800; font-size: 1.15rem; margin-left: 2px; white-space: nowrap; }
-#dice.seven .sum { color: var(--danger); }
+#dice.seven .sum { color: var(--bad); }
 #rollBanner { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 12px; background: var(--panel); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 4px 14px rgba(0,0,0,.3); font-size: 1.1rem; pointer-events: none; white-space: nowrap; }
 #rollBanner .die { width: 34px; height: 34px; }
 #rollBanner b { font-size: 1.5rem; }
-#rollBanner.seven { border-color: var(--danger); }
+#rollBanner.seven { border-color: var(--bad); }
 #rollBanner.show { animation: rollIn calc(.25s * var(--k, 1)) ease-out; }
 #turnBanner { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 12px; background: var(--panel); color: var(--ink); border: 2px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.3); font-size: 1.05rem; pointer-events: none; white-space: nowrap; }
 #turnBanner.show { animation: turnIn calc(1.7s * var(--k, 1)) ease both; }
@@ -117,7 +177,7 @@ table.facts td { padding: 4px 0; }
 table.facts tr + tr { border-top: 1px dashed var(--line); }
 .badge { display: inline-grid; vertical-align: middle; flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; place-items: center; font-weight: 800; border: 2px solid #222; color: #111; }
 .pl .stats { display: flex; flex-direction: column; line-height: 1.15; }
-.pl .off { color: var(--danger); font-size: .75rem; }
+.pl .off { color: var(--bad); font-size: .75rem; }
 #hand { background: var(--panel); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
 #handRes { display: flex; gap: 6px; justify-content: space-between; margin-bottom: 6px; }
 .res { flex: 1; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 4px; align-items: center; justify-content: center; padding: 2px; border-radius: 8px; font-size: .7rem; }
@@ -138,14 +198,14 @@ table.facts tr + tr { border-top: 1px dashed var(--line); }
 #rollBtn .rb-dice { display: flex; gap: 3px; }
 #rollBtn .die { width: 28px; height: 28px; }
 #rollBtn kbd { color: inherit; border-color: currentColor; }
-#rollBtn:not(.hidden) { animation: rbPulse 1.6s ease-in-out infinite; }
+#rollBtn:not([hidden]) { animation: rbPulse 1.6s ease-in-out infinite; }
 @keyframes rbPulse { 50% { transform: scale(1.06); } }
 #rollBanner.rolling .die { animation: tumble calc(.12s * var(--k, 1)) linear infinite; }
 @keyframes tumble { 0% { transform: rotate(0); } 50% { transform: rotate(18deg) translateY(-3px); } 100% { transform: rotate(0); } }
 #boardWrap.seven-fx::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, rgba(120,0,0,.25), rgba(40,0,0,.65)); z-index: 3; pointer-events: none; animation: fadeIn calc(.3s * var(--k, 1)) ease-out; }
 @keyframes fadeIn { from { opacity: 0; } }
 #rollBanner.seven { top: 50%; transform: translate(-50%, -50%); flex-direction: column; gap: 6px; padding: 16px 22px; border: 3px solid #b3170b; background: #2a0d0b; color: #fff; text-align: center; white-space: normal; width: min(88%, 340px); }
-#rollBanner.seven .big { font-size: 2.3rem; font-weight: 900; letter-spacing: .08em; color: #ff5b4a; line-height: 1; }
+#rollBanner.seven .bigtxt { font-size: 2.3rem; font-weight: 900; letter-spacing: .08em; color: #ff5b4a; line-height: 1; }
 #rollBanner.seven .sub { font-size: .95rem; }
 #rollBanner.seven .rbrow { display: flex; gap: 8px; align-items: center; }
 #rollBanner.seven.show { animation: sevenIn calc(.5s * var(--k, 1)) cubic-bezier(.2,1.6,.4,1); }
@@ -155,8 +215,9 @@ table.facts tr + tr { border-top: 1px dashed var(--line); }
 #handBtns button { padding: 2px 4px; font-size: .82rem; line-height: 1.1; overflow: hidden; }
 #handBtns button small { display: block; font-size: .68rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #handBtns button.off { color: var(--muted); background: transparent; border-style: dashed; cursor: not-allowed; }
+/* Apagados con aria-disabled (siguen explicando por qué al pulsarlos): el borde punteado ya lo dice. */
+#handBtns button[aria-disabled="true"] { opacity: 1; }
 #handBtns button.off kbd { opacity: .6; }
-button.primary kbd { color: inherit; border-color: currentColor; }
 #handBtns button.primary small { color: inherit; opacity: .85; }
 #hint { font-size: .85rem; color: var(--muted); min-height: 1.2em; margin: 2px 0 6px; }
 #veil { position: absolute; inset: 0; display: grid; place-items: center; background: var(--panel); z-index: 5; text-align: center; padding: 16px; }
@@ -216,7 +277,7 @@ input[type=checkbox] { width: 22px; height: 22px; }
 .pl, .res { position: relative; }
 .delta { position: absolute; right: 2px; top: 0; z-index: 2; font-weight: 800; font-size: .8rem; line-height: 1.3; padding: 0 5px; border-radius: 8px; pointer-events: none; animation: fxDelta calc(1.6s * var(--k, 1)) ease-out both; }
 .delta.plus { background: var(--ok); color: var(--bg); }
-.delta.minus { background: var(--danger); color: var(--bg); }
+.delta.minus { background: var(--bad); color: var(--bg); }
 @keyframes fxDelta { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
 [data-fx="fx-turn"] { animation: fxTurn calc(.6s * var(--k, 1)) ease-out 2; }
 @keyframes fxTurn { 0% { box-shadow: 0 0 0 0 var(--focus); } 100% { box-shadow: 0 0 0 10px transparent; } }
@@ -227,7 +288,7 @@ input[type=checkbox] { width: 22px; height: 22px; }
 .mc { width: 22px; height: 31px; border-radius: 4px; background: var(--c); border: 1.5px solid rgba(0,0,0,.55); display: grid; place-items: center; box-shadow: 0 1px 2px rgba(0,0,0,.25); position: relative; }
 .mc svg { width: 16px; height: 16px; }
 .mc.out { opacity: .3; }
-.mc.out::after { content: ""; position: absolute; inset: 45% -2px auto; height: 2px; background: var(--danger); transform: rotate(-35deg); }
+.mc.out::after { content: ""; position: absolute; inset: 45% -2px auto; height: 2px; background: var(--bad); transform: rotate(-35deg); }
 .mc.empty { background: transparent; border: 1.5px dashed var(--muted); box-shadow: none; }
 .slots.full .mc { outline: 2px solid var(--ok); outline-offset: 1px; }
 .tradecols { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: start; }
@@ -323,7 +384,7 @@ body.dbg-force #boardWrap { outline: 3px dashed #c0392b; outline-offset: -3px; }
 .pos-tr .seat-titles { justify-content: flex-end; }
 #titleBanner { position: absolute; left: 50%; top: 50%; z-index: 6; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 20px; width: min(86%, 320px); border-radius: 14px; background: #f2c14e; color: #2b1d00; border: 3px solid #8a6100; box-shadow: 0 8px 24px rgba(0,0,0,.4); text-align: center; pointer-events: none; animation: tbIn calc(2.8s * var(--k, 1)) ease both; }
 #titleBanner svg { width: 44px; height: 44px; }
-#titleBanner .big { font-size: 1.35rem; font-weight: 900; }
+#titleBanner .bigtxt { font-size: 1.35rem; font-weight: 900; }
 #titleBanner.lost { background: var(--panel); color: var(--ink); border-color: var(--line); }
 @keyframes tbIn { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 20% { transform: translate(-50%, -50%) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(.95); } }
 .keyhelp { font-size: .78rem; margin: 4px 0; }
@@ -340,11 +401,8 @@ table.score th, table.score td { border-bottom: 1px solid var(--line); padding: 
 table.score td:first-child { overflow-wrap: anywhere; }
 table.score td:first-child, table.score th:first-child { text-align: left; }
 
-/* Toasts tipo chat, abajo a la izquierda */
-#toasts { position: fixed; left: 8px; bottom: var(--toastBottom, 8px); z-index: 60; display: flex; flex-direction: column; gap: 6px; max-width: min(360px, calc(100% - 16px)); pointer-events: none; }
-.toast { background: var(--toast); color: var(--toast-ink); padding: 8px 12px; border-radius: 12px 12px 12px 2px; box-shadow: var(--shadow); font-size: .9rem; animation: tin .2s ease-out; }
-.toast.err { border-left: 4px solid #ff6b5b; }
-@keyframes tin { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* Avisos (comun/ui.js): encima de la mano mientras se juega (--toastBottom lo pone render). */
+#toasts { bottom: var(--toastBottom, calc(12px + env(safe-area-inset-bottom))); }
 #thinking { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 6px 4px 14px; display: flex; gap: 8px; align-items: center; box-shadow: var(--shadow); font-size: .9rem; }
 
 /* Diseñar */
@@ -353,50 +411,57 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
 #designBoard { width: 100%; max-height: 70vh; }
 .lib li { display: flex; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .lib li .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.warn { color: var(--danger); }
+.warn:not(.toast) { color: var(--bad); }
 
 /* Reglas */
 #rules .wrap p, #rules .wrap li { max-width: 65ch; }
 
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
-.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation: none !important; transition: none !important; }
 </style>
 </head>
-<body data-theme="auto">
+<body>
 <!-- Inicio -->
 <section id="home" class="screen">
-  <div class="wrap">
-    <h1 class="title">Comarca</h1>
-    <p class="muted" id="homeTagline">Funda poblados, comercia con tus vecinos y llega a 10 puntos antes que nadie.</p>
-    <div id="continueBox" class="col"></div>
-    <div class="menu">
-      <button id="btnLocal" aria-keyshortcuts="V"><kbd aria-hidden="true">V</kbd><u>V</u>arios en una pantalla</button>
-      <button id="btnAi" aria-keyshortcuts="C"><kbd aria-hidden="true">C</kbd><u>C</u>ontra la computadora</button>
-      <button id="btnOnline" aria-keyshortcuts="L"><kbd aria-hidden="true">L</kbd>En <u>l</u>ínea</button>
-      <button id="btnDesign" aria-keyshortcuts="D"><kbd aria-hidden="true">D</kbd><u>D</u>iseñar un tablero</button>
-      <button id="btnRules" aria-keyshortcuts="R"><kbd aria-hidden="true">R</kbd><u>R</u>eglas</button>
-      <button id="btnOpen" aria-keyshortcuts="A"><kbd aria-hidden="true">A</kbd><u>A</u>brir partida (.json)</button>
+  <div class="wrap stack">
+    <div class="logo">
+      <svg width="64" height="60" viewBox="-1.9 -1.75 3.8 3.5" aria-hidden="true">
+        <g stroke="#5a4a2a" stroke-width=".06">
+          <polygon points="-.866,-1.5 0,-1 0,0 -.866,.5 -1.732,0 -1.732,-1" transform="translate(.433 .25)" fill="#3d7a37"/>
+          <polygon points=".866,-1.5 1.732,-1 1.732,0 .866,.5 0,0 0,-1" transform="translate(-.433 .25)" fill="#e2bb44"/>
+          <polygon points="0,0 .866,.5 .866,1.5 0,2 -.866,1.5 -.866,.5" transform="translate(0 -.5)" fill="#b8582f"/>
+        </g>
+      </svg>
+      <div><h1>Comarca</h1><div class="muted" id="homeTagline">Funda poblados, comercia con tus vecinos y llega a 10 puntos antes que nadie.</div></div>
+    </div>
+    <div id="continueBox" class="stack"></div>
+    <button class="big primary" id="btnAi" data-key="C">Contra la computadora<small>Tú contra 2 o 3 rivales de la computadora</small></button>
+    <button class="big" id="btnLocal" data-key="V">Varios en este dispositivo<small>De 3 a 4 personas, pasándose el turno</small></button>
+    <button class="big" id="btnOnline" data-key="L">En línea<small>Crea una sala o entra con un código</small></button>
+    <button class="big" id="btnDesign" data-key="D">Diseñar un tablero<small>Arma tu propia isla y juega en ella</small></button>
+    <div class="row">
+      <button id="btnOpen" data-key="A">Abrir partida…</button>
+      <button id="btnRules" data-key="R">Reglas</button>
     </div>
     <div class="row">
-      <label for="themeSel">Tema</label>
-      <select id="themeSel"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select>
-      <label class="row"><input type="checkbox" id="motionChk"> Sin animaciones</label>
+      <label class="row"><span class="muted">Tema</span>
+        <select id="themeSel" aria-label="Tema"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select>
+      </label>
+      <label class="check"><input type="checkbox" id="motionChk"> Sin animaciones</label>
     </div>
     <div class="row" id="speedHome"></div>
     <div class="row">
-      <label for="skinSel">Ambientación</label>
+      <label for="skinSel" class="muted">Ambientación</label>
       <select id="skinSel"></select>
       <small class="muted" id="skinHelp"></small>
     </div>
-    <p id="copyBox" class="hidden"><button id="btnCopyView">Ver la última partida en línea</button></p>
-    <input type="file" id="fileOpen" accept=".json,application/json" class="hidden">
+    <p id="copyBox" hidden><button id="btnCopyView">Ver la última partida en línea</button></p>
+    <input type="file" id="fileOpen" accept=".json,application/json" hidden>
   </div>
 </section>
 
-<!-- Nueva partida (una pantalla o contra la computadora) -->
-<section id="setup" class="screen hidden">
-  <div class="wrap">
-    <h2 id="setupTitle">Nueva partida</h2>
+<!-- Nueva partida (varios en este dispositivo o contra la computadora) -->
+<section id="setup" class="screen" hidden>
+  <div class="wrap stack">
+    <div class="row"><button type="button" class="backHome" data-esc aria-label="Volver" aria-keyshortcuts="Escape" title="Volver (Esc)">←</button><h2 id="setupTitle" class="grow">Nueva partida</h2></div>
     <form id="setupForm" class="col card" autocomplete="off">
       <div id="setupLocal" class="col">
         <div class="row"><span>Jugadores:</span>
@@ -404,7 +469,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         </div>
         <div id="nameRows" class="col"></div>
       </div>
-      <div id="setupAi" class="col hidden">
+      <div id="setupAi" class="col" hidden>
         <label class="col">Tu nombre <input id="aiName" maxlength="20"></label>
         <div class="row"><span>Rivales:</span>
           <button type="button" id="r2" aria-pressed="true">2</button><button type="button" id="r3" aria-pressed="false">3</button>
@@ -424,35 +489,34 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       </label>
       <p id="boardNote" class="muted"></p>
       <p id="setupErr" class="warn" role="alert"></p>
-      <div class="row"><button type="submit" class="primary">Empezar</button><button type="button" class="backHome">Volver</button></div>
+      <div class="row"><button type="submit" class="primary">Empezar</button></div>
     </form>
   </div>
 </section>
 
 <!-- En línea -->
-<section id="online" class="screen hidden">
-  <div class="wrap">
-    <h2>Partida en línea</h2>
+<section id="online" class="screen" hidden>
+  <div class="wrap stack">
+    <div class="row"><button type="button" class="backHome" data-esc aria-label="Volver (sale de la sala)" aria-keyshortcuts="Escape" title="Volver (Esc)">←</button><h2 class="grow">Partida en línea</h2></div>
     <div id="onlineStart" class="col card">
       <label class="col">Tu nombre <input id="netName" maxlength="20"></label>
       <div class="row"><button id="btnHost" class="primary">Crear sala</button></div>
       <div class="row"><input id="netCode" maxlength="4" placeholder="Código" style="text-transform:uppercase; width: 7em" aria-label="Código de sala"><button id="btnJoin">Entrar</button></div>
       <p class="muted">Para probar en un solo equipo, abre varias pestañas con <code>?net=local</code>.</p>
     </div>
-    <div id="lobby" class="col card hidden">
+    <div id="lobby" class="col card" hidden>
       <h3>Sala <span id="lobbyCode"></span></h3>
       <ul id="lobbyList"></ul>
       <p id="lobbyInfo" class="muted"></p>
-      <div id="lobbyBots" class="row hidden"><span>Agregar bot:</span><button type="button" id="botEasy">🤖 Fácil</button><button type="button" id="botNormal">🤖 Normal</button></div>
-      <div class="row"><button id="btnStartNet" class="primary hidden">Empezar partida</button><button id="btnLeaveNet">Salir</button></div>
+      <div id="lobbyBots" class="row" hidden><span>Agregar bot:</span><button type="button" id="botEasy">🤖 Fácil</button><button type="button" id="botNormal">🤖 Normal</button></div>
+      <div class="row"><button id="btnStartNet" class="primary" hidden>Empezar partida</button><button id="btnLeaveNet">Salir</button></div>
     </div>
     <p id="netInfo" class="muted" role="status"></p>
-    <button class="backHome">Volver</button>
   </div>
 </section>
 
 <!-- Jugar -->
-<section id="play" class="screen hidden">
+<section id="play" class="screen" hidden>
   <div id="topbar">
     <button id="menuBtn" aria-label="Menú">☰</button>
     <div class="status" id="status" aria-live="polite"></div>
@@ -463,14 +527,14 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     <div style="display:grid; grid-template-rows:auto 1fr; min-height:0">
       <div id="players" class="mobile" aria-label="Jugadores"></div>
       <div id="boardWrap">
-        <div id="rollBanner" class="hidden" aria-hidden="true"></div>
-        <div id="turnBanner" class="hidden" aria-hidden="true"></div>
+        <div id="rollBanner" hidden aria-hidden="true"></div>
+        <div id="turnBanner" hidden aria-hidden="true"></div>
         <div id="seats"></div>
-        <button id="dbgBtn" class="hidden" aria-label="Modo debug" aria-keyshortcuts="F2">🐞<kbd>F2</kbd></button>
-        <div id="boardTools" class="hidden"><button id="tUndo" aria-label="Deshacer" aria-keyshortcuts="Z"><span aria-hidden="true">↶</span><kbd>Z</kbd></button><button id="tRedo" aria-label="Rehacer" aria-keyshortcuts="Shift+Z"><span aria-hidden="true">↷</span><kbd>⇧Z</kbd></button></div>
-        <button id="rollBtn" class="hidden" aria-keyshortcuts="D"><span class="rb-dice" aria-hidden="true"></span><span><kbd>D</kbd>Tirar</span></button>
+        <button id="dbgBtn" hidden aria-label="Modo debug" aria-keyshortcuts="F2">🐞<kbd>F2</kbd></button>
+        <div id="boardTools" hidden><button id="tUndo" aria-label="Deshacer" aria-keyshortcuts="Z"><span aria-hidden="true">↶</span><kbd>Z</kbd></button><button id="tRedo" aria-label="Rehacer" aria-keyshortcuts="Shift+Z"><span aria-hidden="true">↷</span><kbd>⇧Z</kbd></button></div>
+        <button id="rollBtn" hidden aria-keyshortcuts="D"><span class="rb-dice" aria-hidden="true"></span><span><kbd>D</kbd>Tirar</span></button>
         <svg id="board" role="application" aria-label="Tablero" tabindex="0"></svg>
-        <div id="thinking" class="hidden"><span id="thinkingTxt"></span><button id="thinkCancel">Cancelar</button></div>
+        <div id="thinking" hidden><span id="thinkingTxt"></span><button id="thinkCancel">Cancelar</button></div>
       </div>
     </div>
     <aside id="side">
@@ -481,22 +545,22 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   </div>
   <div id="hand">
     <div style="position:relative">
-      <div id="veil" class="hidden"></div>
+      <div id="veil" hidden></div>
       <div id="hint" aria-live="polite"></div>
       <div id="handRes" aria-label="Tu mano"></div>
     </div>
     <div id="handBtns"></div>
   </div>
-  <div id="logDrawer" class="hidden" role="dialog" aria-label="Registro">
+  <div id="logDrawer" hidden role="dialog" aria-label="Registro">
     <header><b>Registro</b><button type="button" class="logMode" aria-keyshortcuts="L" aria-label="Cambiar modo del registro"></button><button id="logClose" aria-label="Cerrar registro">✕</button></header>
     <ol id="logMobile" reversed style="max-height: 50vh; overflow-y: auto"></ol>
   </div>
 </section>
 
 <!-- Diseñar -->
-<section id="design" class="screen hidden">
+<section id="design" class="screen" hidden>
   <div class="row" style="padding: 8px; background: var(--panel); border-bottom: 1px solid var(--line)">
-    <button class="backHome">Inicio</button><b style="flex:1">Diseñar un tablero</b>
+    <button class="backHome" data-esc aria-keyshortcuts="Escape" title="Volver al inicio (Esc)">← Inicio</button><b style="flex:1">Diseñar un tablero</b>
   </div>
   <div class="layout">
     <div class="card">
@@ -514,7 +578,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
           <button id="dPlay" class="primary">Jugar con este tablero</button>
           <button id="dExport">Exportar</button><button id="dImport">Importar</button>
         </div>
-        <input type="file" id="dFile" accept=".json,application/json" class="hidden">
+        <input type="file" id="dFile" accept=".json,application/json" hidden>
       </div>
       <div class="card">
         <h3>Mis tableros</h3>
@@ -525,22 +589,276 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
 </section>
 
 <!-- Reglas -->
-<section id="rules" class="screen hidden">
-  <div class="wrap">
-    <h2>Reglas de Comarca</h2>
+<section id="rules" class="screen" hidden>
+  <div class="wrap stack">
+    <div class="row"><button type="button" class="backRules" data-esc aria-label="Volver" aria-keyshortcuts="Escape" title="Volver (Esc)">←</button><h2 class="grow">Reglas de Comarca</h2></div>
     <div id="rulesBody"></div>
     <p><b>En todos los diálogos:</b> <kbd>Enter</kbd> o <kbd>Espacio</kbd> confirman · <kbd>Esc</kbd> cierra o vuelve · <kbd>V</kbd> minimiza para ver el tablero · cada jugador se elige con su letra (<kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd>) · las demás opciones llevan su letra subrayada.</p>
     <button class="backRules primary">Volver</button>
   </div>
 </section>
 
-<div id="dlgLayer" class="hidden"><div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle"></div></div>
+<div id="dlgLayer" hidden><div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle"></div></div>
 <div id="toasts" role="status" aria-live="polite"></div>
+<script>
+/* openboard:comun:inicio */
+/* Copia de comun/ui.js: no la edites aquí. Cambia el original y corre `npm run sync` en la raíz. */
+// openboard: interacción común (guías, «Sistema visual y de interacción»). Sin dependencias.
+// Expone window.OpenBoardUI: tema, «Sin animaciones», sonido, avisos, pantallas, atajos con su
+// etiqueta, Esc con una pila de «cerrar/volver» y copiar al portapapeles.
+(function (root) {
+  'use strict';
+  if (!root || !root.document || root.OpenBoardUI) return;
+  const doc = root.document;
+  const html = doc.documentElement;
+  const KEYS = { theme: 'openboard-tema', motion: 'openboard-sin-animaciones', sound: 'openboard-sonido' };
+  const THEMES = ['auto', 'light', 'dark'];
+
+  const store = {
+    get(k) { try { return root.localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { root.localStorage.setItem(k, v); return true; } catch (e) { return false; } },
+    del(k) { try { root.localStorage.removeItem(k); } catch (e) { /* sin almacenamiento */ } },
+  };
+  const media = (q) => { try { return root.matchMedia ? root.matchMedia(q) : null; } catch (e) { return null; } };
+  const onMedia = (m, fn) => { if (!m) return; try { m.addEventListener('change', fn); } catch (e) { try { m.addListener(fn); } catch (e2) { /* navegador viejo */ } } };
+  const darkMQ = media('(prefers-color-scheme: dark)');
+  const motionMQ = media('(prefers-reduced-motion: reduce)');
+
+  // ------------------------------------------------------------ Cambios de ajustes
+  const listeners = [];
+  function emit(what) { listeners.slice().forEach((fn) => { try { fn(what); } catch (e) { setTimeout(() => { throw e; }); } }); }
+
+  // ------------------------------------------------------------ Tema
+  let theme = THEMES.indexOf(store.get(KEYS.theme)) >= 0 ? store.get(KEYS.theme) : 'auto';
+  const scheme = () => (theme === 'dark' || (theme === 'auto' && darkMQ && darkMQ.matches) ? 'dark' : 'light');
+  function applyTheme() {
+    html.setAttribute('data-theme', theme);
+    html.setAttribute('data-scheme', scheme());
+  }
+  function setTheme(v, opts) {
+    if (THEMES.indexOf(v) < 0) v = 'auto';
+    theme = v;
+    if (!opts || opts.save !== false) store.set(KEYS.theme, v);
+    applyTheme();
+    emit('theme');
+  }
+  onMedia(darkMQ, () => { applyTheme(); emit('theme'); });
+
+  // ------------------------------------------------------------ Sin animaciones y sonido
+  let noMotion = store.get(KEYS.motion) === '1';
+  function applyMotion() { html.classList.toggle('reduce-motion', noMotion); }
+  function setNoMotion(on, opts) {
+    noMotion = !!on;
+    if (!opts || opts.save !== false) store.set(KEYS.motion, noMotion ? '1' : '0');
+    applyMotion();
+    emit('motion');
+  }
+  const reducedMotion = () => noMotion || !!(motionMQ && motionMQ.matches);
+  onMedia(motionMQ, () => emit('motion'));
+  let sound = store.get(KEYS.sound) !== '0';
+  function setSound(on, opts) {
+    sound = !!on;
+    if (!opts || opts.save !== false) store.set(KEYS.sound, sound ? '1' : '0');
+    emit('sound');
+  }
+
+  // Une un <select> de tema o una casilla a su ajuste, en los dos sentidos.
+  function bindTheme(select) {
+    if (!select) return;
+    select.value = theme;
+    select.addEventListener('change', () => setTheme(select.value));
+    listeners.push(() => { if (select.value !== theme) select.value = theme; });
+  }
+  function bindCheck(input, get, set) {
+    if (!input) return;
+    input.checked = get();
+    input.addEventListener('change', () => set(input.checked));
+    listeners.push(() => { input.checked = get(); });
+  }
+
+  // ------------------------------------------------------------ Avisos breves (nunca alert)
+  function toastBox() {
+    let box = doc.getElementById('toasts');
+    if (!box) { box = doc.createElement('div'); box.id = 'toasts'; doc.body.appendChild(box); }
+    if (!box.getAttribute('role')) box.setAttribute('role', 'status');
+    if (!box.getAttribute('aria-live')) box.setAttribute('aria-live', 'polite');
+    return box;
+  }
+  function toast(text, opts) {
+    opts = opts || {};
+    const box = toastBox();
+    const t = doc.createElement('div');
+    t.className = 'toast' + (opts.warn ? ' warn' : '');
+    t.textContent = String(text);
+    box.appendChild(t);
+    while (box.children.length > 4) box.removeChild(box.firstChild);
+    setTimeout(() => { if (t.parentNode) t.parentNode.removeChild(t); }, opts.ms || (opts.warn ? 5000 : 3500));
+    return t;
+  }
+
+  // ------------------------------------------------------------ Pantallas
+  let current = null;
+  function showScreen(id) {
+    let shown = null;
+    doc.querySelectorAll('.screen').forEach((s) => { const on = s.id === id; s.hidden = !on; if (on) shown = s; });
+    current = id;
+    return shown;
+  }
+
+  // ------------------------------------------------------------ Esc: pila de «cerrar/volver»
+  const escStack = [];
+  // Apila fn para la próxima Esc y devuelve con qué quitarla (p. ej. si el diálogo se cerró con un botón).
+  // Al pulsar Esc se llama la de arriba y se quita, salvo que devuelva false (diálogo que no se cierra).
+  function pushEsc(fn) {
+    const entry = { fn };
+    escStack.push(entry);
+    return () => { const i = escStack.indexOf(entry); if (i >= 0) escStack.splice(i, 1); };
+  }
+  const usable = (el) => !!el && el.isConnected && !el.disabled && el.getAttribute('aria-disabled') !== 'true' && !el.closest('[hidden]');
+  function escTarget() {
+    const scr = current && doc.getElementById(current);
+    const b = scr && scr.querySelector('[data-esc]');
+    return usable(b) ? b : null;
+  }
+
+  // ------------------------------------------------------------ Atajos con su etiqueta visible
+  const shortcuts = [];
+  function parseKey(spec) {
+    const parts = String(spec).split('+');
+    const key = parts.pop();
+    return { key: key.length === 1 ? key.toLowerCase() : key, shift: parts.indexOf('Shift') >= 0, letter: /^[a-z]$/i.test(key) };
+  }
+  function keyLabel(spec) {
+    const p = parseKey(spec);
+    const k = { Escape: 'Esc', Enter: 'Enter', ' ': 'Espacio', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' }[p.key] || p.key.toUpperCase();
+    return (p.shift ? '⇧' : '') + k;
+  }
+  // key: 'Z', 'Shift+Z', 'M', '?'. target: botón (se pulsa) o función(evento).
+  // opts: screen (id donde vale), when() (condición extra), modal (vale con un diálogo abierto),
+  // label (false para no agregar la etiqueta), underline (subraya la letra en el texto del botón).
+  function shortcut(spec, target, opts) {
+    opts = opts || {};
+    const s = Object.assign({ spec, target }, parseKey(spec), { screen: opts.screen || null, when: opts.when || null, modal: !!opts.modal });
+    shortcuts.push(s);
+    if (target && target.nodeType === 1) {
+      const prev = target.getAttribute('aria-keyshortcuts');
+      target.setAttribute('aria-keyshortcuts', prev ? prev + ' ' + spec : spec);
+      if (opts.underline && s.letter) {
+        for (const n of target.childNodes) {
+          if (n.nodeType !== 3) continue;
+          const i = n.nodeValue.toLowerCase().indexOf(s.key);
+          if (i < 0) continue;
+          const rest = n.splitText(i);
+          const u = doc.createElement('u');
+          u.textContent = rest.nodeValue[0];
+          rest.nodeValue = rest.nodeValue.slice(1);
+          target.insertBefore(u, rest);
+          break;
+        }
+      }
+      if (opts.label !== false && !target.querySelector('kbd')) {
+        const k = doc.createElement('kbd');
+        k.className = 'key';
+        k.setAttribute('aria-hidden', 'true');
+        k.textContent = keyLabel(spec);
+        if (opts.labelAt === 'end') target.appendChild(k); else target.insertBefore(k, target.firstChild);
+      }
+    }
+    return () => { const i = shortcuts.indexOf(s); if (i >= 0) shortcuts.splice(i, 1); };
+  }
+  const typing = (t) => !!t && (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable);
+  function matches(s, e) {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k !== s.key) return false;
+    return !s.letter || e.shiftKey === s.shift;
+  }
+  doc.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.isComposing) return;
+    const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (e.key === 'Escape') {
+      if (escStack.length) {
+        const top = escStack[escStack.length - 1];
+        stop();
+        if (top.fn(e) !== false) { const i = escStack.indexOf(top); if (i >= 0) escStack.splice(i, 1); }
+        return;
+      }
+      const b = escTarget();
+      if (b) { stop(); b.click(); }
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+    for (let i = shortcuts.length - 1; i >= 0; i--) {
+      const s = shortcuts[i];
+      if (!matches(s, e)) continue;
+      if (escStack.length && !s.modal) continue;
+      if (s.screen && s.screen !== current) continue;
+      if (s.when && !s.when()) continue;
+      if (typeof s.target === 'function') { stop(); s.target(e); return; }
+      if (usable(s.target)) { stop(); s.target.click(); return; }
+    }
+  });
+
+  // ------------------------------------------------------------ Copiar al portapapeles
+  // Devuelve una promesa con true si se copió; si no, el juego muestra el texto para copiarlo a mano.
+  function copyText(text) {
+    const fallback = () => {
+      try {
+        const ta = doc.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+        doc.body.appendChild(ta);
+        ta.select();
+        const ok = doc.execCommand && doc.execCommand('copy');
+        ta.remove();
+        return !!ok;
+      } catch (e) { return false; }
+    };
+    try {
+      if (root.navigator.clipboard && root.navigator.clipboard.writeText) {
+        return root.navigator.clipboard.writeText(text).then(() => true, () => fallback());
+      }
+    } catch (e) { /* sin portapapeles */ }
+    return Promise.resolve(fallback());
+  }
+
+  applyTheme();
+  applyMotion();
+
+  root.OpenBoardUI = {
+    version: 1,
+    KEYS,
+    store,
+    theme: () => theme,
+    scheme,
+    setTheme,
+    hasSavedTheme: () => THEMES.indexOf(store.get(KEYS.theme)) >= 0,
+    bindTheme,
+    reducedMotion,
+    noMotion: () => noMotion,
+    setNoMotion,
+    bindMotion: (input) => bindCheck(input, () => noMotion, setNoMotion),
+    sound: () => sound,
+    setSound,
+    bindSound: (input) => bindCheck(input, () => sound, setSound),
+    onChange: (fn) => { listeners.push(fn); },
+    toast,
+    showScreen,
+    screen: () => current,
+    pushEsc,
+    shortcut,
+    keyLabel,
+    copyText,
+  };
+})(typeof window !== 'undefined' ? window : null);
+/* openboard:comun:fin */
+</script>
 <script src="core.js"></script>
 <script>
 'use strict';
 (function () {
   const C = window.ComarcaCore;
+  const OB = window.OpenBoardUI;
   const G = C.GEOMETRY;
   const $ = (q, el) => (el || document).querySelector(q);
   const $$ = (q, el) => Array.from((el || document).querySelectorAll(q));
@@ -721,8 +1039,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     TILE_COLORS = SKIN.colors;
     PATTERNS = buildPatterns(SKIN);
     RES_KEYS = SKIN.keys;
-    // En <html> y <body>, igual que el tema: el <body> también redefine los colores del tema.
-    document.documentElement.dataset.skin = document.body.dataset.skin = SKINS[id] ? id : 'comarca';
+    // En <html>, donde OpenBoardUI pone data-scheme: los colores de la ambientación dependen de los dos.
+    document.documentElement.dataset.skin = SKINS[id] ? id : 'comarca';
     renderRulesBody();
     $('#homeTagline').textContent = 'Funda ' + W.settlements + ', comercia con tus vecinos y llega a 10 puntos antes que nadie.';
   }
@@ -758,7 +1076,12 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       '<h3>Títulos (2 puntos cada uno)</h3><p><b>' + e(T.title.longest) + '</b>: 5 o más tramos seguidos. <b>' + e(T.title.army) + '</b>: ' + e('3 o más ' + w.knights + ' jugados.') + ' Para quitárselo a alguien hay que superarlo.</p>' +
       '<h3>Ejemplo de turno</h3><p>' + e('Ana juega ' + exKnight + ' y pone a ' + w.robber + ' sobre el 6 de Beto, y le roba ' + exSteal + '. Tira y sale un 8: cobra ' + exGain + ' por su ' + w.city + '. Cambia ' + exTrade + ' con el banco, construye una ' + w.city + ' y termina el turno.') + '</p>' +
       '<p><b>Fichas de jugador:</b> ★ puntos visibles · 🂠 cartas de recursos en la mano · ' + e('📜 cartas ' + w.deck + ' sin jugar · ⚔ ' + w.knights + ' jugados.') + '</p>' +
-      '<p><b>Teclas:</b> <kbd>D</kbd> tirar · <kbd>C</kbd> ' + e(w.road) + ' · <kbd>P</kbd> ' + e(w.settlement) + ' · <kbd>U</kbd> ' + e(w.city) + ' · <kbd>R</kbd> comprar carta · <kbd>G</kbd> ' + e('cartas ' + w.deck) + ' · <kbd>B</kbd> banco · <kbd>T</kbd> ofrecer trato · <kbd>F</kbd> terminar turno · <kbd>L</kbd> modo del registro · flechas y <kbd>Enter</kbd> para elegir sitio · <kbd>Z</kbd> deshacer · <kbd>Mayús</kbd>+<kbd>Z</kbd> rehacer · <kbd>Esc</kbd> cerrar. En los diálogos, cada recurso tiene su letra: ' +
+      keysHtml();
+  }
+  // Teclas de la partida, con las letras de la ambientación actual (Reglas y diálogo de atajos).
+  function keysHtml() {
+    const w = W, T = TEXTOS, e = esc;
+    return '<p><b>Teclas:</b> <kbd>D</kbd> tirar · <kbd>C</kbd> ' + e(w.road) + ' · <kbd>P</kbd> ' + e(w.settlement) + ' · <kbd>U</kbd> ' + e(w.city) + ' · <kbd>R</kbd> comprar carta · <kbd>G</kbd> ' + e('cartas ' + w.deck) + ' · <kbd>B</kbd> banco · <kbd>T</kbd> ofrecer trato · <kbd>F</kbd> terminar turno · <kbd>L</kbd> modo del registro · flechas y <kbd>Enter</kbd> para elegir sitio · <kbd>Z</kbd> deshacer · <kbd>Mayús</kbd>+<kbd>Z</kbd> rehacer · <kbd>M</kbd> menú · <kbd>?</kbd> esta lista · <kbd>Esc</kbd> cerrar o soltar. En los diálogos, cada recurso tiene su letra: ' +
       C.RESOURCES.map((r) => '<kbd>' + RES_KEYS[r] + '</kbd> ' + e(T.res[r])).join(' · ') + ' (con <kbd>Mayús</kbd> quitas una).</p>';
   }
   const PLAYER_COLORS = ['#c0392b', '#2a62b8', '#efe6cf', '#e07b12'];
@@ -782,29 +1105,28 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   // ?skin=marte prueba una ambientación sin guardarla.
   setSkin(SKINS[params.get('skin')] ? params.get('skin') : prefs.skin);
   function savePrefs() { if (!HUMO) store.set(KEYS.prefs, C.encodePrefs(prefs)); }
-  function applyTheme() {
-    // En <html> también: si no, al desplazar más allá de una pantalla se ve el fondo claro de la raíz.
-    document.documentElement.dataset.theme = prefs.theme;
-    document.body.dataset.theme = prefs.theme;
-    document.documentElement.classList.toggle('reduce-motion', !!prefs.reducedMotion);
-    document.documentElement.style.setProperty('--k', String(ak()));
+  // Tema y «Sin animaciones» son comunes a todos los juegos (openboard-tema, openboard-sin-animaciones).
+  // Lo guardado antes en comarca-prefs-v1 se adopta una vez si aún no hay nada común, y se sigue
+  // copiando ahí por compatibilidad. La velocidad y la ambientación siguen siendo propias.
+  if (!HUMO) {
+    if (!OB.hasSavedTheme() && prefs.theme !== 'auto') OB.setTheme(prefs.theme);
+    if (OB.store.get(OB.KEYS.motion) === null && prefs.reducedMotion) OB.setNoMotion(true);
   }
+  OB.onChange((what) => {
+    if (what === 'theme' && prefs.theme !== OB.theme()) { prefs.theme = OB.theme(); savePrefs(); }
+    if (what === 'motion' && !!prefs.reducedMotion !== OB.noMotion()) { prefs.reducedMotion = OB.noMotion(); savePrefs(); }
+  });
+  // Velocidad de las animaciones (--k).
+  function applySpeed() { document.documentElement.style.setProperty('--k', String(ak())); }
   // Velocidad (preferencia): k multiplica la duración de cada animación y las pausas de los bots.
   const SPEEDS = [{ k: 3, label: 'Muy lenta' }, { k: 2, label: 'Lenta' }, { k: 1.4, label: 'Pausada' }, { k: 1, label: 'Normal' }, { k: 0.6, label: 'Rápida' }];
   function ak() { return (SPEEDS[prefs.animSpeed] || SPEEDS[2]).k; }
-  const reducedMotion = () => !!prefs.reducedMotion || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const reducedMotion = () => OB.reducedMotion();
   const randU32 = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0]; };
 
-  // ------------------------------------------------------------ Avisos tipo chat (nunca alert)
-  function toast(text, kind) {
-    const box = $('#toasts');
-    const el = document.createElement('div');
-    el.className = 'toast' + (kind === 'err' ? ' err' : '');
-    el.textContent = text;
-    box.appendChild(el);
-    while (box.children.length > 4) box.removeChild(box.firstChild);
-    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, kind === 'err' ? 5000 : 3500);
-  }
+  // ------------------------------------------------------------ Avisos breves (comun/ui.js; nunca alert)
+  // kind 'err' es una advertencia: borde rojo y 5 s.
+  function toast(text, kind) { return OB.toast(text, { warn: kind === 'err' }); }
   const errText = (code) => TEXTOS.err[code] || ('Error: ' + code);
 
   // ------------------------------------------------------------ Dibujo SVG
@@ -1161,8 +1483,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         el.id = 'titleBanner';
         el.setAttribute('aria-hidden', 'true');
         const n = t.kind === 'longest' ? (t.holder !== null ? C.longestFor(cur, t.holder) + ' tramos' : '') : (t.holder !== null ? cur.players[t.holder].played.knight + ' ' + W.knights : '');
-        if (t.holder === null) { el.className = 'lost'; el.innerHTML = TITLE_ICON[t.kind] + '<div class="big">' + TEXTOS.title[t.kind] + '</div><div>queda sin dueño</div>'; }
-        else el.innerHTML = TITLE_ICON[t.kind] + '<div class="big">¡' + TEXTOS.title[t.kind] + '!</div><div class="row" style="gap:6px;justify-content:center">' + badge(cur, t.holder) + '<b>' + esc(pname(cur, t.holder)) + '</b></div><div>' + n + ' · +2 puntos</div>';
+        if (t.holder === null) { el.className = 'lost'; el.innerHTML = TITLE_ICON[t.kind] + '<div class="bigtxt">' + TEXTOS.title[t.kind] + '</div><div>queda sin dueño</div>'; }
+        else el.innerHTML = TITLE_ICON[t.kind] + '<div class="bigtxt">¡' + TEXTOS.title[t.kind] + '!</div><div class="row" style="gap:6px;justify-content:center">' + badge(cur, t.holder) + '<b>' + esc(pname(cur, t.holder)) + '</b></div><div>' + n + ' · +2 puntos</div>';
         wrap.appendChild(el);
         setTimeout(() => el.remove(), 2900 * ak());
       }, ((reducedMotion() ? 0 : 1300) + k * 3000) * ak());
@@ -1174,10 +1496,11 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const i = st.current, mine = isMineSeat(i) && st.config.mode !== 'local';
     clearTimeout(ui.turnTimer);
     el.className = '';
+    el.hidden = false;
     el.innerHTML = badge(st, i) + '<span>' + (mine ? '<b>Tu turno</b>' : 'Turno de <b>' + esc(pname(st, i)) + '</b>') + '</span>';
     void el.offsetWidth;
     el.classList.add('show');
-    ui.turnTimer = setTimeout(() => el.classList.add('hidden'), 1700 * ak());
+    ui.turnTimer = setTimeout(() => el.hidden = true, 1700 * ak());
   }
   // Cara de dado con puntos.
   const DIE_PIPS = { 1: [[2, 2]], 2: [[1, 1], [3, 3]], 3: [[1, 1], [2, 2], [3, 3]], 4: [[1, 1], [3, 1], [1, 3], [3, 3]], 5: [[1, 1], [3, 1], [2, 2], [1, 3], [3, 3]], 6: [[1, 1], [3, 1], [1, 2], [3, 2], [1, 3], [3, 3]] };
@@ -1200,23 +1523,24 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const el = $('#rollBanner'), wrap = $('#boardWrap'), sum = dice[0] + dice[1], seven = sum === 7;
     const calm = reducedMotion();
     clearTimeout(ui.rollTimer); clearInterval(ui.rollSpin);
-    clearTimeout(ui.turnTimer); $('#turnBanner').classList.add('hidden');
+    clearTimeout(ui.turnTimer); $('#turnBanner').hidden = true;
     wrap.classList.remove('seven-fx');
+    el.hidden = false;
     const finish = () => {
       if (seven) {
         wrap.classList.add('seven-fx');
         el.className = 'seven';
-        el.innerHTML = '<span class="rbrow">' + ROBBER_ICON + '<span class="big">¡SIETE!</span>' + ROBBER_ICON + '</span><span class="rbrow">' + dice.map(dieSvg).join('') + '</span>' +
+        el.innerHTML = '<span class="rbrow">' + ROBBER_ICON + '<span class="bigtxt">¡SIETE!</span>' + ROBBER_ICON + '</span><span class="rbrow">' + dice.map(dieSvg).join('') + '</span>' +
           '<span class="sub"><b>' + esc(pname(st, seat)) + '</b> sacó 7. ¡Llegan ' + esc(W.robber) + '!</span><span class="sub">Quien tenga más de 7 cartas pierde la mitad. Nadie cobra este turno.</span>';
         void el.offsetWidth;
         if (!calm) { el.classList.add('show'); setTimeout(() => { el.classList.remove('show'); void el.offsetWidth; el.classList.add('shake'); }, 520 * ak()); }
-        ui.rollTimer = setTimeout(() => { el.classList.add('hidden'); wrap.classList.remove('seven-fx'); }, 3200 * ak());
+        ui.rollTimer = setTimeout(() => { el.hidden = true; wrap.classList.remove('seven-fx'); }, 3200 * ak());
       } else {
         el.className = '';
         el.innerHTML = dice.map(dieSvg).join('') + '<span>' + esc(pname(st, seat)) + ' sacó <b>' + sum + '</b></span>';
         void el.offsetWidth;
         if (!calm) el.classList.add('show');
-        ui.rollTimer = setTimeout(() => el.classList.add('hidden'), 2000 * ak());
+        ui.rollTimer = setTimeout(() => el.hidden = true, 2000 * ak());
       }
     };
     if (calm) { finish(); return; }
@@ -1412,7 +1736,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   const showVeil = () => !!ui.veilFor || ui.veilFor === 0;
 
   function show(id) {
-    ['home', 'setup', 'online', 'play', 'design', 'rules'].forEach((s) => $('#' + s).classList.toggle('hidden', s !== id));
+    OB.showScreen(id);
     ui.screen = id;
     if (id !== 'play') document.documentElement.style.setProperty('--toastBottom', '8px');
     if (id === 'home') renderHome();
@@ -1422,12 +1746,23 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function openDialog(kind, html, mount, opts) {
     opts = opts || {};
     ui.dlg = { kind, closable: opts.closable !== false, onClose: opts.onClose || null, keys: opts.keys || null };
+    // Esc (pila de comun/ui.js): minimizado, restaura; si hay botón de Esc, lo pulsa; si se puede
+    // cerrar, cierra; si no (descartar, elegir víctima…), se traga la tecla. closeDialog quita la entrada.
+    if (ui.dlgEsc) ui.dlgEsc();
+    ui.dlgEsc = OB.pushEsc(() => {
+      if (!ui.dlg) return;
+      if (ui.dlgMin) { toggleDlgMin(false); return false; }
+      const eb = $('#dlg [aria-keyshortcuts="Escape"]');
+      if (eb) eb.click();
+      else if (ui.dlg.closable) closeDialog();
+      return false;
+    });
     const d = $('#dlg');
     // Todos los diálogos de partida se pueden minimizar para mirar el tablero (V).
-    const canPeek = ui.screen === 'play' && !['veil', 'menu', 'skin', 'link', 'text', 'closed'].includes(kind);
+    const canPeek = ui.screen === 'play' && !['veil', 'menu', 'skin', 'link', 'text', 'closed', 'keys'].includes(kind);
     d.innerHTML = (canPeek ? '<button class="dlg-min" aria-keyshortcuts="V" aria-label="Minimizar y ver el tablero">' + K('V') + '<span class="dm-off">👁 Ver tablero</span><span class="dm-on">Volver al diálogo</span></button>' : '') + html;
     ui.dlgMin = false;
-    $('#dlgLayer').classList.remove('hidden', 'min'); $('#dlgLayer').style.cssText = '';
+    $('#dlgLayer').hidden = false; $('#dlgLayer').classList.remove('min'); $('#dlgLayer').style.cssText = '';
     if (canPeek) d.querySelector('.dlg-min').onclick = () => toggleDlgMin();
     document.body.classList.add('dlg-open');
     if (mount) mount(d);
@@ -1454,10 +1789,11 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   }
   function closeDialog(silent) {
     const cb = ui.dlg && ui.dlg.onClose;
+    if (ui.dlgEsc) { ui.dlgEsc(); ui.dlgEsc = null; }
     ui.dlg = null;
     ui.dlgMin = false;
     $('#dlgLayer').classList.remove('min'); $('#dlgLayer').style.cssText = '';
-    $('#dlgLayer').classList.add('hidden');
+    $('#dlgLayer').hidden = true;
     document.body.classList.remove('dlg-open');
     $('#dlg').innerHTML = '';
     if (cb && !silent) cb();
@@ -1756,10 +2092,10 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function renderHand(st, me) {
     const veil = $('#veil');
     if (showVeil()) {
-      veil.classList.remove('hidden');
+      veil.hidden = false;
       veil.innerHTML = '<div class="col" style="align-items:center"><b>Mano oculta</b><span>Pasa el dispositivo a ' + esc(pname(st, ui.veilFor)) + '.</span><button class="primary" id="veilBtn">Soy ' + esc(pname(st, ui.veilFor)) + ': mostrar</button></div>';
       $('#veilBtn').onclick = confirmVeil;
-    } else veil.classList.add('hidden');
+    } else veil.hidden = true;
     const p = me !== null && me !== undefined ? st.players[me] : null;
     const hand = p && p.hand && !showVeil() ? p.hand : null;
     $('#handRes').innerHTML = C.RESOURCES.map((r) => '<div class="res" data-r="' + r + '"' + (hand && ui.fx['my' + r] && ui.fx['my' + r].d > 0 ? fxAttr('my' + r, 700, 'fx-bump', true) : '') + ' style="background:' + TILE_COLORS[r] + '33">' + pileSvg(r, hand ? hand[r] : 0) + '<b>' + (hand ? hand[r] : '–') + '</b><span>' + TEXTOS.res[r] + '</span>' + (hand ? deltaBadge('my' + r) : '') + '</div>').join('');
@@ -1783,10 +2119,10 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     $$('#handBtns button').forEach((btn) => { btn.onclick = () => panelAction(btn.dataset.act); });
     // Dentro del tablero: tirar, deshacer y rehacer.
     const rb = $('#rollBtn');
-    rb.classList.toggle('hidden', !bs.roll.on);
+    rb.hidden = !bs.roll.on;
     if (bs.roll.on && !rb.dataset.ready) { rb.querySelector('.rb-dice').innerHTML = dieSvg(5) + dieSvg(2); rb.dataset.ready = '1'; }
     const tools = $('#boardTools'), local = st.config.mode !== 'online' && !ui.viewOnly;
-    tools.classList.toggle('hidden', !local || st.phase === 'ended');
+    tools.hidden = !local || st.phase === 'ended';
     $('#tUndo').classList.toggle('off', !bs.undo.on); $('#tUndo').setAttribute('aria-disabled', String(!bs.undo.on));
     $('#tRedo').classList.toggle('off', !bs.redo.on); $('#tRedo').setAttribute('aria-disabled', String(!bs.redo.on));
     // Indicación
@@ -2344,12 +2680,12 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         let cancelled = false;
         if (showThink) {
           $('#thinkingTxt').textContent = p.name + ' está pensando…';
-          $('#thinking').classList.remove('hidden');
+          $('#thinking').hidden = false;
           $('#thinkCancel').onclick = () => { cancelled = true; };
         }
         const decided = decideAsync(C.view(g, need.seat), need.seat, p.aiLevel, C.aiSeed(g.seed, g.turn, need.seat, ui.actions.length));
         action = await Promise.race([decided, new Promise((res) => { const iv = setInterval(() => { if (cancelled) { clearInterval(iv); res(safeDefault(g, need.seat)); } }, 50); decided.then(() => clearInterval(iv)); })]);
-        $('#thinking').classList.add('hidden');
+        $('#thinking').hidden = true;
       }
       ui.aiBusy = false;
       if (ui.game !== gameRef) { afterChange(); return; }
@@ -2390,12 +2726,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     if (ui.dlg) {
       if ($('#dlg .dlg-min') && (k === 'v' || k === 'V') && !ev.shiftKey) { ev.preventDefault(); toggleDlgMin(); return; }
       // Minimizado: cualquier tecla lo restaura; Enter/Espacio/Esc solo restauran, las demás además actúan.
-      if (ui.dlgMin) { toggleDlgMin(false); if (k === 'Enter' || k === ' ' || k === 'Escape') { ev.preventDefault(); return; } }
-      if (k === 'Escape') {
-        const eb = $('#dlg [aria-keyshortcuts="Escape"]');
-        if (eb) { ev.preventDefault(); eb.click(); return; }
-        if (ui.dlg.closable) { ev.preventDefault(); closeDialog(); return; }
-      }
+      // (Esc lo atiende la pila de comun/ui.js; ver openDialog.)
+      if (ui.dlgMin) { toggleDlgMin(false); if (k === 'Enter' || k === ' ') { ev.preventDefault(); return; } }
       // Enter o Espacio confirman la acción principal del diálogo (salvo sobre otro botón con foco,
       // que se activa como siempre; los − y + de las cantidades también confirman).
       if ((k === 'Enter' || k === ' ') && !(ui.dlg.keys && ui.dlg.keys[k]) && ui.dlg.kind !== 'end') {
@@ -2415,7 +2747,6 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       if (fnk && !(ev.target && ev.target.tagName === 'BUTTON' && k === 'Enter')) { ev.preventDefault(); fnk(); }
       return;
     }
-    if (ui.screen === 'home') { const b = { v: '#btnLocal', c: '#btnAi', l: '#btnOnline', d: '#btnDesign', r: '#btnRules', a: '#btnOpen' }[k.toLowerCase()]; if (b) { ev.preventDefault(); $(b).click(); } return; }
     if (ui.screen === 'design') { designKey(ev); return; }
     if (ui.screen !== 'play') return;
     if (ui.pick) {
@@ -2424,18 +2755,16 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       if (k === 'Enter' || k === ' ') { ev.preventDefault(); confirmPick(); return; }
       if (k === 'Escape' && !ui.pick.forced) { ev.preventDefault(); ui.pick = null; render(); return; }
     }
-    if (k === 'Escape' && !$('#logDrawer').classList.contains('hidden')) { $('#logDrawer').classList.add('hidden'); document.body.classList.remove('log-open'); return; }
     // Una letra por acción (las de los recursos, M A E J O, solo se usan dentro de los diálogos).
     const map = {};
     BTN.forEach((b) => { if (b.key.length === 1 && b.id !== 'undo') map[b.key.toLowerCase()] = b.id; });
     const lk = k.length === 1 ? k.toLowerCase() : k;
-    if (k === 'z' && !ev.shiftKey) { ev.preventDefault(); panelAction('undo'); return; }
-    if ((k === 'Z' || k === 'z') && ev.shiftKey) { ev.preventDefault(); panelAction('redo'); return; }
     if (lk === 'l' && !ev.shiftKey) { ev.preventDefault(); cycleLogMode(); return; }
     if (map[lk] && !ev.shiftKey) { ev.preventDefault(); panelAction(map[lk]); }
   });
 
   // ------------------------------------------------------------ Inicio
+  const MODE_NAMES = { ai: 'Contra la computadora', local: 'Varios en este dispositivo', online: 'En línea' };
   function slotInfo(key) {
     const t = store.get(key);
     if (!t) return null;
@@ -2448,14 +2777,17 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       const info = slotInfo(key);
       if (!info) return;
       const b = document.createElement('button');
-      b.className = 'primary';
-      b.textContent = label + ' (' + info.seed + (info.mode === 'online' ? ', en línea' : '') + ')';
+      b.className = 'big primary';
+      b.textContent = label;
+      const sub = document.createElement('small');
+      sub.textContent = (MODE_NAMES[info.mode] || '') + (MODE_NAMES[info.mode] ? ' · ' : '') + 'semilla ' + info.seed;
+      b.appendChild(sub);
       b.onclick = () => { const r = loadSlot(key); if (r) startFromSave(r, key); else toast('No se pudo abrir la partida guardada.', 'err'); };
       box.appendChild(b);
     });
-    $('#copyBox').classList.toggle('hidden', !store.get(KEYS.copy));
-    $('#themeSel').value = prefs.theme;
-    $('#motionChk').checked = !!prefs.reducedMotion;
+    // Un solo botón primario: «Continuar» si hay partida guardada; si no, el modo más jugado.
+    $('#btnAi').classList.toggle('primary', !box.children.length);
+    $('#copyBox').hidden = !store.get(KEYS.copy);
     renderSkinSel();
     speedControl($('#speedHome'));
   }
@@ -2465,12 +2797,12 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     box.innerHTML = '<label for="' + box.id + 'R">Velocidad</label><input type="range" id="' + box.id + 'R" min="0" max="4" step="1" value="' + prefs.animSpeed + '"><span class="speedLbl" aria-hidden="true"></span>';
     const rng = box.querySelector('input'), lbl = box.querySelector('.speedLbl');
     const sync = () => { const t = SPEEDS[prefs.animSpeed].label; lbl.textContent = t; rng.setAttribute('aria-valuetext', t); };
-    rng.oninput = () => { prefs.animSpeed = +rng.value; savePrefs(); applyTheme(); sync(); };
+    rng.oninput = () => { prefs.animSpeed = +rng.value; savePrefs(); applySpeed(); sync(); };
     rng.onkeydown = (ev) => { if (/^(Arrow|Home|End|Page)/.test(ev.key)) ev.stopPropagation(); };
     sync();
   }
-  $('#themeSel').onchange = () => { prefs.theme = $('#themeSel').value; savePrefs(); applyTheme(); };
-  $('#motionChk').onchange = () => { prefs.reducedMotion = $('#motionChk').checked; savePrefs(); applyTheme(); };
+  OB.bindTheme($('#themeSel'));
+  OB.bindMotion($('#motionChk'));
   function renderSkinSel() {
     $('#skinSel').innerHTML = SKIN_IDS.map((id) => '<option value="' + id + '"' + (SKINS[id] === SKIN ? ' selected' : '') + '>' + esc(SKINS[id].emoji + ' ' + SKINS[id].name) + '</option>').join('');
     $('#skinHelp').textContent = cap(SKIN.tagline) + '. Solo cambia el aspecto.';
@@ -2487,15 +2819,35 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   $('#btnOpen').onclick = () => $('#fileOpen').click();
   $('#btnCopyView').onclick = () => openCopy();
 
+  // ------------------------------------------------------------ Teclas comunes (comun/ui.js)
+  // En el inicio, cada modo con su letra subrayada y su etiqueta; R reglas y A abrir partida.
+  $$('#home [data-key]').forEach((b) => OB.shortcut(b.dataset.key, b, { screen: 'home', underline: true }));
+  // En la partida: Z y Mayús+Z deshacen y rehacen, M abre el menú. Las demás teclas de la mesa
+  // (D, C, P, U, R, G, B, T, F, L, flechas, Enter, Esc para soltar) siguen en «Teclado».
+  const inGame = { screen: 'play', when: () => !ui.dlg };
+  OB.shortcut('Z', () => panelAction('undo'), inGame);
+  OB.shortcut('Shift+Z', () => panelAction('redo'), inGame);
+  OB.shortcut('M', $('#menuBtn'), inGame);
+  // ? muestra los atajos, en el inicio y en la partida.
+  OB.shortcut('?', () => keysDialog(), { when: () => !ui.dlg && (ui.screen === 'home' || ui.screen === 'play') });
+  function keysDialog() {
+    openDialog('keys', '<h2 id="dlgTitle">Atajos de teclado</h2>' +
+      '<p><b>Inicio:</b> <kbd>C</kbd> contra la computadora · <kbd>V</kbd> varios en este dispositivo · <kbd>L</kbd> en línea · <kbd>D</kbd> diseñar un tablero · <kbd>A</kbd> abrir partida · <kbd>R</kbd> reglas.</p>' +
+      keysHtml() + '<p><b>En los diálogos:</b> <kbd>Enter</kbd> o <kbd>Espacio</kbd> confirman · <kbd>Esc</kbd> cierra · <kbd>V</kbd> minimiza para ver el tablero.</p>' +
+      '<div class="row">' + escBtn('id="kClose"', 'Cerrar') + '</div>', (d) => {
+      d.querySelector('#kClose').onclick = () => closeDialog();
+    }, { onClose: () => { if (ui.screen === 'play') afterChange(); } });
+  }
+
   // ------------------------------------------------------------ Nueva partida
   const setupState = { mode: 'local', n: 3, rivals: 2, level: 'normal' };
   function openSetup(md, opts) {
     opts = opts || {};
     setupState.mode = md;
     setupState.level = prefs.aiLevel;
-    $('#setupTitle').textContent = md === 'ai' ? 'Contra la computadora' : 'Varios en una pantalla';
-    $('#setupLocal').classList.toggle('hidden', md !== 'local');
-    $('#setupAi').classList.toggle('hidden', md !== 'ai');
+    $('#setupTitle').textContent = md === 'ai' ? 'Contra la computadora' : 'Varios en este dispositivo';
+    $('#setupLocal').hidden = !!(md !== 'local');
+    $('#setupAi').hidden = !!(md !== 'ai');
     $('#seedIn').value = opts.seed || C.newSeed(randU32);
     $('#aiName').value = prefs.names[0] || 'Yo';
     if (opts.board === undefined && !opts.keepBoard) { ui.setupBoard = null; ui.setupBoardName = ''; }
@@ -2651,7 +3003,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     }, { onClose: () => afterChange() });
   }
   if (DEBUG) {
-    $('#dbgBtn').classList.remove('hidden');
+    $('#dbgBtn').hidden = false;
     $('#dbgBtn').onclick = () => { if (dbgOn()) { if (ui.dlg) closeDialog(true); debugDialog(); } else toast('El modo debug solo funciona en partidas de este dispositivo.', 'err'); };
     document.addEventListener('keydown', (ev) => { if (ev.key === 'F2' && ui.screen === 'play') { ev.preventDefault(); if (ui.dlg && ui.dlg.kind === 'debug') closeDialog(); else { if (ui.dlg) closeDialog(true); $('#dbgBtn').click(); } } });
   }
@@ -2673,7 +3025,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const online = st && st.config.mode === 'online';
     openDialog('menu', '<h2 id="dlgTitle">Menú</h2><div class="col">' +
       (!isGuest() && !ui.viewOnly ? optBtn('id="mLink"', 'E', 'Copiar enlace (solo la semilla)') + optBtn('id="mSave"', 'G', 'Guardar partida como archivo') : '') +
-      optBtn('id="mRules"', 'R', 'Reglas') + optBtn('id="mLog"', 'L', 'Registro: ' + LOG_MODES[prefs.logMode].label + ' (cambiar)') + optBtn('id="mStats"', 'D', 'Datos de los rivales: ' + STATS_MODES[!!prefs.hideStats].label + ' (cambiar)') + optBtn('id="mTheme"', 'T', 'Cambiar tema (' + ({ auto: 'automático', light: 'claro', dark: 'oscuro' }[prefs.theme]) + ')') + optBtn('id="mSkin"', 'A', 'Ambientación: ' + SKIN.emoji + ' ' + SKIN.name + '…') +
+      optBtn('id="mRules"', 'R', 'Reglas') + optBtn('id="mLog"', 'L', 'Registro: ' + LOG_MODES[prefs.logMode].label + ' (cambiar)') + optBtn('id="mStats"', 'D', 'Datos de los rivales: ' + STATS_MODES[!!prefs.hideStats].label + ' (cambiar)') + optBtn('id="mTheme"', 'T', 'Cambiar tema (' + ({ auto: 'automático', light: 'claro', dark: 'oscuro' }[OB.theme()]) + ')') + optBtn('id="mSkin"', 'A', 'Ambientación: ' + SKIN.emoji + ' ' + SKIN.name + '…') +
       (ui.host ? optBtn('id="mClose" class="danger"', 'C', 'Cerrar la sala') : '') +
       (isGuest() && ui.guest.seat === null && st && st.players.some((q, k) => k > 0 && q.kind === 'ai') && st.phase !== 'ended' ? optBtn('id="mJoin" class="primary"', 'J', 'Jugar en el lugar de un bot') : '') +
       '<div class="row" id="mSpeed"></div>' +
@@ -2683,7 +3035,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       on('#mRules', () => { ui.rulesBack = 'play'; show('rules'); });
       on('#mLog', () => { cycleLogMode(); afterChange(); });
       on('#mStats', () => { setHideStats(!prefs.hideStats); render(); afterChange(); });
-      on('#mTheme', () => { prefs.theme = { auto: 'light', light: 'dark', dark: 'auto' }[prefs.theme]; savePrefs(); applyTheme(); });
+      on('#mTheme', () => { OB.setTheme({ auto: 'light', light: 'dark', dark: 'auto' }[OB.theme()]); afterChange(); });
       speedControl($('#mSpeed'));
       on('#mSkin', skinDialog);
       on('#mClose', () => { ui.host.close(); });
@@ -2693,8 +3045,13 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       ui.dlg.keys = letterKeys([['e', () => $('#mLink') && $('#mLink').click()], ['g', () => $('#mSave') && $('#mSave').click()], ['r', () => $('#mRules').click()], ['l', () => $('#mLog').click()], ['d', () => $('#mStats').click()], ['t', () => $('#mTheme').click()], ['a', () => $('#mSkin').click()], ['c', () => $('#mClose') && $('#mClose').click()], ['s', () => $('#mHome').click()], ['j', () => $('#mJoin') && $('#mJoin').click()]]);
     }, { onClose: () => afterChange() });
   };
-  const logOpen = (on) => { $('#logDrawer').classList.toggle('hidden', !on); document.body.classList.toggle('log-open', on); if (on) $('#logClose').focus(); };
-  $('#logBtn').onclick = () => logOpen($('#logDrawer').classList.contains('hidden'));
+  let logEsc = null; // Esc cierra el registro desplegable (pila de comun/ui.js)
+  const logOpen = (on) => {
+    $('#logDrawer').hidden = !on; document.body.classList.toggle('log-open', on);
+    if (logEsc) { logEsc(); logEsc = null; }
+    if (on) { logEsc = OB.pushEsc(() => { logEsc = null; logOpen(false); }); $('#logClose').focus(); }
+  };
+  $('#logBtn').onclick = () => logOpen($('#logDrawer').hidden);
   $('#logClose').onclick = () => logOpen(false);
 
   function copyLink() {
@@ -2704,10 +3061,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       const i = $('#linkIn'); i.focus(); i.select();
       $('#lClose').onclick = () => closeDialog();
     });
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => toast('Enlace copiado.'), fallback);
-      else fallback();
-    } catch (e) { fallback(); }
+    OB.copyText(url).then((ok) => { if (ok) toast('Enlace copiado.'); else fallback(); });
   }
   function download(name, text) {
     try {
@@ -3252,14 +3606,14 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   }
   function netName() { const n = $('#netName').value.trim().slice(0, 20); return n || null; }
   function renderLobby(players, isHost) {
-    $('#onlineStart').classList.add('hidden');
-    $('#lobby').classList.remove('hidden');
+    $('#onlineStart').hidden = true;
+    $('#lobby').hidden = false;
     $('#lobbyList').innerHTML = players.map((p, i) => '<li class="row" style="gap:6px">' + LETTERS[i] + ' · ' + esc(p.name) + (i === 0 ? ' (anfitrión)' : '') +
       (p.bot ? ' <small class="muted">🤖 bot' + (isHost && ui.host.seats[i] ? ' ' + (ui.host.seats[i].level === 'easy' ? 'fácil' : 'normal') : '') + '</small>' + (isHost ? '<button type="button" data-unbot="' + i + '" aria-label="Quitar a ' + esc(p.name) + '">Quitar</button>' : '') : '') +
       (p.connected === false ? ' <span class="warn">desconectado</span>' : '') + '</li>').join('');
-    $('#lobbyBots').classList.toggle('hidden', !isHost || players.length >= 4);
+    $('#lobbyBots').hidden = !isHost || players.length >= 4;
     $$('[data-unbot]').forEach((b) => { b.onclick = () => ui.host.removeBot(+b.dataset.unbot); });
-    $('#btnStartNet').classList.toggle('hidden', !isHost);
+    $('#btnStartNet').hidden = !isHost;
     $('#btnStartNet').disabled = players.length < 3;
     $('#lobbyInfo').textContent = isHost ? (players.length < 3 ? 'Comparte el código o agrega bots. Hacen falta de 3 a 4 jugadores.' : 'Listos para empezar.') : 'Esperando a que el anfitrión empiece.';
   }
@@ -3321,7 +3675,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       },
     });
   };
-  $('#btnLeaveNet').onclick = () => { leaveNet(); $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); };
+  $('#btnLeaveNet').onclick = () => { leaveNet(); $('#lobby').hidden = true; $('#onlineStart').hidden = false; };
   function saveCopy() {
     if (!ui.guestView || HUMO) return;
     store.set(KEYS.copy, C.encodeCopy(ui.guestView, ui.netCode || 'XXXX'));
@@ -3329,7 +3683,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function leaveNet() {
     if (ui.guest) { ui.guest.leave(); ui.guest = null; ui.guestView = null; }
     if (ui.host) { ui.host.leave(); ui.host = null; }
-    $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); $('#netInfo').textContent = '';
+    $('#lobby').hidden = true; $('#onlineStart').hidden = false; $('#netInfo').textContent = '';
   }
   async function reopenRoom() {
     const g = ui.game;
@@ -3441,7 +3795,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   }
 
   // ------------------------------------------------------------ Arranque
-  applyTheme();
+  applySpeed();
   window.addEventListener('resize', () => { if (ui.screen === 'play') render(); placeMinDlg(); });
   $('#rollBtn').onclick = () => panelAction('roll');
   $$('.logMode').forEach((b) => { b.onclick = cycleLogMode; });
