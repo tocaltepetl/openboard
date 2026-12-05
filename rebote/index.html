@@ -423,13 +423,18 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
   };
 
+  // ---------- Azar ----------
+  // El núcleo no tiene azar propio: la interfaz elige una semilla nueva y le pasa su generador.
+  const newSeed = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from({ length: 6 }, () => L[Math.floor(Math.random() * L.length)]).join(''); };
+  const freshRnd = () => C.seededRandom(newSeed());
+
   // ---------- Estado ----------
   let pr = null, params;
   try {
     const saved = store.get(LS_PROJECT) || store.get(LS_OLD);
     if (saved) pr = C.deserializeProject(JSON.parse(saved));
   } catch { pr = null; }
-  if (!pr) pr = C.newProject(16);
+  if (!pr) pr = C.newProject(16, freshRnd());
   try {
     const saved = store.get(LS_PARAMS);
     if (saved) params = { ...C.DEFAULT_PARAMS, ...JSON.parse(saved) };
@@ -855,7 +860,6 @@
   // curso, orden de los objetivos y cuál toca. La dirección de la página lleva siempre el código de ahora.
   const boardSig = () => JSON.stringify(C.serializeProject(pr).board);
   const cleanSeed = (s) => String(s ?? '').trim().toUpperCase().slice(0, 40);
-  const newSeed = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from({ length: 6 }, () => L[Math.floor(Math.random() * L.length)]).join(''); };
   function urlWith(code) {
     const u = new URL(location.href);
     u.searchParams.delete('t');
@@ -893,7 +897,7 @@
     text = cleanSeed(text); if (!text) return false;
     checkpoint();
     n = C.evenSize(n);
-    if (n !== pr.n) { C.setSize(pr, n); $('#size').value = n; }
+    if (n !== pr.n) { C.setSize(pr, n, freshRnd()); $('#size').value = n; }
     const rnd = C.seededRandom(text);
     pr.board = C.randomBoard(n, rnd, { mirrors });
     pr.robots = C.randomRobots(pr.board, rnd);
@@ -905,7 +909,7 @@
   function applyCode(code, { fromUrl = false } = {}) {
     const st = C.decodeState(code); if (!st) return false;
     checkpoint();
-    if (st.board.n !== pr.n) { C.setSize(pr, st.board.n); $('#size').value = st.board.n; }
+    if (st.board.n !== pr.n) { C.setSize(pr, st.board.n, freshRnd()); $('#size').value = st.board.n; }
     pr.board = st.board;
     pr.robots = st.robots;
     ui.moves = 0; ui.start = null;
@@ -1934,7 +1938,7 @@
   function applyBlock(board, k, add) { if (add) { board.blocked.add(k); delete board.targets[k]; delete board.mirrors[k]; } else board.blocked.delete(k); }
   function addL(board, [r, c]) {
     const corners = [[C.hKey(r, c), C.vKey(r, c)], [C.hKey(r, c), C.vKey(r, c + 1)], [C.hKey(r + 1, c), C.vKey(r, c)], [C.hKey(r + 1, c), C.vKey(r, c + 1)]];
-    for (const k of corners[Math.floor(Math.random() * 4)]) if (!C.isOuter(board, k)) board.walls.add(k);
+    for (const k of corners[Math.floor(freshRnd()() * 4)]) if (!C.isOuter(board, k)) board.walls.add(k);
   }
   svg.addEventListener('pointermove', (ev) => {
     const [x, y] = toBoard(ev);
@@ -1986,7 +1990,7 @@
     if (!ui.start) return;
     checkpoint(); pr.robots = JSON.parse(ui.start); ui.start = null; ui.moves = 0; syncPalette(); changed();
   };
-  $('#randomRobots').onclick = () => { if ((ui.game && ui.game.multi && (ui.game.phase !== 'bid' || ui.game.timerEnd)) || (ui.net && ui.net.role === 'client')) return; checkpoint(); pr.robots = C.randomRobots(pr.board); ui.moves = 0; if (!ui.game || ui.game.over) setSeed(null); if (ui.game && !ui.game.over) { startRound(); changed(); return; } ui.start = null; syncPalette(); changed(); };
+  $('#randomRobots').onclick = () => { if ((ui.game && ui.game.multi && (ui.game.phase !== 'bid' || ui.game.timerEnd)) || (ui.net && ui.net.role === 'client')) return; checkpoint(); pr.robots = C.randomRobots(pr.board, freshRnd()); ui.moves = 0; if (!ui.game || ui.game.over) setSeed(null); if (ui.game && !ui.game.over) { startRound(); changed(); return; } ui.start = null; syncPalette(); changed(); };
 
   // ---------- Controles del tablero ----------
   $('#size').value = pr.n;
@@ -1994,11 +1998,11 @@
     const n = C.evenSize($('#size').value);
     $('#size').value = n;
     if (n === pr.n) return;
-    checkpoint(); C.setSize(pr, n); changed();
+    checkpoint(); C.setSize(pr, n, freshRnd()); changed();
   });
   const boardOp = (fn) => () => { checkpoint(); fn(pr.board); changed(); };
   $('#playRandom').onclick = () => { if (ui.game) return; applySeed(newSeed()); };
-  $('#random').onclick = () => { checkpoint(); pr.board = C.randomBoard(pr.n, Math.random, { mirrors: $('#randMirrors').checked }); changed(); };
+  $('#random').onclick = () => { checkpoint(); pr.board = C.randomBoard(pr.n, freshRnd(), { mirrors: $('#randMirrors').checked }); changed(); };
   $('#clearWalls').onclick = boardOp((b) => b.walls.clear());
   $('#clearAll').onclick = boardOp((b) => { b.walls.clear(); b.targets = {}; b.mirrors = {}; b.blocked.clear(); });
   $('#resetCenter').onclick = boardOp((b) => C.resetCenter(b));
@@ -2115,7 +2119,7 @@
     if (ui.game) endGame(false);
     checkpoint();
     const n = C.evenSize(o.n);
-    if (n !== pr.n) { C.setSize(pr, n); $('#size').value = n; }
+    if (n !== pr.n) { C.setSize(pr, n, freshRnd()); $('#size').value = n; }
     pr.board = C.deserializeProject({ version: 3, n, board: o.board }).board;
     // Los robots que se vieron en la foto van donde estaban; los que faltan, al azar en casillas libres.
     const robots = {}, used = new Set();
@@ -2123,12 +2127,12 @@
       const k = `${p[0]}:${p[1]}`;
       if (C.ROBOTS[name] && p[0] >= 0 && p[1] >= 0 && p[0] < n && p[1] < n && !used.has(k) && !pr.board.blocked.has(k)) { robots[name] = [p[0], p[1]]; used.add(k); }
     }
-    const rnd = C.randomRobots(pr.board);
+    const rnd = freshRnd(), spots = C.randomRobots(pr.board, rnd);
     for (const name of Object.keys(C.ROBOTS)) if (!robots[name]) {
-      let p = rnd[name];
+      let p = spots[name];
       if (!p || used.has(`${p[0]}:${p[1]}`)) {
         for (let t = 0; t < 500; t++) {
-          const q = [Math.floor(Math.random() * n), Math.floor(Math.random() * n)], k = q.join(':');
+          const q = [Math.floor(rnd() * n), Math.floor(rnd() * n)], k = q.join(':');
           if (!used.has(k) && !pr.board.blocked.has(k) && !pr.board.targets[k]) { p = q; break; }
         }
       }
