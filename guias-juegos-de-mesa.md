@@ -78,7 +78,7 @@ Reglas para el modo en línea:
 
 ## Sistema visual y de interacción
 
-Todos los juegos se ven y se manejan igual fuera de la mesa. Lo común vive en `comun/base.css` y `comun/ui.js` (`window.OpenBoardUI`). Como cada juego es una sola página, no se enlazan: `npm run sync` copia su contenido dentro de cada `index.html`, entre las marcas `/* openboard:comun:inicio */` y `/* openboard:comun:fin */`, y `npm run check` falla si alguna copia quedó vieja. Se edita el original, nunca la copia.
+Todos los juegos se ven y se manejan igual fuera de la mesa. Lo común vive en `comun/base.css` y `comun/ui.js` (`window.OpenBoardUI`). Como cada juego es una sola página, no se enlazan: `npm run sync` copia su contenido dentro de cada `index.html` (la portada de la raíz incluida), entre las marcas `/* openboard:comun:inicio */` y `/* openboard:comun:fin */`, y `npm run check` falla si alguna copia quedó vieja. Se edita el original, nunca la copia.
 
 **Colores.** Variables con el mismo nombre en todos los juegos:
 

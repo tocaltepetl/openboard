@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 'use strict';
-// Copia comun/base.css y comun/ui.js dentro del index.html de cada juego, entre las marcas
+// Copia comun/base.css y comun/ui.js dentro de la portada y del index.html de cada juego, entre las marcas
 //   /* openboard:comun:inicio */ … /* openboard:comun:fin */
 // Una pareja de marcas dentro de <style> recibe base.css; dentro de <script>, ui.js.
-// Así cada juego sigue siendo una sola página que funciona como file://.
+// Así cada página sigue siendo un solo archivo que funciona como file://.
 //   node comun/sync.js           actualiza las copias
 //   node comun/sync.js --check   no escribe; falla si alguna copia difiere
 const fs = require('node:fs');
@@ -60,21 +60,24 @@ function syncFile(file) {
   return { html, out, blocks };
 }
 
-const games = fs.readdirSync(ROOT, { withFileTypes: true })
-  .filter((d) => d.isDirectory() && !d.name.startsWith('.') && d.name !== 'comun' && d.name !== 'node_modules')
-  .map((d) => d.name)
-  .filter((g) => fs.existsSync(path.join(ROOT, g, 'index.html')))
-  .sort();
+// La portada (index.html en la raíz) y el index.html de cada juego.
+const pages = (fs.existsSync(path.join(ROOT, 'index.html')) ? ['index.html'] : []).concat(
+  fs.readdirSync(ROOT, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && !d.name.startsWith('.') && d.name !== 'comun' && d.name !== 'node_modules')
+    .map((d) => d.name)
+    .filter((g) => fs.existsSync(path.join(ROOT, g, 'index.html')))
+    .sort()
+    .map((g) => g + '/index.html'));
 
 let bad = 0;
-for (const g of games) {
-  const file = path.join(ROOT, g, 'index.html');
+for (const rel of pages) {
+  const file = path.join(ROOT, rel);
   let r;
-  try { r = syncFile(file); } catch (e) { console.error('ERROR  ' + g + '/index.html: ' + e.message); bad++; continue; }
-  if (!r.blocks) { console.log('—      ' + g + '/index.html: sin bloque común (pendiente de migrar)'); continue; }
-  if (r.out === r.html) { console.log('OK     ' + g + '/index.html: ' + r.blocks + ' bloque(s) al día'); continue; }
-  if (check) { console.error('VIEJO  ' + g + '/index.html: la copia de comun/ difiere; corre `npm run sync`'); bad++; continue; }
+  try { r = syncFile(file); } catch (e) { console.error('ERROR  ' + rel + ': ' + e.message); bad++; continue; }
+  if (!r.blocks) { console.log('—      ' + rel + ': sin bloque común (pendiente de migrar)'); continue; }
+  if (r.out === r.html) { console.log('OK     ' + rel + ': ' + r.blocks + ' bloque(s) al día'); continue; }
+  if (check) { console.error('VIEJO  ' + rel + ': la copia de comun/ difiere; corre `npm run sync`'); bad++; continue; }
   fs.writeFileSync(file, r.out);
-  console.log('COPIA  ' + g + '/index.html: ' + r.blocks + ' bloque(s) actualizados');
+  console.log('COPIA  ' + rel + ': ' + r.blocks + ' bloque(s) actualizados');
 }
 process.exit(bad ? 1 : 0);

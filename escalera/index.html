@@ -99,6 +99,10 @@ button.primary kbd { color: inherit; border-color: currentColor; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px; }
 
+/* Pie del inicio: enlace a la portada y aviso de privacidad, igual en todas las páginas */
+.ob-pie { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: var(--s3); }
+.ob-pie a { color: inherit; }
+
 /* Avisos breves */
 #toasts {
   position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; display: flex;
@@ -247,6 +251,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
         <label class="check"><input type="checkbox" id="motionChk"> Sin animaciones</label>
       </div>
       <input id="fileInput" type="file" accept=".json,application/json" hidden>
+      <p class="ob-pie"><a href="../index.html">← Todos los juegos</a></p>
     </div>
   </section>
 
