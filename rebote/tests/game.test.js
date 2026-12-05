@@ -276,3 +276,9 @@ test('red: las intenciones de los invitados se revisan', () => {
   for (const [t, m] of [['bid', { n: 4 }], ['bid', { proto: P, n: 'x' }], ['act', { proto: P, a: 'move', robot: 'negro', dir: 'up' }], ['act', { proto: P, a: 'teleport' }], ['otro', { proto: P }], ['act', null]])
     assert.equal(C.parseIntent(t, m).ok, false, JSON.stringify(m));
 });
+
+test('clasificación: gana quien tiene más fichas; con empate, todos los empatados; sin fichas, nadie', () => {
+  const g = { players: [{ name: 'A' }, { name: 'B' }, { name: 'C' }], scores: [2, 3, 3] };
+  assert.deepEqual(C.standings(g), { rank: [{ pi: 1, n: 3 }, { pi: 2, n: 3 }, { pi: 0, n: 2 }], top: 3, winners: [1, 2] });
+  assert.deepEqual(C.standings({ ...g, scores: [0, 0, 0] }).winners, []);
+});

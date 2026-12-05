@@ -1487,6 +1487,13 @@ App.Console.PrintMessage("Tablero de Rebote generado.\\n")
   const goalKey = (g) => (g && !g.over ? g.deck[g.i] || null : null);
   const goalTarget = (g) => { const k = goalKey(g); return k ? boardOf(g).targets[k] || null : null; };
   const optimal = (g) => (g && g.sol && g.sol.status === 'solved' ? g.sol.moves.length : null);
+  // Clasificación con varios: de más a menos fichas (empates en el orden de los jugadores); gana quien tenga
+  // más, si tiene al menos una.
+  function standings(g) {
+    const rank = g.players.map((_, pi) => ({ pi, n: g.scores[pi] })).sort((a, b) => b.n - a.n);
+    const top = rank.length ? rank[0].n : 0;
+    return { rank, top, winners: top > 0 ? rank.filter((x) => x.n === top).map((x) => x.pi) : [] };
+  }
   const currentPlayer = (g) => (g && g.multi && g.phase === 'demo' && g.turn < g.order.length ? g.order[g.turn] : null);
 
   // ¿Se puede mover un robot ahora? `by`: quien mueve (con varios, solo quien demuestra; sin `by`, quien sea).
@@ -1886,7 +1893,7 @@ App.Console.PrintMessage("Tablero de Rebote generado.\\n")
     buildItems, buildModel, robotItems, itemTris, trisOf, triangulate,
     stlBinary, stlFiles, robotStl, freecadMacro, isSplit, zip, colorChangePlan, surfaceZ, isInlay, usesInserts, filamentOf, FILAMENTS, FILAMENT_NAMES, threeMf,
     GAME_VERSION, PROTO, MAX_PLAYERS, FAIL_REASONS, shuffle, deckFor, plainBoard, newGame, apply, validate, canMove, canUndo,
-    goalKey, goalTarget, optimal, currentPlayer, canReach, netView, hostStateMsg, sanitizeGame, parseHostState, parseIntent,
+    goalKey, goalTarget, optimal, currentPlayer, standings, canReach, netView, hostStateMsg, sanitizeGame, parseHostState, parseIntent,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.RRCore = api;

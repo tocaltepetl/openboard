@@ -1103,9 +1103,9 @@
         tail.onsubmit = (e) => {
           e.preventDefault();
           if (g.net && ui.net.role === 'client') {
-            const v = Math.round(+inp.value);
-            if (!(v >= 1 && v <= 99) || (b && v >= b.n)) { inp.select(); return; }
-            netSendIntent('bid', { n: v }); inp.value = ''; return;
+            const v = +inp.value; // el invitado revisa con su copia del estado; el anfitrión vuelve a validar
+            if (C.validate(g, { type: 'bid', by: pi, n: v })) { inp.select(); return; }
+            netSendIntent('bid', { n: Math.round(v) }); inp.value = ''; return;
           }
           if (!placeBid(pi, +inp.value)) inp.select();
         };
@@ -1566,8 +1566,8 @@
       const best = done.filter((e) => e.opt != null && e.moves <= e.opt).length;
       $('#bidDone').hidden = true; $('#demoFail').hidden = true;
       if (g.multi) {
-        const rank = g.players.map((p, i) => ({ p, n: g.scores[i] })).sort((a, b) => b.n - a.n);
-        const top = rank[0].n, winners = rank.filter((x) => x.n === top && top > 0).map((x) => x.p.name);
+        const st = C.standings(g), rank = st.rank.map((x) => ({ p: g.players[x.pi], n: x.n }));
+        const top = st.top, winners = st.winners.map((pi) => g.players[pi].name);
         $('#gameSub').textContent = (winners.length ? `${winners.length > 1 ? 'Empate entre ' + winners.join(' y ') : 'Gana ' + winners[0]} con ${top} ficha${top === 1 ? '' : 's'}` : 'Nadie ganó fichas')
           + ' · ' + rank.map((x) => `${x.p.name} ${x.n}`).join(' · ') + avgTime(log);
       } else $('#gameSub').textContent = `${done.length} de ${log.length} objetivos logrados · ${best} con la solución óptima · ${total} movimientos en total` + (done.length ? ` · media ${(total / done.length).toFixed(1)}` : '') + avgTime(log);
@@ -1881,9 +1881,12 @@
   };
   $('#randomRobots').onclick = () => {
     const g = ui.game;
-    if ((g && g.multi && (g.phase !== 'bid' || g.timerEnd)) || netClient()) return;
+    if (netClient() || (g && g.over && g.multi)) return; // entre varios, terminada la partida los robots quedan quietos
     const robots = C.randomRobots(pr.board, freshRnd());
-    if (g && !g.over) { checkpoint(); act({ type: 'reposition', robots }); return; } // la ronda vuelve a empezar
+    if (g && !g.over) { // la ronda vuelve a empezar, si el núcleo lo permite (con varios, solo antes de apostar)
+      if (C.validate(g, { type: 'reposition', robots })) return;
+      checkpoint(); act({ type: 'reposition', robots }); return;
+    }
     checkpoint(); pr.robots = robots; ui.moves = 0; setSeed(null); ui.start = null; syncPalette(); changed();
   };
 
