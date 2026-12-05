@@ -2734,6 +2734,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       const p = document.createElement('p'); p.id = 'humoInfo';
       p.textContent = `humo=${document.body.dataset.humo} errores=${errors} ${info}`;
       document.body.append(p);
+      if (window.parent !== window) window.parent.postMessage({ rrHumo: document.body.dataset.humo, info }, '*');
     };
     const G = () => ui.game; // cada acción deja un estado nuevo: siempre se lee el de ahora
     const play = async (moves) => { for (const m of moves) { ui.robot = m.robot; moveRobot(m.dir); await wait(30); } };
@@ -2747,6 +2748,18 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     try {
       if (ui.game) endGame(false);
       if (kind === 'red') { done(...(await humoRed())); return; }
+      if (kind === 'pantallas' && innerWidth > 400 && window.parent === window) {
+        // El navegador sin interfaz no baja de cierto ancho: el recorrido corre en un marco de 360 px.
+        const f = document.createElement('iframe');
+        f.style.cssText = 'position:fixed;left:0;top:0;width:360px;height:740px;border:0;z-index:99;background:#fff';
+        const r = await new Promise((res) => {
+          addEventListener('message', (e) => { if (e.source === f.contentWindow && e.data && e.data.rrHumo) res(e.data); });
+          f.src = location.href.split('#')[0]; document.body.append(f);
+        });
+        done(r.rrHumo === 'ok', 'marco de 360 px: ' + r.info);
+        return;
+      }
+      if (kind === 'pantallas') { done(...(await humoPantallas())); return; }
       const multi = kind === 'varios';
       ui.pmode = multi ? 'multi' : 'solo';
       if (multi) ui.players = [{ name: 'Ana' }, { name: 'Beto' }];
@@ -2780,6 +2793,72 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       const extra = multi ? ` puntos=${G().scores.join('-')} fallo=${facts.fallo}` : ` registro=${G().log.length}`;
       done(facts.objetivos >= 3 && (!multi || facts.fallo), `objetivos=${facts.objetivos}${extra}`);
     } catch (e) { done(false, String(e && e.message)); }
+
+    // Pantallas, teclas y medidas (pensada para correr a 360 px de ancho): inicio con sus atajos, reglas, editor
+    // con Z / Mayús+Z / Ctrl+Z / Ctrl+Y, partida con 1–5, flechas, Z y Mayús+Z, menú (M) y atajos (?), Esc que
+    // cierra o vuelve, tema oscuro, botones de al menos 44 px y el tablero entero sin desplazarse de lado.
+    async function humoPantallas() {
+      const key = (k, o = {}) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      const on = (id) => !$('#' + id).hidden;
+      const fails = [];
+      const check = (cond, what) => { if (!cond) fails.push(what); };
+      const small = () => [...document.querySelectorAll('button, select, input[type=text], input[type=number], input:not([type])')]
+        .filter((b) => b.offsetParent && !b.closest('[hidden]') && !b.closest('dialog'))
+        .map((b) => [b, b.getBoundingClientRect()]).filter(([, r]) => r.height < 43.5 || (r.width < 43.5 && r.width > 0))
+        .map(([b, r]) => `${b.id || b.dataset.robot || b.dataset.dir || b.textContent.trim().slice(0, 12) || b.tagName} ${Math.round(r.width)}×${Math.round(r.height)}`);
+      const sizes = (where) => { const s = small(); check(!s.length, `${where}: menores de 44 px: ${s.join(', ')}`); };
+      const wide = (where) => {
+        const b = svg.getBoundingClientRect();
+        check(document.documentElement.scrollWidth <= innerWidth + 1, `${where}: la página se desplaza de lado (${document.documentElement.scrollWidth} > ${innerWidth})`);
+        check(b.left >= -1 && b.right <= innerWidth + 1 && b.width > 200, `${where}: el tablero no cabe (${Math.round(b.left)}–${Math.round(b.right)})`);
+      };
+      goHome();
+      check(on('sInicio'), 'abre el inicio');
+      const solo = $('[data-go=solo]');
+      check(solo.querySelector('kbd.key') && solo.querySelector('kbd.key').textContent === 'S' && solo.querySelector('u'), 'etiqueta y letra subrayada en Solitario');
+      sizes('inicio');
+      key('r'); check(on('sReglas'), 'R abre las reglas');
+      key('Escape'); check(on('sInicio'), 'Esc vuelve de las reglas');
+      // Editor
+      key('d'); check(on('sJugar') && ui.mode === 'design', 'D abre el editor');
+      sizes('editor'); wide('editor');
+      const walls = pr.board.walls.size;
+      $('#clearWalls').click(); check(pr.board.walls.size === 0, 'quitar muros');
+      key('z'); check(pr.board.walls.size === walls, 'Z deshace en el editor');
+      key('Z', { shiftKey: true }); check(pr.board.walls.size === 0, 'Mayús+Z rehace en el editor');
+      key('z', { ctrlKey: true }); check(pr.board.walls.size === walls, 'Ctrl+Z deshace en el editor');
+      key('y', { ctrlKey: true }); check(pr.board.walls.size === 0, 'Ctrl+Y rehace en el editor');
+      key('z', { ctrlKey: true });
+      key('Escape'); check(on('sInicio'), 'Esc vuelve del editor');
+      // Partida en solitario
+      key('s'); check(on('sJugar') && ui.mode === 'play' && G() && !G().multi, 'S empieza una partida en solitario');
+      const sol = await solvedRound(), m = sol[0];
+      key(String(Object.keys(C.ROBOTS).indexOf(m.robot) + 1)); check(ui.robot === m.robot, 'el número elige robot');
+      key('Arrow' + m.dir[0].toUpperCase() + m.dir.slice(1)); check(G().moves === 1, 'la flecha mueve');
+      key('z'); check(G().moves === 0, 'Z deshace en la partida');
+      key('Z', { shiftKey: true }); check(G().moves === 1, 'Mayús+Z rehace en la partida');
+      key('z'); check(!$('#gameRedo').hidden, 'el botón de rehacer aparece');
+      sizes('partida'); wide('partida');
+      key('m'); check(!$('#overlay').hidden && on('menuBox'), 'M abre el menú');
+      sizes('menú');
+      key('Z', { shiftKey: true }); check(G().moves === 0, 'con el menú abierto las teclas no actúan');
+      key('Escape'); check($('#overlay').hidden && on('sJugar'), 'Esc cierra el menú');
+      key('?'); check(on('keysBox') && !$('#overlay').hidden, '? muestra los atajos');
+      key('Escape'); check($('#overlay').hidden, 'Esc cierra los atajos');
+      OB.setTheme('dark', { save: false });
+      check(getComputedStyle(document.body).backgroundColor === 'rgb(23, 25, 28)' && getComputedStyle(document.documentElement).getPropertyValue('--cell-a').trim() === '#3b3832', 'colores oscuros comunes y de la mesa');
+      OB.setTheme('auto', { save: false });
+      key('Escape'); check(on('sInicio') && /Continuar/.test($('#continueBox').textContent), 'Esc vuelve al inicio con «Continuar partida»');
+      // Varios en este dispositivo: lista de jugadores y apuestas
+      key('v'); check(on('sJugar') && ui.pmode === 'multi' && !G(), 'V abre varios en este dispositivo');
+      sizes('jugadores');
+      $('#gameStart').click(); check(G() && G().multi, 'empieza la partida entre varios');
+      await until(() => G().sol, 30000, 'solución');
+      sizes('apuestas'); wide('apuestas');
+      endGame(false);
+      goHome();
+      return [!fails.length, fails.length ? 'fallos: ' + fails.join(' | ') : `pantallas ok ancho=${innerWidth}`];
+    }
 
     // En línea simulada: esta página es la anfitriona (Ana) y Beto es un invitado sin pantalla. Beto gana dos
     // rondas (la segunda después de reconectarse con otra conexión), se desconecta en su turno de la tercera y
