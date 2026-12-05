@@ -292,7 +292,10 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     #center { padding: 6px; gap: 6px; }
     #gameBar { padding: 6px 8px; }
     #gameBtns button { padding: 6px 10px; }
+    /* En celular la barra va en un renglón: la vista 3D se prende desde el menú y no hay «3D principal». */
+    #toggle3d, #toggleMain3d, .wide-only { display: none; }
   }
+  @media (min-width: 601px) { .narrow-only { display: none; } }
 </style>
 </head>
 <body data-mode="play">
@@ -393,7 +396,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   <div class="seg" id="modes" role="group" aria-label="Modo">
     <button data-mode="play" aria-pressed="true">Jugar</button>
     <button data-mode="design" aria-pressed="false">Diseñar</button>
-    <button data-mode="print" aria-pressed="false">Imprimir 3D</button>
+    <button data-mode="print" aria-pressed="false">Imprimir<span class="wide-only"> 3D</span></button>
   </div>
   <span class="sp"></span>
   <button id="undo" class="design-only" aria-label="Deshacer" title="Deshacer (Z o Ctrl+Z)">↶</button>
@@ -430,7 +433,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       <p class="hint" id="gameHint">Los objetivos salen en orden aleatorio. Lleva cada uno con el robot de su color (al vórtice multicolor, cualquiera) en los menos movimientos posibles. Los robots avanzan hasta chocar con un muro u otro robot y se quedan donde terminan.</p>
       <ol id="gameLog"></ol>
       <h2>Robots</h2>
-      <p class="hint">Clic en un robot (o teclas 1–5) y deslízalo con las flechas o con un clic en su fila o columna. Fuera de la partida puedes arrastrarlos. Z deshace.</p>
+      <p class="hint">Desliza un robot hacia donde quieras moverlo, o desliza en cualquier parte del tablero para mover el elegido. También: tocar el robot y luego su fila o columna, o las teclas 1–5 y las flechas. Fuera de la partida, mantén presionado un robot para cambiarlo de lugar. Z deshace.</p>
       <div class="grid5" id="robotBtns"></div>
       <div class="arrows" style="margin-top:8px">
         <span></span><button data-dir="up" title="Arriba (↑)">↑</button><span></span>
@@ -636,6 +639,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     <button class="ob-big" id="mLink">Copiar el enlace<small>Lleva el tablero y la partida tal como van</small></button>
     <button class="ob-big" id="mRules">Reglas</button>
     <button class="ob-big" id="mKeys">Atajos de teclado</button>
+    <button class="ob-big narrow-only" id="m3d">Ver 3D</button>
     <button class="ob-big danger" id="mEnd">Terminar la partida</button>
     <button class="ob-big" id="mHome">Volver al inicio</button>
     <label class="check"><input type="checkbox" id="mSound"> Sonido de los avisos</label>
@@ -739,7 +743,9 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     t.className = 'toast' + (opts.warn ? ' warn' : '');
     t.textContent = String(text);
     box.appendChild(t);
-    while (box.children.length > 4) box.removeChild(box.firstChild);
+    // Hasta 4 a la vez; en celular 2, para no tapar la mesa.
+    const max = media('(max-width: 600px)') && media('(max-width: 600px)').matches ? 2 : 4;
+    while (box.children.length > max) box.removeChild(box.firstChild);
     setTimeout(() => { if (t.parentNode) t.parentNode.removeChild(t); }, opts.ms || (opts.warn ? 5000 : 3500));
     return t;
   }
@@ -2304,15 +2310,35 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     return null;
   }
   let drag = null;
+  // Deslizar el dedo (o arrastrar con el mouse) mueve un robot hacia ese lado: si empieza sobre un robot,
+  // ese; si empieza en otra casilla, el elegido. Tocar sin deslizar elige o va hacia la casilla tocada.
+  // Fuera de la partida, mantener presionado un robot lo levanta para cambiarlo de lugar.
+  let swipe = null;
+  const SWIPE_CELLS = 0.35, SWIPE_PX = 12, HOLD_MS = 450;
+  function swipeMove(who, dir) {
+    if (ui.game && ui.game.playing) return;
+    if (who && who !== ui.robot) { ui.robot = who; syncPalette(); render(); }
+    moveRobot(dir);
+  }
+  function swipeDir(dx, dy) { return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); }
   svg.addEventListener('contextmenu', (e) => e.preventDefault());
   svg.addEventListener('pointerdown', (ev) => {
     if (ui.mode === 'print') return;
     const [x, y] = toBoard(ev);
-    svg.setPointerCapture(ev.pointerId);
+    try { svg.setPointerCapture(ev.pointerId); } catch (e) { /* puntero sintético */ }
     if (ui.tool === 'robot') {
       const cell = cellAt(x, y); if (!cell) return;
-      const who = tapCell(cell);
-      if (who && !ui.game && !lobbyLock()) drag = { mode: 'robot', name: who, to: null };
+      if (swipe) clearTimeout(swipe.timer);
+      const who = robotAt(...cell);
+      swipe = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, x, y, cell, who, done: false, timer: 0 };
+      if (who && !ui.game && !lobbyLock()) {
+        const mine = swipe;
+        mine.timer = setTimeout(() => {
+          if (swipe !== mine || mine.done) return;
+          mine.done = true; ui.robot = who; syncPalette();
+          drag = { mode: 'robot', name: who, to: null }; render();
+        }, HOLD_MS);
+      }
       return;
     }
     const board = pr.board;
@@ -2358,6 +2384,14 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   }
   svg.addEventListener('pointermove', (ev) => {
     const [x, y] = toBoard(ev);
+    if (swipe && !swipe.done && ev.pointerId === swipe.id) {
+      const dx = x - swipe.x, dy = y - swipe.y;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) >= SWIPE_CELLS && Math.hypot(ev.clientX - swipe.sx, ev.clientY - swipe.sy) >= SWIPE_PX) {
+        swipe.done = true; clearTimeout(swipe.timer);
+        swipeMove(swipe.who, swipeDir(dx, dy));
+      }
+      return;
+    }
     if (drag) {
       if (drag.mode === 'robot') {
         const cell = cellAt(x, y);
@@ -2385,6 +2419,10 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     if (prev !== now) render();
   });
   const endDrag = () => {
+    if (swipe) {
+      const s = swipe; swipe = null; clearTimeout(s.timer);
+      if (!s.done) { tapCell(s.cell); return; }
+    }
     if (drag && drag.mode === 'robot' && drag.to) {
       const [r, c] = drag.to, k = `${r}:${c}`;
       const occupied = robotAt(r, c);
@@ -2398,7 +2436,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     drag = null; render();
   };
   svg.addEventListener('pointerup', endDrag);
-  svg.addEventListener('pointercancel', () => { drag = null; render(); });
+  svg.addEventListener('pointercancel', () => { if (swipe) clearTimeout(swipe.timer); swipe = null; drag = null; render(); });
   svg.addEventListener('pointerleave', () => { if (!drag) { ui.hover = null; render(); } });
 
   document.querySelectorAll('[data-dir]').forEach((b) => { b.onclick = () => moveRobot(b.dataset.dir); });
@@ -2545,9 +2583,11 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   }
   function setMain3d(on) { ui.main3d = on; store.set('rr-main3d', on ? '1' : '0'); if (on) set3d(true); layout3d(); }
   $('#toggleMain3d').onclick = () => setMain3d(!ui.main3d);
-  const set3d = (on) => { if (!on && ui.main3d) setMain3d(false); document.body.classList.toggle('no3d', !on); $('#toggle3d').classList.toggle('on', on); $('#toggle3d').textContent = on ? 'Ocultar 3D' : 'Ver 3D'; store.set('rr-3d', on ? '1' : '0'); };
-  set3d(store.get('rr-3d') !== '0');
-  if (store.get('rr-main3d') === '1') setMain3d(true);
+  const set3d = (on) => { if (!on && ui.main3d) setMain3d(false); document.body.classList.toggle('no3d', !on); $('#toggle3d').classList.toggle('on', on); $('#toggle3d').textContent = $('#m3d').textContent = on ? 'Ocultar 3D' : 'Ver 3D'; store.set('rr-3d', on ? '1' : '0'); };
+  // En celular la vista 3D empieza apagada (pesa y ocupa media pantalla), salvo que la persona la haya prendido.
+  const narrow = () => !!(window.matchMedia && matchMedia('(max-width: 600px)').matches);
+  set3d(store.get('rr-3d') != null ? store.get('rr-3d') !== '0' : !narrow());
+  if (store.get('rr-main3d') === '1' && !narrow()) setMain3d(true);
   $('#toggle3d').onclick = () => set3d(document.body.classList.contains('no3d'));
   window.RRApp = { getProject: () => pr, getParams: () => params, getMode: () => ui.mode, getTrails: () => trails,
     getCenterGoal: centerGoal, getGoal: () => goalKey() || null, getSelected: () => (ui.mode === 'play' && pr.robots[ui.robot]) || null, tapCell,
@@ -2661,6 +2701,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   $('#mLink').onclick = () => { closeModal(); copyLink(); };
   $('#mRules').onclick = showRules;
   $('#mKeys').onclick = () => openModal('keysBox');
+  $('#m3d').onclick = () => { closeModal(); set3d(document.body.classList.contains('no3d')); };
   $('#mEnd').onclick = () => { closeModal(); endGame(true); };
   $('#mHome').onclick = goHome;
   $('#keysClose').onclick = closeModal;
@@ -2851,13 +2892,40 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       key('Escape'); check(on('sInicio'), 'Esc vuelve del editor');
       // Partida en solitario
       key('s'); check(on('sJugar') && ui.mode === 'play' && G() && !G().multi, 'S empieza una partida en solitario');
-      const sol = await solvedRound(), m = sol[0];
+      // Un objetivo de un solo movimiento se resolvería con la primera flecha: se salta a uno más largo.
+      let sol = await solvedRound();
+      while (sol.length < 2) { act({ type: 'next' }); await until(() => G().over || G().sol, 30000, 'solución'); sol = await solvedRound(); }
+      const m = sol[0];
       key(String(Object.keys(C.ROBOTS).indexOf(m.robot) + 1)); check(ui.robot === m.robot, 'el número elige robot');
       key('Arrow' + m.dir[0].toUpperCase() + m.dir.slice(1)); check(G().moves === 1, 'la flecha mueve');
       key('z'); check(G().moves === 0, 'Z deshace en la partida');
       key('Z', { shiftKey: true }); check(G().moves === 1, 'Mayús+Z rehace en la partida');
       key('z'); check(!$('#gameRedo').hidden, 'el botón de rehacer aparece');
       sizes('partida'); wide('partida');
+      // Deslizar con el dedo: sobre un robot lo mueve; en otra casilla mueve el elegido; tocar elige.
+      {
+        const at = (r, c) => { const m = svg.getScreenCTM(); return [m.a * (c + 0.5) + m.e, m.d * (r + 0.5) + m.f]; };
+        const ptr = (type, [cx, cy]) => svg.dispatchEvent(new PointerEvent(type, { clientX: cx, clientY: cy, pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true }));
+        const DV = { right: [0, 1], left: [0, -1], down: [1, 0], up: [-1, 0] };
+        const movable = (name) => Object.keys(DV).find((d) => { const p = C.slidePath(pr.board, pr.robots, name, d), t = p[p.length - 1]; return t[0] !== pr.robots[name][0] || t[1] !== pr.robots[name][1]; });
+        const swipeFrom = (cell, d) => { const a = at(...cell), b = at(cell[0] + DV[d][0] * 0.8, cell[1] + DV[d][1] * 0.8); ptr('pointerdown', a); ptr('pointermove', [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); ptr('pointermove', b); ptr('pointerup', b); };
+        const names = Object.keys(pr.robots), other = names.find((n) => n !== ui.robot && movable(n));
+        if (!other) check(false, 'no hay robot que se pueda deslizar');
+        else {
+          const d = movable(other), p = C.slidePath(pr.board, pr.robots, other, d), to = p[p.length - 1], m0 = G().moves;
+          swipeFrom(pr.robots[other], d);
+          check(ui.robot === other && G().moves === m0 + 1 && pr.robots[other].join() === to.join(), `deslizar sobre el robot ${other} lo mueve hacia ${d}`);
+          const sel = ui.robot, d2 = movable(sel);
+          const free = [...Array(pr.n * pr.n).keys()].map((i) => [Math.floor(i / pr.n), i % pr.n]).find(([r, c]) => !robotAt(r, c) && r > 0 && c > 0 && r < pr.n - 1 && c < pr.n - 1);
+          const p2 = C.slidePath(pr.board, pr.robots, sel, d2), to2 = p2[p2.length - 1], m1 = G().moves;
+          swipeFrom(free, d2);
+          check(G().moves === m1 + 1 && pr.robots[sel].join() === to2.join(), 'deslizar en una casilla vacía mueve el robot elegido');
+          const third = names.find((n) => n !== ui.robot), m2 = G().moves;
+          const a = at(...pr.robots[third]); ptr('pointerdown', a); ptr('pointerup', a);
+          check(ui.robot === third && G().moves === m2, 'tocar un robot sin deslizar solo lo elige');
+          key('z'); key('z');
+        }
+      }
       key('m'); check(!$('#overlay').hidden && on('menuBox'), 'M abre el menú');
       sizes('menú');
       key('Z', { shiftKey: true }); check(G().moves === 0, 'con el menú abierto las teclas no actúan');

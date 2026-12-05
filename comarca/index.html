@@ -231,7 +231,7 @@ table.facts tr + tr { border-top: 1px dashed var(--line); }
 #logMobile { padding: 0 12px; }
 #log li, #logMobile li { padding: 2px 0; border-bottom: 1px dashed var(--line); }
 body.dlg-open #toasts, body.log-open #toasts { top: 8px; bottom: auto; }
-.tablewrap { overflow-x: auto; }
+.tablewrap { overflow-x: auto; clear: both; } /* debajo del botón flotante «Ver tablero», con todo el ancho */
 label.row { min-height: 44px; }
 input[type=checkbox] { width: 22px; height: 22px; }
 #logDrawer { position: fixed; left: 0; right: 0; bottom: 0; max-height: 60vh; background: var(--panel); border-top: 2px solid var(--line); z-index: 30; box-shadow: var(--shadow); padding-bottom: env(safe-area-inset-bottom); }
@@ -696,7 +696,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     t.className = 'toast' + (opts.warn ? ' warn' : '');
     t.textContent = String(text);
     box.appendChild(t);
-    while (box.children.length > 4) box.removeChild(box.firstChild);
+    // Hasta 4 a la vez; en celular 2, para no tapar la mesa.
+    const max = media('(max-width: 600px)') && media('(max-width: 600px)').matches ? 2 : 4;
+    while (box.children.length > max) box.removeChild(box.firstChild);
     setTimeout(() => { if (t.parentNode) t.parentNode.removeChild(t); }, opts.ms || (opts.warn ? 5000 : 3500));
     return t;
   }
