@@ -91,6 +91,14 @@ Reglas para el modo en línea:
 - **Diseños del usuario:** si el jugador sube una foto o un archivo de su propio tablero para jugarlo, se procesa en su navegador y no se publica.
 - **El nombre de cada juego** es propio y no imita una marca.
 
+## Forma de trabajo
+
+Todos los juegos viven en el repo `openboard`, cada uno en su carpeta. Lo que comparten (estas guías y `comun/`) está en la raíz.
+
+- **Worktrees para trabajo en paralelo.** Si dos cambios no dependen uno del otro y tocan archivos distintos (por ejemplo, las reglas de un juego y el sistema visual común), cada uno va en su propia rama y en su propio worktree (`git worktree add ../openboard-<tema> -b <rama>`). Se integra a `main` cuando sus pruebas pasan, y después se borra el worktree. Si el cambio es pequeño o los dos tocan los mismos archivos, se trabaja en una sola rama: un worktree no compensa los conflictos.
+- **Subagentes cuando aportan.** Se le pasa a un subagente una tarea acotada que se pueda hacer sola: implementar una spec o una historia en su worktree, revisar un cambio con ojos frescos, o buscar algo en muchos archivos. Las tareas marcadas `[P]` en `/speckit.tasks` son buenas candidatas. El encargo dice qué spec seguir, qué archivos puede tocar y cuáles no, y cómo comprobar su trabajo (`npm run check`, `npm test`, `npm run smoke`). No se delega lo que necesita una decisión del usuario, ni lo que se hace más rápido directamente.
+- **Antes de integrar:** las pruebas del juego que se tocó, en verde; si cambió `comun/`, las de todos los juegos.
+
 ## Checklist para cada juego nuevo
 
 - [ ] La spec describe componentes, reglas, condición de victoria y modos, sin repetir estas guías
@@ -104,3 +112,4 @@ Reglas para el modo en línea:
 - [ ] Jugable con ratón, toque y teclado; probado a 360 px
 - [ ] Prueba de humo en Chromium sin interfaz, sin errores en la consola
 - [ ] Nombre, arte y textos propios
+- [ ] Trabajo en paralelo en worktrees y con subagentes cuando aporta; pruebas en verde antes de integrar a `main`
