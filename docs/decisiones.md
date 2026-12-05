@@ -38,4 +38,4 @@ Registro de decisiones de openboard: qué se decidió, por qué y qué se descar
 
 ## Pendiente de decidir
 
-- Cómo conectar las salas en línea sin el servidor público de PeerJS (ver `TODO.md`, sección 5).
+- Cómo conectar las salas en línea sin el servidor público de PeerJS (ver `TODO.md`, sección 6).
