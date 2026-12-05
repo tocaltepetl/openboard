@@ -51,7 +51,7 @@ Cada juego tiene tres capas, y solo la de arriba toca la pantalla:
 | Modo                     | Quién | Cómo se sincroniza                                  | Puntos a cuidar                                                     |
 | ------------------------ | ----- | --------------------------------------------------- | ------------------------------------------------------------------- |
 | Solitario                | 1     | No hace falta                                       | Cronómetro, mejor resultado, ver la solución                        |
-| Varios en un dispositivo | 2–6   | Turnos en la misma pantalla                         | Nombres y colores por jugador; que quede claro de quién es el turno |
+| Varios en este dispositivo | 2–6 | Turnos en la misma pantalla                         | Nombres y colores por jugador; que quede claro de quién es el turno |
 | En línea                 | 2–6   | Entre pares (WebRTC o similar), sin servidor propio | Anfitrión con autoridad; los invitados solo proponen                |
 
 Reglas para el modo en línea:
@@ -74,6 +74,57 @@ Reglas para el modo en línea:
 - **Accesibilidad básica:** `aria-label` en los botones de solo icono, foco visible y contraste suficiente.
 - **Idioma:** los textos de la interfaz en español, claros y sin jerga. Las reglas se explican en una pantalla corta, con un ejemplo.
 - **Animación con propósito:** mostrar el recorrido de una jugada o una traza que se desvanece. Se respeta `prefers-reduced-motion`.
+
+## Sistema visual y de interacción
+
+Todos los juegos se ven y se manejan igual fuera de la mesa. Lo común vive en `comun/base.css` y `comun/ui.js` (`window.OpenBoardUI`). Como cada juego es una sola página, no se enlazan: `npm run sync` copia su contenido dentro de cada `index.html`, entre las marcas `/* openboard:comun:inicio */` y `/* openboard:comun:fin */`, y `npm run check` falla si alguna copia quedó vieja. Se edita el original, nunca la copia.
+
+**Colores.** Variables con el mismo nombre en todos los juegos:
+
+| Variable       | Para qué                   | Claro     | Oscuro    |
+| -------------- | -------------------------- | --------- | --------- |
+| `--bg`         | Fondo de la página         | `#f4efe4` | `#17191c` |
+| `--panel`      | Paneles, botones, diálogos | `#fffaf0` | `#22252a` |
+| `--ink`        | Texto                      | `#23201a` | `#ece7dc` |
+| `--muted`      | Texto secundario           | `#5e574a` | `#b3ab9b` |
+| `--line`       | Bordes y separadores       | `#cfc4ad` | `#3c4047` |
+| `--accent`     | Acción principal, turno    | `#1f5f8b` | `#6fb3e6` |
+| `--accent-ink` | Texto sobre el acento      | `#ffffff` | `#0d1b26` |
+| `--bad`        | Error, peligro             | `#b3261e` | `#ff8a80` |
+| `--ok`         | Éxito                      | `#2e7d32` | `#81c784` |
+| `--focus`      | Foco y selección           | `#e0a000` | `#ffc533` |
+| `--shadow`     | Sombra de lo que flota     | `0 2px 8px rgba(0,0,0,.15)` | `0 2px 8px rgba(0,0,0,.5)` |
+| `--toast`, `--toast-ink`, `--toast-warn` | Avisos: fondo, texto y borde de advertencia | `#23201a`, `#fffaf0`, `#ff6b5b` | `#ece7dc`, `#17191c`, `#b3261e` |
+
+- **Tema:** `<html data-theme="auto|light|dark">`. En `auto` manda `prefers-color-scheme`. `OpenBoardUI` pone además `data-scheme="light|dark"` con el tema que quedó, y así cada juego escribe sus colores oscuros una sola vez (`:root[data-scheme="dark"] { … }`).
+- **Cada juego define aparte solo los colores de su mesa** (fieltro, fichas, mar, jugadores) con nombres propios. Una ambientación cambia esos colores y, si hace falta, `--accent`; nunca el resto.
+
+**Tipografía.** La del sistema (`system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`), a 16 px. Números con `tabular-nums` donde cambian (contadores, relojes). No se descargan fuentes.
+
+**Medidas.** Botones y campos de al menos 44 px de alto y de ancho. Esquinas de 10 px en controles y de 14 px en tarjetas y diálogos. Espacios de la escala 4, 8, 12, 16, 24 y 32 px (`--s1` a `--s6`). Las pantallas de menú miden 720 px de ancho como mucho.
+
+**Pantallas.** Inicio → Configurar → Jugar, y Reglas desde el inicio y desde el menú de la partida. Cada una es una `<section class="screen">` y solo se ve una a la vez (`OpenBoardUI.showScreen`). El inicio tiene el nombre, una línea que dice de qué trata, «Continuar partida» si hay una guardada, los modos como botones grandes con subtítulo y, al pie, «Abrir partida», «Reglas» y los ajustes. Las herramientas (diseñar, imprimir) van en pantallas aparte de Jugar.
+
+**Nombres de los modos**, iguales en todos los juegos: «Solitario», «Contra la computadora», «Varios en este dispositivo», «En línea» y «Diseñar un tablero», cuando existan. Al pie, «Reglas» y «Abrir partida». El modo más jugado puede ir primero, como botón primario.
+
+**Teclas comunes.**
+
+| Tecla   | Qué hace                                                                                     |
+| ------- | -------------------------------------------------------------------------------------------- |
+| Z       | Deshacer                                                                                     |
+| Mayús+Z | Rehacer                                                                                      |
+| Esc     | Cerrar el diálogo abierto o volver a la pantalla anterior; en la mesa, soltar lo que se tiene |
+| M       | Menú de la partida                                                                           |
+| R       | Reglas, desde el inicio                                                                      |
+| ?       | Lista de atajos                                                                              |
+
+- En el inicio, cada modo tiene su letra (la inicial, o la primera que no choque), subrayada en el nombre.
+- Los atajos se ven con la etiqueta de tecla (`<kbd>`, como en Comarca) dentro del botón, con `aria-keyshortcuts`. Si falta espacio, la etiqueta se oculta en pantallas táctiles, pero la tecla sigue funcionando.
+- Esc usa una pila: cada diálogo que se abre apila su «cerrar», y cada pantalla marca con `data-esc` el botón que la deja. Ningún atajo actúa mientras se escribe en un campo.
+
+**Avisos breves (toasts).** Abajo a la izquierda, encima de todo, sin tapar los controles principales. Duran 3,5 s (5 s las advertencias, que llevan borde rojo) y se ven 4 como mucho. El contenedor tiene `role="status"` y `aria-live="polite"`. Nunca `alert`, `confirm` ni `prompt`: lo que pide una decisión va en un diálogo propio.
+
+**Ajustes comunes,** en el inicio: tema (Automático, Claro, Oscuro), «Sin animaciones» y «Sonido», si el juego tiene. «Sin animaciones» se suma a `prefers-reduced-motion`: con cualquiera de los dos se quitan las animaciones y lo que dependía de ellas queda en su estado final. Se guardan en `localStorage` con claves compartidas (`openboard-tema`, `openboard-sin-animaciones`, `openboard-sonido`), así que valen en todos los juegos. Los ajustes propios del juego llevan su prefijo (`comarca-…`).
 
 ## Pruebas y calidad
 
@@ -110,6 +161,7 @@ Todos los juegos viven en el repo `openboard`, cada uno en su carpeta. Lo que co
 - [ ] Solitario funcionando; varios en un dispositivo y en línea, si la spec los pide
 - [ ] En línea: el anfitrión valida todo; reconexión probada
 - [ ] Jugable con ratón, toque y teclado; probado a 360 px
+- [ ] Usa el bloque común de `comun/` (colores, pantallas, nombres de modos, teclas, avisos y ajustes); `npm run check` en la raíz pasa
 - [ ] Prueba de humo en Chromium sin interfaz, sin errores en la consola
 - [ ] Nombre, arte y textos propios
 - [ ] Trabajo en paralelo en worktrees y con subagentes cuando aporta; pruebas en verde antes de integrar a `main`
