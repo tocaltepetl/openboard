@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Juegos de mesa: una pieza de cada juego (loseta, robot y ficha) sobre la mesa. -->
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="#1f5f8b"/>
+  <polygon points="20,7 31,13.5 31,26.5 20,33 9,26.5 9,13.5" fill="#3d7a37" stroke="#fffaf0" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="45" cy="20" r="10" fill="#e0393e" stroke="#fffaf0" stroke-width="2.5"/>
+  <circle cx="48.5" cy="16.5" r="2.6" fill="#fffaf0"/>
+  <rect x="22" y="31" width="20" height="27" rx="4" fill="#fffaf0"/>
+  <path d="M27,37 H37 L31,51" fill="none" stroke="#c62828" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
