@@ -1,0 +1,10 @@
+{
+  "name": "rebote",
+  "private": true,
+  "description": "Rebote: robots que deslizan hasta chocar, con taller de tableros e impresión 3D, en el navegador",
+  "scripts": {
+    "check": "node --check core.js && node --check photo.js && for f in tests/*.js; do node --check \"$f\" || exit 1; done && node tests/check-inline.js",
+    "test": "node --test",
+    "smoke": "bash tests/smoke.sh"
+  }
+}

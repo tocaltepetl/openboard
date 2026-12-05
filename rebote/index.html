@@ -2163,6 +2163,64 @@
   // La página abre directamente en una partida.
   if (ui.pmode !== 'online' && Object.keys(pr.board.targets).length) startGame();
   $('#netName').value = store.get('rr-net-name') || '';
+  if (q.get('humo')) humo(q.get('humo'));
+
+  // ---------- Prueba de humo (?humo=solo | ?humo=varios) ----------
+  // Juega sola con las mismas funciones que usan los botones y el teclado, y deja el resultado en
+  // <body data-humo="ok|fallo" data-errores="N"> para tests/smoke.sh.
+  async function humo(kind) {
+    let errors = 0;
+    addEventListener('error', () => { errors++; });
+    addEventListener('unhandledrejection', () => { errors++; });
+    const ce = console.error; console.error = (...a) => { errors++; ce.apply(console, a); };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const until = async (f, ms = 30000) => { const t0 = Date.now(); while (!f()) { if (Date.now() - t0 > ms) throw new Error('tiempo agotado'); await wait(50); } };
+    const done = (ok, info) => {
+      document.body.dataset.humo = ok && !errors ? 'ok' : 'fallo';
+      document.body.dataset.errores = String(errors);
+      const p = document.createElement('p'); p.id = 'humoInfo';
+      p.textContent = `humo=${document.body.dataset.humo} errores=${errors} ${info}`;
+      document.body.append(p);
+    };
+    const play = async (moves) => { for (const m of moves) { ui.robot = m.robot; moveRobot(m.dir); await wait(30); } };
+    try {
+      const multi = kind === 'varios';
+      if (ui.game) endGame(false);
+      ui.pmode = multi ? 'multi' : 'solo';
+      if (multi) ui.players = [{ name: 'Ana' }, { name: 'Beto' }];
+      if (!applySeed('HUMO23', { n: 16, mirrors: true })) throw new Error('semilla');
+      startGame();
+      const g = ui.game, facts = { objetivos: 0, fallo: false };
+      while (facts.objetivos < 3 && !g.over) {
+        await until(() => g.over || (g.sol && g.sol.status === 'solved'));
+        if (g.over) break;
+        const sol = g.sol.moves, n = sol.length;
+        if (multi) {
+          // Ana apuesta de menos en la segunda ronda (falla y pasa el turno); Beto apuesta el mínimo.
+          const anaFails = facts.objetivos === 1 && n > 1;
+          if (!placeBid(0, anaFails ? 1 : n) || !placeBid(1, anaFails ? n : n + 1)) throw new Error('apuesta rechazada');
+          if (placeBid(1, n + 5)) throw new Error('aceptó subir una apuesta');
+          startDemo();
+          if (anaFails) {
+            await play(sol.slice(0, 1));
+            await until(() => g.turn === 1);
+            facts.fallo = true;
+          }
+          await play(sol);
+          if (g.winner !== (anaFails ? 1 : 0)) throw new Error('ganador equivocado en la ronda ' + (facts.objetivos + 1));
+        } else {
+          await play(sol);
+          if (!g.solved || g.myMoves !== n) throw new Error(`no llegó con la solución (${g.myMoves} de ${n})`);
+        }
+        const st = C.decodeState(currentCode());
+        if (!st || JSON.stringify(st.deck) !== JSON.stringify(g.deck) || st.i !== g.i) throw new Error('el código no lleva la partida');
+        facts.objetivos++;
+        nextRound(true);
+      }
+      const extra = multi ? ` puntos=${g.scores.join('-')} fallo=${facts.fallo}` : ` registro=${g.log.length}`;
+      done(facts.objetivos >= 3 && (!multi || facts.fallo), `objetivos=${facts.objetivos}${extra}`);
+    } catch (e) { done(false, String(e && e.message)); }
+  }
 })();
 </script>
 
