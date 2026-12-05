@@ -2,8 +2,7 @@
 Sync Impact Report
 - Versión: (plantilla sin versión) → 1.0.0
 - Principios: los 5 marcadores de la plantilla se reemplazan por 7 principios, tomados de la
-  sección «Principios» de ../guias-juegos-de-mesa.md (la misma base que ../catan y
-  ../catan-skins):
+  sección «Principios» de ../guias-juegos-de-mesa.md (la misma base que ../comarca):
   I. Las reglas viven aparte de la pantalla
   II. Abrir y jugar
   III. Partidas repetibles y compartibles

@@ -1,7 +1,7 @@
 # Research: Escalera (001-rummy-solo-bots-multijugador)
 
 Decisiones técnicas que resuelven los puntos abiertos del plan. Formato: Decisión / Razón /
-Alternativas. Donde aplica, se reutiliza lo ya probado en `../catan` (Comarca) y `../ricochet`
+Alternativas. Donde aplica, se reutiliza lo ya probado en `../comarca` (Comarca) y `../rebote`
 (Rebote) para que los juegos de la familia compartan piezas.
 
 ## R1. Representación de las fichas
