@@ -71,18 +71,20 @@ versión del protocolo (FR-004).
 
 ---
 
-## Phase 4: User Story 2 - Se reconoce como parte de openboard (P2) — PENDIENTE
+## Phase 4: User Story 2 - Se reconoce como parte de openboard (P2)
 
-**Bloqueada por**: el sistema visual común (`../../comun/` y la sección «Sistema visual y de
-interacción» de `../../guias-juegos-de-mesa.md`), que se escribe en otra rama.
+Usa el bloque común de `../../comun/` (copiado con `npm run sync` en la raíz), como Escalera.
 
-- [ ] T040 [US2] Pantalla de inicio con Solitario, Varios en este dispositivo, En línea, «Diseñar un tablero», «Reglas», «Abrir» y ajustes; `?t=` entra directo a la partida (FR-005), en index.html
-- [ ] T041 [US2] Jugar, Diseñar tablero e Imprimir en 3D como modos dentro de la pantalla de juego (FR-005), en index.html
-- [ ] T042 [US2] Colores base, tipografía del sistema (quitar Google Fonts), botones, esquinas, avisos y atajos desde `../comun/`; conservar solo los colores del tablero (FR-006), en index.html
-- [ ] T043 [US2] Selector de tema (automático, claro, oscuro) y «Sin animaciones», guardados (FR-007), en index.html
-- [ ] T044 [US2] Etiqueta de tecla junto a cada botón como en Comarca (FR-008); Esc cierra o vuelve; Z / Mayús+Z deshacen y rehacen (Ctrl+Z/Ctrl+Y siguen en el editor), en index.html
-- [ ] T045 [US2] Botones de al menos 44 px y tablero completo en 360 px, en index.html
-- [ ] T046 [US2] Prueba de humo y capturas a 360 y 1280 px de los tres juegos (SC-003), en tests/smoke.sh
+- [X] T040 [US2] Pantalla de inicio con Solitario, Varios en este dispositivo, En línea, «Diseñar un tablero», «Reglas», «Abrir» y ajustes; `?t=` entra directo a la partida (FR-005), en index.html
+- [X] T041 [US2] Jugar, Diseñar tablero e Imprimir en 3D como modos dentro de la pantalla de juego (FR-005), en index.html
+- [X] T042 [US2] Colores base, tipografía del sistema (quitar Google Fonts), botones, esquinas, avisos y atajos desde `../comun/`; conservar solo los colores del tablero (FR-006), en index.html
+- [X] T043 [US2] Selector de tema (automático, claro, oscuro) y «Sin animaciones», guardados (FR-007), en index.html
+- [X] T044 [US2] Etiqueta de tecla junto a cada botón como en Comarca (FR-008); Esc cierra o vuelve; Z / Mayús+Z deshacen y rehacen (Ctrl+Z/Ctrl+Y siguen en el editor), en index.html
+- [X] T045 [US2] Botones de al menos 44 px y tablero completo en 360 px, en index.html
+- [X] T046 [US2] Prueba de humo y capturas a 360 y 1280 px de los tres juegos (SC-003), en tests/smoke.sh
+  (`?humo=pantallas` recorre inicio, reglas, editor y partida en un marco de 360 px: teclas, Esc, menú,
+  tema oscuro, botones de 44 px y tablero sin desplazarse. Capturas de Rebote antes y después junto a las
+  de Escalera; Comarca aún no está migrada, así que su comparación queda para cuando lo esté.)
 
 ---
 
@@ -98,3 +100,6 @@ interacción» de `../../guias-juegos-de-mesa.md`), que se escribe en otra rama.
 - US1: T030 → T031; T032 → T033 → T034 → T035/T036 → T037. Las pruebas T020-T024 van antes de T030-T033.
 - US2 depende de `../../comun/`. No depende de US1, pero conviene hacerla después para no mezclar
   cambios de estructura con cambios visuales en index.html.
+
+**Checkpoint US2**: `npm run check`, `npm test` (39 pruebas) y `npm run smoke` (solo, varios, red y
+pantallas) en verde; `npm run check` en la raíz (con `sync --check`) en verde.
