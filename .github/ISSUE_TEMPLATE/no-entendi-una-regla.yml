@@ -1,0 +1,35 @@
+name: "No entendí una regla"
+description: "Algo del juego no queda claro o las reglas confunden."
+title: "No entendí una regla: "
+labels: ["no-entendi-una-regla"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por avisar. Escribe con tus palabras; no hace falta saber programar.
+        Esto se publica: no pongas tu nombre, correo ni otros datos personales.
+  - type: input
+    id: juego
+    attributes:
+      label: "¿En qué juego?"
+      description: "Comarca, Rebote, Escalera o la portada."
+    validations:
+      required: true
+  - type: textarea
+    id: que-paso
+    attributes:
+      label: "¿Qué regla o qué momento no entendiste?"
+      description: "Por ejemplo: cuándo se puede comerciar, o por qué no me dejó mover."
+    validations:
+      required: true
+  - type: textarea
+    id: que-esperabas
+    attributes:
+      label: "¿Qué esperabas que pasara?"
+      description: "Lo que creías que decían las reglas."
+  - type: textarea
+    id: datos
+    attributes:
+      label: "Datos técnicos (opcional)"
+      description: "Si vienes desde el botón «Reportar o sugerir», ya vienen llenos. Ayudan a repetir lo que pasó (versión, navegador, pantalla y código de la partida). Puedes borrar lo que no quieras mandar."
+      render: text

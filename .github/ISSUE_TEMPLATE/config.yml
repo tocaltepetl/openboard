@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Reportar desde el juego, sin cuenta
+    url: https://juegos.tocaltepetl.org
+    about: Cada juego tiene el botón «Reportar o sugerir» al pie del inicio y en el menú de la partida. No hace falta cuenta de GitHub.
