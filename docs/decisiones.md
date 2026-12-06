@@ -79,6 +79,15 @@ Registro de decisiones de openboard: qué se decidió, por qué y qué se descar
 - Cada página indexable lleva `<link rel="canonical">` con `https://juegos.tocaltepetl.org/<carpeta>/`, la forma a la que redirige Cloudflare (la portada enlaza a `<carpeta>/index.html` para que funcione como `file://`).
 - El alta en Google Search Console y Bing Webmaster Tools la hace el mantenedor con su cuenta, como propiedad de dominio `tocaltepetl.org`.
 
+## Imagen para compartir (2026-12-05)
+
+- La portada y cada juego tienen su `og.png` de 1200×630 (`og.png` en la raíz, `comarca/og.png`, `rebote/og.png`, `escalera/og.png`), para que los enlaces se vean con imagen en WhatsApp y en redes.
+- Usan los mismos dibujos y colores que los íconos: la portada lleva el logo, «Juegos de mesa» y una línea; cada juego, su pieza, su nombre y la descripción de su inicio. Abajo va una franja con el azul de acento y `juegos.tocaltepetl.org`.
+- Las fuentes son SVG en `assets/og/` (texto en Noto Sans, que debe estar instalada). No se publican (`.assetsignore`); solo los PNG.
+- Para regenerarlas, desde la raíz: `sh assets/og/generar.sh`. Exporta con Inkscape y reduce con ImageMagick a una paleta de 64 colores; cada una pesa unos 18 KB. Si cambia el nombre o la descripción de un juego, se cambia también su SVG.
+- En el `<head>` de cada página van las etiquetas `og:*` (con la URL absoluta de la imagen), `twitter:card=summary_large_image` y `<meta name="description">`.
+- El `.gitignore` no excluye PNG. Tras desplegar, `curl -s -o /dev/null -w '%{http_code}' https://juegos.tocaltepetl.org/og.png` debe dar 200.
+
 ## Pendiente de decidir
 
 - Cómo conectar las salas en línea sin el servidor público de PeerJS (ver `TODO.md`, sección 6).

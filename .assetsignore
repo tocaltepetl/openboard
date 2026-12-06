@@ -21,3 +21,5 @@ LICENSE
 .shots
 .prof-*
 .wrangler
+# Fuentes de las imágenes para compartir (se publican solo los og.png)
+assets/og
