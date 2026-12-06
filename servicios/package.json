@@ -1,0 +1,10 @@
+{
+  "name": "openboard-servicios",
+  "private": true,
+  "type": "module",
+  "description": "Worker de juegos.tocaltepetl.org (/api/*): reportes sin cuenta. No se publica como archivo estático.",
+  "scripts": {
+    "check": "node --check worker.js && node --check reportes.js && for f in tests/*.js; do node --check \"$f\" || exit 1; done",
+    "test": "node --test"
+  }
+}
