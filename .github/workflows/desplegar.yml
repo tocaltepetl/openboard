@@ -42,7 +42,7 @@ jobs:
           # commits desde él y commit), para distinguirlo de una versión liberada.
           VERSION=$(git describe --tags --abbrev=7)
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          sed -i -E "s|(class=\"ver\"[^>]*>)[^<]*(</a>)|\1$VERSION\2|" index.html
+          sed -i -E "s|(class=\"ver\"[^>]*>)[^<]*(</a>)|\1$VERSION\2|" index.html */index.html
       - name: Desplegar a producción
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
