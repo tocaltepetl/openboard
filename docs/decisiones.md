@@ -71,6 +71,14 @@ Registro de decisiones de openboard: qué se decidió, por qué y qué se descar
 - Todo el repo queda bajo MIT, la licencia de los demás proyectos de la organización.
 - El arte de los juegos (SVG dentro del código) y los textos de las reglas entran en la misma licencia. Si después se quiere CC BY o CC BY-SA para arte y textos, se decide aparte y se anota aquí.
 
+## CONTRIBUTING propio de openboard (2026-12-05)
+
+- `CONTRIBUTING.md` en la raíz con solo lo específico de openboard; lo común (privacidad, identidad, proceso, tabla de tipos de PR, idioma, conducta) se enlaza a `.github` y no se copia.
+- Empieza por quien no programa (jugar y reportar, ideas, textos, proponer un juego, probar betas) y después va lo de quien programa.
+- Mientras no exista el formulario sin cuenta, los reportes y las propuestas de juego van como issue en GitHub. El documento lo dice así, sin fecha para el formulario.
+- Un juego nuevo se crea con spec-kit dentro de su carpeta (`specify init <carpeta> --integration claude --script py`), como los tres actuales, y no con un spec-kit en la raíz: cada juego conserva su constitución y sus specs junto a su código.
+- Todo juego nuevo entra como beta. Mientras no exista `juegos.json`, el primer juego beta trae también la sección beta de la portada (`TODO.md`, sección 4).
+
 ## Pendiente de decidir
 
 - Cómo conectar las salas en línea sin el servidor público de PeerJS (ver `TODO.md`, sección 6).

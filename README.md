@@ -42,7 +42,7 @@ Lo que sigue está en [`TODO.md`](TODO.md): reportar errores sin saber programar
 
 ## Contribuir
 
-Issues y PRs bienvenidos. Lee el [CONTRIBUTING común](https://github.com/tocaltepetl/.github/blob/main/CONTRIBUTING.md) y el [código de conducta](https://github.com/tocaltepetl/.github/blob/main/CODE_OF_CONDUCT.md). Para cambiar o crear un juego, sigue [`guias-juegos-de-mesa.md`](guias-juegos-de-mesa.md) y corre `npm run check` y `npm test` antes de abrir el PR.
+Issues y PRs bienvenidos, también si no programas: cómo ayudar jugando, proponer un juego o crear uno con spec-kit está en [`CONTRIBUTING.md`](CONTRIBUTING.md). Lee también el [CONTRIBUTING común](https://github.com/tocaltepetl/.github/blob/main/CONTRIBUTING.md) y el [código de conducta](https://github.com/tocaltepetl/.github/blob/main/CODE_OF_CONDUCT.md). Para cambiar o crear un juego, sigue [`guias-juegos-de-mesa.md`](guias-juegos-de-mesa.md) y corre `npm run check` y `npm test` antes de abrir el PR.
 
 ## Licencia
 
