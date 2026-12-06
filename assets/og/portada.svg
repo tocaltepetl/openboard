@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <!-- Imagen para compartir de la portada: logo, «Juegos de mesa» y una línea. Fuente: Noto Sans. Se genera con assets/og/generar.sh. -->
+  <rect width="1200" height="630" fill="#f4efe4"/>
+  <svg x="510" y="46" width="180" height="180" viewBox="0 0 64 64">
+    <rect x="2" y="2" width="60" height="60" rx="12" fill="#1f5f8b"/>
+    <polygon points="20,7 31,13.5 31,26.5 20,33 9,26.5 9,13.5" fill="#3d7a37" stroke="#fffaf0" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="45" cy="20" r="10" fill="#e0393e" stroke="#fffaf0" stroke-width="2.5"/>
+    <circle cx="48.5" cy="16.5" r="2.6" fill="#fffaf0"/>
+    <rect x="22" y="31" width="20" height="27" rx="4" fill="#fffaf0"/>
+    <path d="M27,37 H37 L31,51" fill="none" stroke="#c62828" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <g font-family="Noto Sans" text-anchor="middle">
+    <text x="600" y="340" font-size="104" font-weight="800" fill="#23201a">Juegos de mesa</text>
+    <text x="600" y="434" font-size="40" font-weight="500" fill="#5e574a">Comarca, Rebote y Escalera en el navegador,</text>
+    <text x="600" y="488" font-size="40" font-weight="500" fill="#5e574a">sin cuenta ni anuncios.</text>
+  </g>
+  <rect y="550" width="1200" height="80" fill="#1f5f8b"/>
+  <text x="600" y="601" font-family="Noto Sans" font-size="32" font-weight="600" fill="#fffaf0" text-anchor="middle">juegos.tocaltepetl.org</text>
+</svg>
