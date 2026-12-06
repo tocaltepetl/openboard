@@ -2,17 +2,28 @@
 // juegos.tocaltepetl.org: la portada en / y cada juego en /<carpeta>/. .assetsignore deja fuera
 // lo que no es para el navegador. Lo usan los workflows de GitHub Actions (release.yml,
 // desplegar.yml, vista-previa.yml); no hace falta correrlo a mano.
-// Cuando exista el formulario de reportes, se agrega "main" con el Worker y
-// "run_worker_first": ["/api/*"]. Ver docs/decisiones.md.
+// Solo /api/* pasa por el Worker (servicios/worker.js, no se publica como archivo): el
+// formulario «Reportar o sugerir» (POST /api/reporte). Todo lo demás lo sirve Cloudflare
+// directo. Ver docs/decisiones.md.
+// Secretos (no van aquí; se ponen con `wrangler secret put`): TURNSTILE_SECRET y
+// GITHUB_TOKEN. Sin ellos el Worker responde que no publicó y el juego ofrece GitHub o copiar.
 {
 	"$schema": "./node_modules/wrangler/config-schema.json",
 	"name": "juegos",
+	"main": "servicios/worker.js",
 	"compatibility_date": "2026-11-17",
 	"assets": {
 		"directory": ".",
+		"binding": "ASSETS",
+		"run_worker_first": ["/api/*"],
 		"html_handling": "auto-trailing-slash",
 		"not_found_handling": "404-page"
 	},
+	"ratelimits": [
+		// POST /api/reporte abre issues públicas: 3 por minuto por IP, además de Turnstile.
+		// La IP solo es la llave en memoria; no se guarda.
+		{"name": "LIMITE_REPORTE", "namespace_id": "1101", "simple": {"limit": 3, "period": 60}}
+	],
 	"routes": [
 		{
 			"pattern": "juegos.tocaltepetl.org",

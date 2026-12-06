@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
-// Corre `npm run <script>` en cada juego cuyo package.json lo tenga, y falla si alguno falla.
+// Corre `npm run <script>` en cada carpeta cuyo package.json lo tenga (los juegos y `servicios/`, el
+// Worker de /api/*), y falla si alguno falla.
 //   node comun/run-all.js test
 const fs = require('node:fs');
 const path = require('node:path');
@@ -28,5 +29,5 @@ for (const g of games) {
   ran++;
   if (r.status !== 0) failed.push(g);
 }
-console.log('\n' + (failed.length ? 'FALLÓ en: ' + failed.join(', ') : 'Todo en verde') + ' (' + ran + ' juego(s) con «' + script + '»)');
+console.log('\n' + (failed.length ? 'FALLÓ en: ' + failed.join(', ') : 'Todo en verde') + ' (' + ran + ' carpeta(s) con «' + script + '»)');
 process.exit(failed.length ? 1 : 0);

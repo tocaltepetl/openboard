@@ -1,0 +1,35 @@
+name: "Algo no funciona"
+description: "Un error: algo se ve mal, se traba o no hace lo que debería."
+title: "Algo no funciona: "
+labels: ["algo-no-funciona"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por avisar. Escribe con tus palabras; no hace falta saber programar.
+        Esto se publica: no pongas tu nombre, correo ni otros datos personales.
+  - type: input
+    id: juego
+    attributes:
+      label: "¿En qué juego?"
+      description: "Comarca, Rebote, Escalera o la portada."
+    validations:
+      required: true
+  - type: textarea
+    id: que-paso
+    attributes:
+      label: "¿Qué pasó?"
+      description: "Qué estabas haciendo y qué viste. Puedes adjuntar una captura de pantalla."
+    validations:
+      required: true
+  - type: textarea
+    id: que-esperabas
+    attributes:
+      label: "¿Qué esperabas que pasara?"
+      description: "Lo que creías que iba a pasar."
+  - type: textarea
+    id: datos
+    attributes:
+      label: "Datos técnicos (opcional)"
+      description: "Si vienes desde el botón «Reportar o sugerir», ya vienen llenos. Ayudan a repetir lo que pasó (versión, navegador, pantalla y código de la partida). Puedes borrar lo que no quieras mandar."
+      render: text

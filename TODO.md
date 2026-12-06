@@ -24,14 +24,15 @@ openboard es parte de la organización **tocaltepetl** y se publica en **`juegos
 - [x] **A dónde llegan los reportes** (decidido el 2026-12-05): por los dos caminos.
   - **Formulario sin cuenta,** la opción principal y la que se ve primero. Es para quien no tiene cuenta de GitHub.
   - **Enlace «Abrir en GitHub»** con la issue ya llena (título, tipo y datos técnicos), para quien sí tiene cuenta.
-- [ ] **Llevar `POST /api/solicitud` de `tocaltepetl/estado-gob` a openboard** (`estado-gob/src/solicitudes.js`). Un Worker recibe el formulario y abre la issue a nombre del bot, con la etiqueta `via-web`. Ya trae Turnstile, un límite por IP sin guardar la IP, un campo trampa y el texto libre dentro de bloques de código. No pide correo, y solo publica desde producción.
-- [ ] Si el formulario no está disponible (por ejemplo, al abrir el juego como `file://`), ofrecer el enlace a GitHub o copiar el reporte. Jugar nunca depende del formulario.
-- [ ] **Botón «Reportar o sugerir»** en el inicio y en el menú de cada juego, en el mismo lugar en todos (`comun/ui.js`).
-- [ ] **Formulario corto y en español,** con tres opciones: «Algo no funciona», «Tengo una idea» y «No entendí una regla». Solo pide lo indispensable: qué pasó y qué esperabas.
-- [ ] **Datos técnicos automáticos,** sin pedírselos a la persona: juego, versión, navegador, tamaño de pantalla y el **código de la partida** (la semilla o el enlace de estado), para poder reproducir el error. Se muestran antes de enviar y se pueden quitar. Nunca se manda nada personal.
-- [ ] **Captura de pantalla opcional,** procesada en el navegador.
-- [ ] **Plantillas de issue** en `.github/ISSUE_TEMPLATE/` con los mismos tres tipos, en lenguaje sencillo, y etiquetas que lleven el mismo nombre que el formulario.
-- [ ] **Seguimiento sin correo:** al enviar, la página da el enlace a la issue, como hace estado-gob. No se guardan datos personales.
+- [x] **Llevar `POST /api/solicitud` de `tocaltepetl/estado-gob` a openboard** (`estado-gob/src/solicitudes.js`). Un Worker recibe el formulario y abre la issue a nombre del bot, con la etiqueta `via-web`. Ya trae Turnstile, un límite por IP sin guardar la IP, un campo trampa y el texto libre dentro de bloques de código. No pide correo, y solo publica desde producción. Hecho como `POST /api/reporte` en `servicios/`.
+  - [ ] **Activarlo en producción:** crear el widget de Turnstile para `juegos.tocaltepetl.org`, poner la clave de sitio en `comun/ui.js` (`REPORT.sitekey`) y los secretos `TURNSTILE_SECRET` y `GITHUB_TOKEN` en el Worker (ver `docs/decisiones.md`). Mientras tanto, el juego ofrece «Abrir en GitHub» y «Copiar reporte».
+- [x] Si el formulario no está disponible (por ejemplo, al abrir el juego como `file://`), ofrecer el enlace a GitHub o copiar el reporte. Jugar nunca depende del formulario.
+- [x] **Botón «Reportar o sugerir»** en el inicio y en el menú de cada juego, en el mismo lugar en todos (`comun/ui.js`).
+- [x] **Formulario corto y en español,** con tres opciones: «Algo no funciona», «Tengo una idea» y «No entendí una regla». Solo pide lo indispensable: qué pasó y qué esperabas.
+- [x] **Datos técnicos automáticos,** sin pedírselos a la persona: juego, versión, navegador, tamaño de pantalla y el **código de la partida** (la semilla o el enlace de estado), para poder reproducir el error. Se muestran antes de enviar y se pueden quitar. Nunca se manda nada personal.
+- [ ] **Captura de pantalla opcional,** procesada en el navegador. Pendiente: la API de GitHub no adjunta imágenes a una issue, así que hace falta decidir dónde vive la imagen (por ejemplo, R2 con caducidad y un enlace en la issue) antes de hacerlo. Mientras tanto, quien usa «Abrir en GitHub» puede pegar su captura ahí.
+- [x] **Plantillas de issue** en `.github/ISSUE_TEMPLATE/` con los mismos tres tipos, en lenguaje sencillo, y etiquetas que lleven el mismo nombre que el formulario.
+- [x] **Seguimiento sin correo:** al enviar, la página da el enlace a la issue, como hace estado-gob. No se guardan datos personales.
 
 ## 2. Botón de «Guía» en cada juego
 

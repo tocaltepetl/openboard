@@ -27,7 +27,7 @@ Registro de decisiones de openboard: qué se decidió, por qué y qué se descar
 ## Despliegue en Cloudflare Workers con archivos estáticos (2026-12-05)
 
 - `wrangler.jsonc` publica la raíz del repo como archivos estáticos. `.assetsignore` deja fuera pruebas, specs, documentación, configuración y `comun/` (su contenido ya va copiado dentro de cada página). No hay paso de compilación: los juegos se siguen abriendo como `file://`.
-- Por ahora no hay Worker con código. El primero será el de los reportes (`/api/solicitud`, tomado de estado-gob).
+- Por ahora no hay Worker con código. El primero será el de los reportes (`/api/solicitud`, tomado de estado-gob). (Ya existe: ver «Reportar o sugerir sin cuenta».)
 - Se publica solo desde GitHub Actions, con los workflows de `camiones-basura-gdl`:
   - `release.yml`: con cada push a `main` calcula la versión a partir de los commits (Conventional Commits). Si hay `feat` o `fix`, espera aprobación en el ambiente «production», despliega y crea el tag y el Release.
   - `desplegar.yml`: publica a mano un tag (para regresar a una versión) o `main`.
@@ -70,6 +70,30 @@ Registro de decisiones de openboard: qué se decidió, por qué y qué se descar
 
 - Todo el repo queda bajo MIT, la licencia de los demás proyectos de la organización.
 - El arte de los juegos (SVG dentro del código) y los textos de las reglas entran en la misma licencia. Si después se quiere CC BY o CC BY-SA para arte y textos, se decide aparte y se anota aquí.
+
+## Reportar o sugerir sin cuenta (2026-12-05)
+
+- **Dónde está el botón.** «Reportar o sugerir» va en el pie (`.ob-pie`) del inicio de cada juego y de la portada, y al final del menú de la partida (en Comarca, con la letra P dentro del menú). El mismo diálogo para todos vive en `comun/ui.js` (bloque «Reportar o sugerir»): cada página lo configura con `OpenBoardUI.reportSetup({ game, name, state })` y lo abre con `OpenBoardUI.report()` o con un botón `data-ob-report`.
+- **Formulario.** Tres tipos («Algo no funciona», «Tengo una idea», «No entendí una regla»), «qué pasó» y «qué esperabas» (opcional). Las preguntas cambian un poco según el tipo. No se pide nombre ni correo, ni casilla de confirmación: un aviso dice que se publica y que no se escriban datos personales.
+- **Datos técnicos visibles y quitables.** Se muestran abiertos antes de enviar, cada uno con su casilla: versión (la de `.ver`, que el despliegue pone también en el pie de cada juego), navegador y sistema en pocas palabras (no la cadena completa del navegador), tamaño de la ventana y densidad, la ruta de la página (como `file://` solo dice «archivo abierto en el navegador», para no mandar rutas de la computadora) y el código de la partida. El código es un enlace a `juegos.tocaltepetl.org` que repite la partida: la semilla y el turno en Comarca, la semilla y la configuración en Escalera, el tablero y la partida en Rebote. Ninguno lleva nombres de jugadores.
+- **`POST /api/reporte`** (`servicios/reportes.js`, portado de `POST /api/solicitud` de estado-gob). Se llama «reporte» porque eso es lo que la persona manda; «solicitud» era propio de estado-gob. Mismo diseño:
+  - Cloudflare Turnstile (secreto `TURNSTILE_SECRET`; la clave de sitio, pública, va en `comun/ui.js`, `REPORT.sitekey`). El script de `challenges.cloudflare.com` se carga solo al abrir el formulario en el dominio, no al jugar.
+  - Límite de 3 por minuto por IP con el binding de rate limit `LIMITE_REPORTE` (`namespace_id` 1101, distinto de los de estado-gob). La IP solo es la llave en memoria; no se guarda ni se devuelve.
+  - Campo trampa (`web`): si viene lleno, se finge éxito sin publicar.
+  - Validación con listas cerradas (tipo y juego) y límites de tamaño (2000 caracteres por texto, 3000 el código de la partida, 12 000 el cuerpo). El texto libre y los datos técnicos van en bloques de código, y en el título se quitan `@` y `#`.
+  - Abre la issue a nombre del bot con `GITHUB_TOKEN` y las etiquetas del tipo, `via-web` y `juego:<carpeta>` (menos en la portada). Responde el número y el enlace, y la página los muestra: el seguimiento es en la issue, sin correo y sin base de datos.
+  - **Solo publica en `juegos.tocaltepetl.org` y con los dos secretos.** En vistas previas (comparten los secretos), en local o sin secretos valida y responde `{publicado: false}`. Sin `TURNSTILE_SECRET` no verifica, pero tampoco publica, así que nunca sale una issue sin Turnstile.
+- **El Worker.** `servicios/worker.js` atiende solo `/api/*` (`run_worker_first`); lo demás lo sirve Cloudflare sin pasar por código. `servicios` ya estaba en `.assetsignore`. Sus pruebas (`servicios/tests`, sin red) corren con `npm test` desde la raíz: `comun/run-all.js` recorre cada carpeta con `package.json`, y `servicios/` tiene el suyo.
+- **Si no se puede enviar,** el juego lo dice y ofrece «Abrir en GitHub» y «Copiar reporte». Pasa como `file://`, en vistas previas, en el dominio mientras no haya clave de Turnstile, si el script de Turnstile no carga o si el envío falla. «Abrir en GitHub» abre la plantilla del tipo (`.github/ISSUE_TEMPLATE/`) con título, juego, textos y datos técnicos ya llenos (los campos de las plantillas tienen los mismos `id`). Si el enlace pasa de unos 7500 caracteres, se deja fuera el código de la partida, que se puede pegar con «Copiar reporte». En local (`wrangler dev`) se envía sin Turnstile y el Worker responde que no publicó.
+- **Las etiquetas se llaman igual que el formulario:** `algo-no-funciona`, `tengo-una-idea`, `no-entendi-una-regla`, además de `via-web` y `juego:comarca`, `juego:rebote` y `juego:escalera`.
+- **Captura de pantalla: pendiente.** La API de GitHub no permite adjuntar imágenes a una issue. Habría que guardarla en otro lado (por ejemplo, R2 con caducidad) y enlazarla, o subirla al repo con más permisos para el token. Las dos opciones guardan algo de quien reporta, así que se decide aparte. Mientras tanto, con «Abrir en GitHub» se puede pegar la captura en la issue.
+- **Teclado.** El diálogo es un `<dialog>` nativo: Esc lo cierra y las teclas de la mesa no actúan mientras está abierto (el diálogo no deja pasar las teclas a la página).
+- **CSP:** sigue sin haber. Si se agrega, además de lo del conteo de visitas debe permitir `script-src https://challenges.cloudflare.com` y `frame-src https://challenges.cloudflare.com`.
+- **Para activarlo en producción:**
+  1. Crear un widget de Turnstile (Cloudflare → Turnstile → Add widget) para el dominio `juegos.tocaltepetl.org`, en modo «Managed». Poner la clave de sitio en `comun/ui.js` (`REPORT.sitekey`), correr `npm run sync` y publicar (PR `feat`/`fix`).
+  2. Crear un token fine-grained de GitHub con la misma cuenta que el de estado-gob (las issues salen a su nombre), con «Resource owner» `tocaltepetl`, solo para el repo `tocaltepetl/openboard` y solo «Issues: Read and write» (los metadatos de solo lectura se agregan solos). Si la organización pide aprobar tokens, aprobarlo. Ponerle fecha de caducidad y anotarla.
+  3. Poner los secretos en el Worker `juegos`: `npx wrangler@4.160.1 secret put TURNSTILE_SECRET` y `npx wrangler@4.160.1 secret put GITHUB_TOKEN`. Igual que en estado-gob, son secretos del Worker en Cloudflare, no de GitHub Actions, y siguen ahí entre despliegues.
+- Se descartó pedir correo (obligaría a guardar datos personales) y moderar en una base de datos antes de publicar (más mantenimiento). Si el spam rebasa a Turnstile, ese es el siguiente paso.
 
 ## Pendiente de decidir
 

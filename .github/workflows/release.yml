@@ -60,7 +60,7 @@ jobs:
         env:
           VERSION: ${{ needs.calcular.outputs.version }}
         run: |
-          sed -i -E "s|(class=\"ver\"[^>]*>)[^<]*(</a>)|\1$VERSION\2|" index.html
+          sed -i -E "s|(class=\"ver\"[^>]*>)[^<]*(</a>)|\1$VERSION\2|" index.html */index.html
           grep -q ">$VERSION</a>" index.html || { echo "::error::No se encontró el marcador de versión en index.html."; exit 1; }
       - name: Desplegar a producción
         env:
