@@ -92,6 +92,48 @@ button.primary kbd { color: inherit; border-color: currentColor; }
 .ob-pie { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: var(--s3); }
 .ob-pie a { color: inherit; }
 
+/* Pie: botón «Reportar o sugerir» (comun/ui.js, bloque «Reportar o sugerir») */
+.ob-pie p { margin: 0 0 var(--s2); }
+.ob-pie .ob-reportar { font-size: .9rem; }
+
+/* Diálogo «Reportar o sugerir» */
+dialog.ob-rep {
+  width: min(560px, calc(100% - 16px)); max-height: calc(100% - 16px); padding: var(--s4); overflow: auto;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow);
+}
+dialog.ob-rep::backdrop { background: rgba(0,0,0,.45); }
+.ob-rep h2 { font-size: 1.25rem; }
+.ob-rep p { margin: 0; }
+.ob-rep-tipos { border: 0; padding: 0; margin: 0; display: grid; gap: var(--s2); }
+.ob-rep-tipo {
+  display: flex; gap: 10px; align-items: center; min-height: var(--tap); padding: 8px 12px;
+  border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer;
+}
+.ob-rep-tipo input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--accent); }
+.ob-rep-tipo small { display: block; color: var(--muted); font-size: .85rem; }
+.ob-rep-tipo:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.ob-rep-campo { display: grid; gap: var(--s1); font-weight: 600; }
+.ob-rep-campo textarea, .ob-rep-texto { width: 100%; font-weight: 400; resize: vertical; }
+.ob-rep-texto { min-height: 8em; font: .85rem/1.4 var(--mono); }
+.ob-rep-tec summary { cursor: pointer; padding: 10px 0; }
+.ob-rep-tec > p { font-size: .9rem; margin-bottom: var(--s2); }
+.ob-rep-dato { font-size: .9rem; align-items: flex-start; padding: 4px 0; }
+.ob-rep-dato input { margin-top: 2px; }
+.ob-rep-valor { overflow-wrap: anywhere; font-family: var(--mono); font-size: .85rem; }
+.ob-rep-dato:has(input:not(:checked)) .ob-rep-valor { text-decoration: line-through; color: var(--muted); }
+.ob-rep-trampa { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.ob-rep-aviso { font-size: .85rem; }
+.ob-rep-msg:empty { display: none; }
+.ob-rep-msg.bad { color: var(--bad); }
+.ob-rep-msg.info { padding: var(--s2) var(--s3); border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 4px; }
+.ob-rep-msg.ok { color: var(--ok); font-weight: 600; }
+.ob-rep-gh {
+  display: inline-flex; align-items: center; min-height: var(--tap); padding: 8px 14px; border-radius: var(--radius);
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); text-decoration: none;
+}
+.ob-rep-gh.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.ob-rep-acciones .grow { min-width: 0; }
+
 /* Avisos breves */
 #toasts {
   position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; display: flex;
