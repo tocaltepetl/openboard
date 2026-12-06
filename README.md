@@ -19,7 +19,7 @@ Lo que comparten todos (colores, botones, pantallas, avisos, atajos y ajustes) v
 ```sh
 npm run sync    # copia comun/ en la portada y en cada juego
 npm run check   # sintaxis y que ninguna copia de comun/ esté vieja
-npm test        # pruebas de todos los juegos
+npm test        # pruebas de todos los juegos y del Worker (servicios/)
 ```
 
 Para correr las pruebas de un juego:
@@ -30,19 +30,22 @@ cd comarca && npm test
 
 Cada juego conserva su historial completo desde su repositorio original.
 
+El sitio publicado tiene un Worker pequeño en [`servicios/`](servicios/) para `/api/*` (hoy solo `POST /api/reporte`, el formulario «Reportar o sugerir»). Ningún juego depende de él. Para probarlo en local: `npx wrangler@4.160.1 dev` y abre `http://localhost:8787/` (en local valida pero no publica).
+
 ## Privacidad
 
 - Las partidas y los ajustes se guardan solo en tu navegador (`localStorage`).
 - El modo «En línea» conecta a los jugadores con PeerJS.
 - Conteo de visitas con Cloudflare Web Analytics (sin cookies ni datos personales), solo para saber cuánta gente juega. Va en la portada y en cada juego. Ver la [política de privacidad común](https://github.com/tocaltepetl/.github/blob/main/docs/privacidad.md).
+- «Reportar o sugerir» (al pie del inicio y en el menú de la partida) publica una issue pública en este repo con lo que se ve en el formulario: el tipo, lo que escribiste y los datos técnicos que no quites (juego, versión, navegador y sistema en pocas palabras, tamaño de pantalla, página y código de la partida). No pide cuenta ni correo y no guarda la IP: el Worker solo la usa en memoria para limitar abusos. Para frenar el spam, el envío usa Cloudflare Turnstile, que carga un script de `challenges.cloudflare.com` solo al abrir el formulario en el sitio publicado.
 
 ## Pendientes
 
-Lo que sigue está en [`TODO.md`](TODO.md): reportar errores sin saber programar, guías, demos interactivas y juegos en beta.
+Lo que sigue está en [`TODO.md`](TODO.md): guías, demos interactivas, juegos en beta y participar sin programar.
 
 ## Contribuir
 
-Issues y PRs bienvenidos. Lee el [CONTRIBUTING común](https://github.com/tocaltepetl/.github/blob/main/CONTRIBUTING.md) y el [código de conducta](https://github.com/tocaltepetl/.github/blob/main/CODE_OF_CONDUCT.md). Para cambiar o crear un juego, sigue [`guias-juegos-de-mesa.md`](guias-juegos-de-mesa.md) y corre `npm run check` y `npm test` antes de abrir el PR.
+Issues y PRs bienvenidos. Para avisar de un error o proponer una idea sin cuenta, usa «Reportar o sugerir» dentro de cualquier juego; con cuenta, las [plantillas de issue](https://github.com/tocaltepetl/openboard/issues/new/choose). Lee el [CONTRIBUTING común](https://github.com/tocaltepetl/.github/blob/main/CONTRIBUTING.md) y el [código de conducta](https://github.com/tocaltepetl/.github/blob/main/CODE_OF_CONDUCT.md). Para cambiar o crear un juego, sigue [`guias-juegos-de-mesa.md`](guias-juegos-de-mesa.md) y corre `npm run check` y `npm test` antes de abrir el PR.
 
 ## Licencia
 
