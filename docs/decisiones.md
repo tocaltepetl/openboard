@@ -71,6 +71,14 @@ Registro de decisiones de openboard: qué se decidió, por qué y qué se descar
 - Todo el repo queda bajo MIT, la licencia de los demás proyectos de la organización.
 - El arte de los juegos (SVG dentro del código) y los textos de las reglas entran en la misma licencia. Si después se quiere CC BY o CC BY-SA para arte y textos, se decide aparte y se anota aquí.
 
+## Buscadores: sitemap, robots y canonical (2026-12-08)
+
+- El sitio no aparecía en buscadores: no había `noindex` ni `Disallow`, pero faltaban el mapa del sitio y la URL canónica.
+- `robots.txt` y `sitemap.xml` van en la raíz del repo, que es la carpeta publicada (`assets.directory: "."`; `.assetsignore` no los excluye). Cloudflare antepone a `robots.txt` sus comentarios de «content signals».
+- El sitemap lista la portada y la página de cada juego (`/comarca/`, `/escalera/`, `/rebote/`), sin `<lastmod>` para que no se quede viejo. Al agregar un juego, se agrega aquí. Las guías (`*.md`) no se publican, así que no entran; tampoco `404.html`.
+- Cada página indexable lleva `<link rel="canonical">` con `https://juegos.tocaltepetl.org/<carpeta>/`, la forma a la que redirige Cloudflare (la portada enlaza a `<carpeta>/index.html` para que funcione como `file://`).
+- El alta en Google Search Console y Bing Webmaster Tools la hace el mantenedor con su cuenta, como propiedad de dominio `tocaltepetl.org`.
+
 ## Pendiente de decidir
 
 - Cómo conectar las salas en línea sin el servidor público de PeerJS (ver `TODO.md`, sección 6).
