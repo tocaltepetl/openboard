@@ -147,11 +147,17 @@ kbd { margin-right: .3em; }
 #topbar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
 #topbar .status { flex: 1; min-width: 0; font-size: .95rem; }
 #topbar .status b { white-space: nowrap; }
-#dice { display: inline-flex; gap: 4px; vertical-align: middle; }
+/* Los dados viven en la esquina inferior derecha del tablero (la que no usan los asientos); suben si aparece «Tirar». */
+#dice { position: absolute; right: 10px; bottom: 10px; z-index: 4; display: flex; gap: 4px; padding: 5px 10px 5px 6px; border-radius: 12px; background: color-mix(in srgb, var(--panel) 90%, transparent); color: var(--ink); border: 2px solid var(--line); box-shadow: 0 2px 8px rgba(0,0,0,.25); pointer-events: none; }
+#dice:empty { display: none; }
+#rollBtn:not([hidden]) ~ #dice { bottom: 66px; }
 .die { width: 26px; height: 26px; display: block; }
 #dice { align-items: center; }
 #dice .sum { font-weight: 800; font-size: 1.15rem; margin-left: 2px; white-space: nowrap; }
+#dice.seven { border-color: var(--bad); }
 #dice.seven .sum { color: var(--bad); }
+#dice.old { opacity: .6; }
+#dice.old .sum { font-weight: 600; }
 #rollBanner { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 12px; background: var(--panel); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 4px 14px rgba(0,0,0,.3); font-size: 1.1rem; pointer-events: none; white-space: nowrap; }
 #rollBanner .die { width: 34px; height: 34px; }
 #rollBanner b { font-size: 1.5rem; }
@@ -533,7 +539,6 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   <div id="topbar">
     <button id="menuBtn" aria-label="Menú">☰</button>
     <div class="status" id="status" aria-live="polite"></div>
-    <span id="dice" aria-label="Últimos dados"></span>
     <button id="logBtn" aria-label="Registro de la partida">📜</button>
   </div>
   <div id="main">
@@ -546,6 +551,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         <button id="dbgBtn" hidden aria-label="Modo debug" aria-keyshortcuts="F2">🐞<kbd>F2</kbd></button>
         <div id="boardTools" hidden><button id="tUndo" aria-label="Deshacer" aria-keyshortcuts="Z"><span aria-hidden="true">↶</span><kbd>Z</kbd></button><button id="tRedo" aria-label="Rehacer" aria-keyshortcuts="Shift+Z"><span aria-hidden="true">↷</span><kbd>⇧Z</kbd></button></div>
         <button id="rollBtn" hidden aria-keyshortcuts="D"><span class="rb-dice" aria-hidden="true"></span><span><kbd>D</kbd>Tirar</span></button>
+        <span id="dice" aria-label="Últimos dados"></span>
         <svg id="board" role="application" aria-label="Tablero" tabindex="0"></svg>
         <div id="thinking" hidden><span id="thinkingTxt"></span><button id="thinkCancel">Cancelar</button></div>
       </div>
@@ -1964,9 +1970,11 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const fresh = rolledThisTurn(st), dsum = st.dice ? st.dice[0] + st.dice[1] : 0;
     const diceEl = $('#dice');
     // Solo se muestran los dados de este turno; los del anterior quedan en el registro.
-    diceEl.className = fresh && dsum === 7 ? 'seven' : '';
-    diceEl.innerHTML = fresh ? st.dice.map(dieSvg).join('') + '<span class="sum" aria-hidden="true">= ' + dsum + '</span>' : '';
-    diceEl.setAttribute('aria-label', fresh ? 'Dados: ' + st.dice[0] + ' y ' + st.dice[1] + ', suma ' + dsum : 'Aún no se tiran los dados este turno');
+    // La última tirada queda siempre a la vista; antes de tirar en el turno nuevo se ve atenuada.
+    diceEl.className = !st.dice ? '' : fresh ? (dsum === 7 ? 'seven' : '') : 'old';
+    diceEl.innerHTML = st.dice ? st.dice.map(dieSvg).join('') + '<span class="sum" aria-hidden="true">= ' + dsum + '</span>' : '';
+    diceEl.title = st.dice && !fresh ? 'Tirada anterior' : '';
+    diceEl.setAttribute('aria-label', !st.dice ? 'Aún no se tiran los dados' : (fresh ? 'Dados: ' : 'Tirada anterior: ') + st.dice[0] + ' y ' + st.dice[1] + ', suma ' + dsum + (fresh ? '' : '. Aún no se tiran los dados este turno'));
     // Jugadores
     const chip = (i, long) => {
       const p = st.players[i], x = playerFacts(st, i, me);
