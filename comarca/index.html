@@ -370,6 +370,14 @@ input[type=checkbox] { width: 22px; height: 22px; }
 #seats { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
 .seat { position: absolute; pointer-events: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px 6px; min-height: 44px; max-width: 46%; border-radius: 10px; border: 2px solid transparent; background: color-mix(in srgb, var(--panel) 88%, transparent); box-shadow: 0 2px 6px rgba(0,0,0,.2); font-size: .72rem; text-align: left; }
 .seat.turn { border-color: var(--focus); }
+/* Fila de identidad: insignia de muestra, nombre, letra y color. Lo que falta o se repite va en rojo. */
+.idrow { flex-wrap: nowrap !important; align-items: center; gap: 6px; }
+.idrow .nm { flex: 1; min-width: 6em; }
+.idrow .lt { width: 3em; text-align: center; text-transform: uppercase; font-weight: 800; }
+.idrow .badge { width: 30px; height: 30px; }
+input.bad, select.bad { border-color: var(--bad) !important; box-shadow: 0 0 0 1px var(--bad); }
+.idmsg { color: var(--bad); font-size: .85rem; margin: 0; min-height: 0; }
+.idmsg:empty { display: none; }
 .seat .badge { width: 20px; height: 20px; font-size: .7rem; }
 .seat-head { display: flex; align-items: center; gap: 4px; max-width: 100%; }
 .seat-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -498,15 +506,16 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
 <section id="setup" class="screen" hidden>
   <div class="wrap stack">
     <div class="row"><button type="button" class="backHome" data-esc aria-label="Volver" aria-keyshortcuts="Escape" title="Volver (Esc)">←</button><h2 id="setupTitle" class="grow">Nueva partida</h2></div>
-    <form id="setupForm" class="col card" autocomplete="off">
+    <form id="setupForm" class="col card" autocomplete="off" novalidate>
       <div id="setupLocal" class="col">
         <div class="row"><span>Jugadores:</span>
           <button type="button" id="n3" aria-pressed="true">3</button><button type="button" id="n4" aria-pressed="false">4</button>
         </div>
         <div id="nameRows" class="col"></div>
+        <p id="nameRowsMsg" class="idmsg" role="alert"></p>
       </div>
       <div id="setupAi" class="col" hidden>
-        <label class="col">Tu nombre <input id="aiName" maxlength="20"></label>
+        <div class="col" style="gap:2px"><span>Tú: nombre, letra y color</span><div class="row idrow"><span class="badge" aria-hidden="true"></span><label class="sr" for="aiName">Tu nombre</label><input id="aiName" class="nm" maxlength="20" required aria-describedby="aiNameMsg"><label class="sr" for="aiLetter">Tu letra</label><input id="aiLetter" class="lt" maxlength="2" autocomplete="off" title="Tu letra en el tablero"><label class="sr" for="aiColor">Tu color</label><select id="aiColor" class="cl"></select></div><p id="aiNameMsg" class="idmsg" role="alert"></p></div>
         <div class="row"><span>Rivales:</span>
           <button type="button" id="r2" aria-pressed="true">2</button><button type="button" id="r3" aria-pressed="false">3</button>
         </div>
@@ -535,7 +544,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   <div class="wrap stack">
     <div class="row"><button type="button" class="backHome" data-esc aria-label="Volver (sale de la sala)" aria-keyshortcuts="Escape" title="Volver (Esc)">←</button><h2 class="grow">Partida en línea</h2></div>
     <div id="onlineStart" class="col card">
-      <label class="col">Tu nombre <input id="netName" maxlength="20"></label>
+      <div class="col" style="gap:2px"><span>Tú: nombre, letra y color</span><div class="row idrow"><span class="badge" aria-hidden="true"></span><label class="sr" for="netName">Tu nombre</label><input id="netName" class="nm" maxlength="20" required aria-describedby="netNameMsg"><label class="sr" for="netLetter">Tu letra</label><input id="netLetter" class="lt" maxlength="2" autocomplete="off" title="Tu letra en el tablero"><label class="sr" for="netColor">Tu color</label><select id="netColor" class="cl"></select></div><p id="netNameMsg" class="idmsg" role="alert"></p></div>
       <div class="row"><button id="btnHost" class="primary">Crear sala</button></div>
       <div class="row"><input id="netCode" maxlength="4" placeholder="Código" style="text-transform:uppercase; width: 7em" aria-label="Código de sala"><button id="btnJoin">Entrar</button></div>
       <p class="muted">Para probar en un solo equipo, abre varias pestañas con <code>?net=local</code>.</p>
@@ -1146,6 +1155,17 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   const BADGE_INK = ['#fff', '#fff', '#111', '#111'];
   const PLAYER_NAMES_COLORS = ['rojo', 'azul', 'crema', 'naranja'];
   const LETTERS = ['A', 'B', 'C', 'D'];
+  // Letra de un jugador: la que eligió o, en partidas de antes, la de su color.
+  const LTR = (st, i) => (st.players[i].letter || LETTERS[st.players[i].color]);
+  const COLOR_DOT = ['🔴', '🔵', '⚪', '🟠'];
+  const initialOf = (name) => Array.from(String(name || '').toLocaleUpperCase('es')).find((ch) => /^[\p{L}\p{N}]$/u.test(ch)) || null;
+  // Primera letra libre: la pedida, luego las del nombre, luego A–Z y 1–9.
+  function freeLetter(name, wanted, taken) {
+    const words = String(name || '').split(/\s+/).map(initialOf);
+    const cands = [wanted, initialOf(name)].concat(words, Array.from(String(name || '').toLocaleUpperCase('es')), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789'.split(''));
+    return cands.map((c) => C.cleanLetter(c || '')).find((c) => c && !taken.has(c));
+  }
+  const freeColor = (wanted, taken) => (wanted !== null && wanted !== undefined && !taken.has(wanted) ? wanted : [0, 1, 2, 3].find((c) => !taken.has(c)));
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const resList = (r) => C.RESOURCES.filter((k) => r && r[k]).map((k) => r[k] + ' ' + (r[k] === 1 ? TEXTOS.res[k] : TEXTOS.resPl[k])).join(', ') || 'nada';
 
@@ -1211,7 +1231,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   }
   const pips = (n) => C.PIPS[n] || 0;
   // Forma del poblado distinta por jugador (además del color y la letra).
-  function piece(x, y, seat, kind, colorIdx) {
+  function piece(x, y, seat, kind, colorIdx, letter) {
+    const L = esc(letter || LETTERS[colorIdx]);
     const col = PLAYER_COLORS[colorIdx], s = kind === 'city' ? 0.27 : 0.2, st = '#111';
     let shape;
     const X = f(x), Y = f(y);
@@ -1223,8 +1244,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     }
     let out = shape + ' fill="' + col + '" stroke="' + st + '" stroke-width=".05"/>';
     if (kind === 'city') out += shape.replace(/r="[^"]+"/, (m) => m) + ' fill="none" stroke="' + st + '" stroke-width=".03" transform="translate(' + X + ',' + Y + ') scale(.72) translate(' + f(-x) + ',' + f(-y) + ')"/>';
-    out += '<text x="' + X + '" y="' + f(y + (kind === 'city' ? .1 : .08)) + '" text-anchor="middle" font-size="' + (kind === 'city' ? .28 : .22) + '" font-weight="800" fill="#111">' + LETTERS[colorIdx] + '</text>';
-    return '<g aria-label="' + esc(TEXTOS.build[kind]) + ' de ' + LETTERS[colorIdx] + '">' + out + '</g>';
+    out += '<text x="' + X + '" y="' + f(y + (kind === 'city' ? .1 : .08)) + '" text-anchor="middle" font-size="' + (kind === 'city' ? .28 : .22) + '" font-weight="800" fill="#111">' + L + '</text>';
+    return '<g aria-label="' + esc(TEXTOS.build[kind]) + ' de ' + L + '">' + out + '</g>';
   }
   // Títulos (Camino más largo, Mayor guardia): ícono y etiqueta. Dorada si es de quien la tiene.
   const TITLE_ICON = {
@@ -1678,7 +1699,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       });
       st.buildings.forEach((bd, v) => {
         if (!bd) return;
-        const pc = piece(G.vertices[v].x, G.vertices[v].y, bd.owner, bd.kind, st.players[bd.owner].color);
+        const pc = piece(G.vertices[v].x, G.vertices[v].y, bd.owner, bd.kind, st.players[bd.owner].color, LTR(st, bd.owner));
         const pop = fxAttr('b' + v, 650, 'fx-pop');
         h += pop ? '<g' + pop + '>' + pc + '</g>' : pc;
       });
@@ -1694,8 +1715,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
           h += '<g' + at + ' aria-hidden="true"><line x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) + '" stroke="#111" stroke-width=".2" stroke-linecap="round"/><line x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) + '" stroke="' + col + '" stroke-width=".13" stroke-linecap="round"/></g>';
         } else if (g.kind === 'city' && g.back) {
           // Ciudad deshecha que vuelve a poblado: el poblado ya está dibujado debajo.
-          h += '<g' + at + ' aria-hidden="true">' + piece(G.vertices[i].x, G.vertices[i].y, g.owner, 'city', st.players[g.owner].color) + '</g>';
-        } else h += '<g' + at + ' aria-hidden="true">' + piece(G.vertices[i].x, G.vertices[i].y, g.owner, g.kind, st.players[g.owner].color) + '</g>';
+          h += '<g' + at + ' aria-hidden="true">' + piece(G.vertices[i].x, G.vertices[i].y, g.owner, 'city', st.players[g.owner].color, LTR(st, g.owner)) + '</g>';
+        } else h += '<g' + at + ' aria-hidden="true">' + piece(G.vertices[i].x, G.vertices[i].y, g.owner, g.kind, st.players[g.owner].color, LTR(st, g.owner)) + '</g>';
       });
       // Bandoleros
       const rt = G.tiles[st.robber];
@@ -1798,7 +1819,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   const pname = (st, i) => (st && st.players[i] ? st.players[i].name : '?');
   const badge = (st, i) => {
     const c = st.players[i].color;
-    return '<span class="badge" style="background:' + PLAYER_COLORS[c] + ';color:' + BADGE_INK[c] + '" aria-hidden="true">' + LETTERS[c] + '</span>';
+    return '<span class="badge" style="background:' + PLAYER_COLORS[c] + ';color:' + BADGE_INK[c] + '" aria-hidden="true">' + esc(LTR(st, i)) + '</span>';
   };
   const showVeil = () => !!ui.veilFor || ui.veilFor === 0;
 
@@ -2005,7 +2026,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     if (st.phase === 'discard') ph += ' (' + Object.keys(st.pendingDiscard).map((i) => pname(st, +i)).join(', ') + ')';
     $('#status').innerHTML = st.phase === 'ended'
       ? '<b>Ganó ' + esc(pname(st, st.winner)) + '</b>'
-      : 'Turno de <b>' + esc(pname(st, cur)) + '</b> (' + LETTERS[st.players[cur].color] + ') · ' + esc(ph);
+      : 'Turno de <b>' + esc(pname(st, cur)) + '</b> (' + esc(LTR(st, cur)) + ') · ' + esc(ph);
     const fresh = rolledThisTurn(st), dsum = st.dice ? st.dice[0] + st.dice[1] : 0;
     const diceEl = $('#dice');
     // Solo se muestran los dados de este turno; los del anterior quedan en el registro.
@@ -2099,7 +2120,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       case 'title': return d.holder === null ? TEXTOS.title[d.kind] + ' queda sin dueño.' : TEXTOS.title[d.kind] + ': ' + pname(st, d.holder) + '.';
       case 'timeout': return 'Se saltó el turno de ' + pname(st, d.target) + ' por desconexión.';
       case 'debug': return '[debug] ' + d.text;
-      case 'seat': return d.kind === 'ai' ? '🤖 Un bot juega en el lugar ' + LETTERS[st.players[d.target].color] + '.' : (d.name ? d.name + ' entra a jugar en el lugar ' + LETTERS[st.players[d.target].color] + '.' : pname(st, d.target) + ' vuelve a jugar.');
+      case 'seat': return d.kind === 'ai' ? '🤖 Un bot juega en el lugar ' + LTR(st, d.target) + '.' : (d.name ? d.name + ' entra a jugar en el lugar ' + LTR(st, d.target) + '.' : pname(st, d.target) + ' vuelve a jugar.');
       case 'win': return '¡' + pname(st, d.seat) + ' gana con ' + d.breakdown[d.seat].total + ' puntos!';
       default: return who + ': ' + e.kind;
     }
@@ -2397,8 +2418,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       const p = st.players[a.from];
       const n = p.hand ? total(p.hand) : p.handCount;
       const at = 'data-from="' + a.from + '"' + (vs.length === 1 ? ' class="primary"' : '');
-      if (veiled(st, a.from, me)) return optBtn(at, LETTERS[p.color], p.name);
-      return optBtn(at, LETTERS[p.color], p.name, ' ' + cardBacks(n) + ' <small>' + n + ' carta' + (n === 1 ? '' : 's') + '</small>');
+      if (veiled(st, a.from, me)) return optBtn(at, LTR(st, a.from), p.name);
+      return optBtn(at, LTR(st, a.from), p.name, ' ' + cardBacks(n) + ' <small>' + n + ' carta' + (n === 1 ? '' : 's') + '</small>');
     }).join('') + '</div>' +
       // Mientras no se robe, mover a los bandoleros se puede deshacer (solo sin conexión: en línea no hay deshacer).
       (canUndoHere() ? '<div class="row">' + optBtn('id="stUndo"', 'Z', '↶ Mover de nuevo a ' + W.robber) + '</div>' : ''), (d) => {
@@ -2407,7 +2428,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       if (ub) { ub.onclick = () => { closeDialog(true); undo(); }; keys.z = () => ub.click(); }
       $$('[data-from]', d).forEach((b) => {
         b.onclick = () => { closeDialog(true); doAction({ type: 'steal', from: +b.dataset.from }); };
-        keys[LETTERS[st.players[+b.dataset.from].color].toLowerCase()] = () => b.click();
+        keys[LTR(st, +b.dataset.from).toLowerCase()] = () => b.click();
       });
       ui.dlg.keys = keys;
     }, { closable: false });
@@ -2587,8 +2608,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       let txt, btn = '';
       if (r === 'pending') txt = 'pensando…';
       else if (r === 'reject') txt = 'rechaza';
-      else if (r === 'accept') { txt = 'acepta'; btn = '<button data-with="' + i + '" aria-keyshortcuts="' + LETTERS[st.players[i].color] + '">' + K(LETTERS[st.players[i].color]) + 'Cambiar con ' + esc(pname(st, i)) + '</button>'; }
-      else { txt = 'contraoferta: te da ' + resList(r.counter.get) + ' y pide ' + resList(r.counter.give); btn = '<button data-with="' + i + '" aria-keyshortcuts="' + LETTERS[st.players[i].color] + '">' + K(LETTERS[st.players[i].color]) + 'Aceptar contraoferta</button>'; }
+      else if (r === 'accept') { txt = 'acepta'; btn = '<button data-with="' + i + '" aria-keyshortcuts="' + LTR(st, i) + '">' + K(LTR(st, i)) + 'Cambiar con ' + esc(pname(st, i)) + '</button>'; }
+      else { txt = 'contraoferta: te da ' + resList(r.counter.get) + ' y pide ' + resList(r.counter.give); btn = '<button data-with="' + i + '" aria-keyshortcuts="' + LTR(st, i) + '">' + K(LTR(st, i)) + 'Aceptar contraoferta</button>'; }
       return '<li>' + badge(st, i) + ' <b>' + esc(pname(st, i)) + '</b>: ' + esc(txt) + ' ' + btn + '</li>';
     }).join('');
     openDialog('status', '<h2 id="dlgTitle">Tu oferta</h2><p>Das ' + esc(resList(o.give)) + ' y pides ' + esc(resList(o.get)) + '.</p><ul style="list-style:none;padding:0" class="col">' + rows + '</ul><div class="row">' + optBtn('id="sNew"', 'N', 'Nueva oferta') + optBtn('id="sCancel"', 'X', 'Retirar oferta') + escBtn('id="sLater"', 'Seguir jugando') + '</div>', (d) => {
@@ -2598,7 +2619,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       $$('[data-with]', d).forEach((b) => {
         const w = +b.dataset.with;
         b.onclick = () => { closeDialog(true); doAction({ type: 'confirmTrade', offerId: o.id, with: w }); };
-        keys[LETTERS[st.players[w].color].toLowerCase()] = () => b.click();
+        keys[LTR(st, w).toLowerCase()] = () => b.click();
       });
       $('#sCancel').onclick = () => { closeDialog(true); doAction({ type: 'cancelTrade', offerId: o.id }); };
       $('#sLater').onclick = () => { ui.offerSeen = o.id + ':' + JSON.stringify(o.responses); closeDialog(); };
@@ -2895,7 +2916,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   $$('.backRules').forEach((b) => { b.onclick = () => { show(ui.rulesBack === 'play' ? 'play' : 'home'); if (ui.screen === 'play') { render(); afterChange(); } }; });
   $('#btnLocal').onclick = () => openSetup('local');
   $('#btnAi').onclick = () => openSetup('ai');
-  $('#btnOnline').onclick = () => { $('#netName').value = prefs.names[0] || ''; show('online'); };
+  $('#btnOnline').onclick = () => { setupOneRow('netName', prefs.names[0] || '', 0); show('online'); };
   $('#btnDesign').onclick = () => openDesign();
   $('#btnOpen').onclick = () => $('#fileOpen').click();
   $('#btnCopyView').onclick = () => openCopy();
@@ -2930,7 +2951,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     $('#setupLocal').hidden = !!(md !== 'local');
     $('#setupAi').hidden = !!(md !== 'ai');
     $('#seedIn').value = opts.seed || C.newSeed(randU32);
-    $('#aiName').value = prefs.names[0] || 'Yo';
+    setupOneRow('aiName', prefs.names[0] || 'Yo', 0);
     if (opts.board === undefined && !opts.keepBoard) { ui.setupBoard = null; ui.setupBoardName = ''; }
     if (opts.board) { ui.setupBoard = opts.board; ui.setupBoardName = opts.boardName || ''; }
     ui.setupForeign = !!opts.foreign;
@@ -2941,15 +2962,72 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     pressed();
     show('setup');
   }
+  // ------------------------------------------------------------ Nombre, letra y color
+  const colorOptions = (sel) => PLAYER_COLORS.map((c, k) => '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + COLOR_DOT[k] + ' ' + PLAYER_NAMES_COLORS[k] + '</option>').join('');
+  // Conecta una fila: la letra sigue a la inicial del nombre hasta que se cambia a mano.
+  // Mientras no se toque, la letra es la inicial del nombre (o la siguiente libre si otra fila ya la usa).
+  function bindIdRow(row, onChange, taken) {
+    const nm = $('.nm', row), lt = $('.lt', row), cl = $('.cl', row);
+    const auto = () => { lt.value = freeLetter(nm.value, null, taken ? taken() : new Set()) || ''; };
+    lt.dataset.auto = '1'; auto();
+    nm.addEventListener('input', () => { if (lt.dataset.auto === '1') auto(); onChange(); });
+    lt.addEventListener('input', () => {
+      const v = Array.from(lt.value.toLocaleUpperCase('es')).filter((ch) => /^[\p{L}\p{N}]$/u.test(ch)).slice(-1).join('');
+      lt.value = v; lt.dataset.auto = v ? '0' : '1';
+      if (!v) auto();
+      onChange();
+    });
+    cl.addEventListener('change', onChange);
+  }
+  // Revisa un grupo de filas (más letras y colores ya tomados): marca en rojo lo que falta o se repite.
+  function checkIdRows(rows, takenLetters, takenColors) {
+    const errs = new Set();
+    const lts = rows.map((r) => C.cleanLetter($('.lt', r).value));
+    const cls = rows.map((r) => +$('.cl', r).value);
+    rows.forEach((r, i) => {
+      const nm = $('.nm', r), lt = $('.lt', r), cl = $('.cl', r);
+      const noName = !nm.value.trim();
+      const badL = (!lts[i] && !noName) || lts.some((x, k) => k !== i && x === lts[i]) || !!(takenLetters && takenLetters.has(lts[i]));
+      const badC = cls.some((x, k) => k !== i && x === cls[i]) || !!(takenColors && takenColors.has(cls[i]));
+      nm.classList.toggle('bad', noName); nm.setAttribute('aria-invalid', String(noName));
+      lt.classList.toggle('bad', badL); lt.setAttribute('aria-invalid', String(badL));
+      cl.classList.toggle('bad', badC); cl.setAttribute('aria-invalid', String(badC));
+      if (noName) errs.add('Escribe un nombre (1 a 20 caracteres).');
+      if (badL) errs.add(lts[i] ? 'Cada jugador necesita una letra distinta.' : 'Falta la letra (una letra o un número).');
+      if (badC) errs.add('Cada jugador necesita un color distinto.');
+      const b = $('.badge', r);
+      b.textContent = lts[i] || '?';
+      b.style.background = PLAYER_COLORS[cls[i]]; b.style.color = BADGE_INK[cls[i]];
+    });
+    return Array.from(errs).join(' ');
+  }
+  const idRowsOf = (box) => $$('.idrow', box);
   function drawNameRows() {
     const rows = [];
     for (let i = 0; i < setupState.n; i++) {
       const name = prefs.names[i] || ('Jugador ' + (i + 1));
-      rows.push('<div class="row"><label class="sr" for="nm' + i + '">Nombre del jugador ' + (i + 1) + '</label><input id="nm' + i + '" maxlength="20" value="' + esc(name) + '" style="flex:1; min-width: 8em">' +
-        '<label class="sr" for="cl' + i + '">Color</label><select id="cl' + i + '">' + PLAYER_COLORS.map((c, k) => '<option value="' + k + '"' + (k === i ? ' selected' : '') + '>' + LETTERS[k] + ' · ' + PLAYER_NAMES_COLORS[k] + '</option>').join('') + '</select></div>');
+      rows.push('<div class="row idrow"><span class="badge" aria-hidden="true"></span><label class="sr" for="nm' + i + '">Nombre del jugador ' + (i + 1) + '</label><input id="nm' + i + '" class="nm" maxlength="20" required value="' + esc(name) + '">' +
+        '<label class="sr" for="lt' + i + '">Letra del jugador ' + (i + 1) + '</label><input id="lt' + i + '" class="lt" maxlength="2" autocomplete="off" title="Letra en el tablero">' +
+        '<label class="sr" for="cl' + i + '">Color del jugador ' + (i + 1) + '</label><select id="cl' + i + '" class="cl">' + colorOptions(i) + '</select></div>');
     }
     $('#nameRows').innerHTML = rows.join('');
+    // Cada fila evita las letras de las demás (las de arriba ganan).
+    const all = idRowsOf($('#nameRows'));
+    all.forEach((r) => bindIdRow(r, checkLocalRows, () => new Set(all.filter((x) => x !== r && $('.lt', x).value).map((x) => $('.lt', x).value))));
+    checkLocalRows();
   }
+  const checkLocalRows = () => { const m = checkIdRows(idRowsOf($('#nameRows'))); $('#nameRowsMsg').textContent = m; return m; };
+  // Una sola fila (contra la computadora o en línea).
+  function setupOneRow(nmId, name, color) {
+    const nm = $('#' + nmId), row = nm.closest('.idrow'), lt = $('.lt', row), cl = $('.cl', row);
+    nm.value = name || '';
+    cl.innerHTML = colorOptions(color || 0);
+    if (!row.dataset.bound) { row.dataset.bound = '1'; bindIdRow(row, () => checkOneRow(nmId)); }
+    lt.value = initialOf(nm.value) || ''; lt.dataset.auto = '1';
+    return checkOneRow(nmId);
+  }
+  function checkOneRow(nmId) { const m = checkIdRows([$('#' + nmId).closest('.idrow')]); $('#' + nmId + 'Msg').textContent = m; return m; }
+  const rowVals = (nmId) => { const row = $('#' + nmId).closest('.idrow'); return { name: $('.nm', row).value.trim(), letter: C.cleanLetter($('.lt', row).value), color: +$('.cl', row).value }; };
   function pressed() {
     $$('[data-log]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.log === prefs.logMode)));
     $('#logHelp').textContent = 'Lo puedes cambiar durante la partida. ' + LOG_MODES[prefs.logMode].help[0].toUpperCase() + LOG_MODES[prefs.logMode].help.slice(1) + '.';
@@ -2976,15 +3054,23 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     let players;
     if (setupState.mode === 'local') {
       players = [];
-      for (let i = 0; i < setupState.n; i++) players.push({ name: $('#nm' + i).value.trim(), color: +$('#cl' + i).value, kind: 'human', aiLevel: null });
-      if (players.some((p) => !p.name)) { $('#setupErr').textContent = 'Cada jugador necesita un nombre (1 a 20 caracteres).'; return; }
-      if (new Set(players.map((p) => p.color)).size !== players.length) { $('#setupErr').textContent = 'Cada jugador necesita un color distinto.'; return; }
+      const bad = checkLocalRows();
+      if (bad) { $('#setupErr').textContent = bad; const f = $('#nameRows .bad'); if (f) f.focus(); return; }
+      for (let i = 0; i < setupState.n; i++) players.push({ name: $('#nm' + i).value.trim(), color: +$('#cl' + i).value, letter: C.cleanLetter($('#lt' + i).value), kind: 'human', aiLevel: null });
       prefs.names = players.map((p) => p.name);
     } else {
-      const me = $('#aiName').value.trim() || 'Yo';
-      players = [{ name: me, color: 0, kind: 'human', aiLevel: null }];
+      const bad = checkOneRow('aiName');
+      if (bad) { $('#setupErr').textContent = bad; $('#aiName').focus(); return; }
+      const v = rowVals('aiName'), me = v.name;
+      players = [{ name: me, color: v.color, letter: v.letter, kind: 'human', aiLevel: null }];
+      // Los bots toman los colores que quedan y la inicial de su nombre propio (Ana, Beto, Cleo) si está libre.
       const robotNames = ['Robota Ana', 'Robot Beto', 'Robota Cleo'];
-      for (let i = 0; i < setupState.rivals; i++) players.push({ name: robotNames[i], color: i + 1, kind: 'ai', aiLevel: setupState.level });
+      const tl = new Set([v.letter]), tc = new Set([v.color]);
+      for (let i = 0; i < setupState.rivals; i++) {
+        const nm = robotNames[i], color = freeColor(null, tc), letter = freeLetter(nm.split(' ').pop(), null, tl);
+        tc.add(color); tl.add(letter);
+        players.push({ name: nm, color, letter, kind: 'ai', aiLevel: setupState.level });
+      }
       prefs.names[0] = me; prefs.aiLevel = setupState.level;
     }
     prefs.lastMode = setupState.mode; savePrefs();
@@ -3050,7 +3136,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       '<h3>Cartas ' + esc(W.deck) + '</h3><div class="row">' + C.CARD_TYPES.map((c) => '<button type="button" data-card="' + c + '">+ ' + esc(TEXTOS.card[c]) + ' <small class="muted">' + (p.cards[c] + p.newCards[c]) + '</small></button>').join('') + '</div>' +
       '<h3>Piezas <small class="muted">(' + W.roads + ' ' + p.pieces.roads + ' · ' + W.settlements + ' ' + p.pieces.settlements + ' · ' + W.cities + ' ' + p.pieces.cities + ')</small></h3><div class="row">' +
       '<button type="button" data-pz="roads">Sin ' + W.roads + '</button><button type="button" data-pz="settlements">Sin ' + W.settlements + '</button><button type="button" data-pz="cities">Sin ' + W.cities + '</button><button type="button" data-pz="reset">Restaurar</button></div>' +
-      '<h3>Turno</h3><div class="row">' + st.players.map((q, i) => '<button type="button" data-cur="' + i + '" aria-pressed="' + (st.current === i) + '">Turno de ' + LETTERS[q.color] + '</button>').join('') +
+      '<h3>Turno</h3><div class="row">' + st.players.map((q, i) => '<button type="button" data-cur="' + i + '" aria-pressed="' + (st.current === i) + '">Turno de ' + esc(LTR(st, i)) + '</button>').join('') +
       ['preRoll', 'main'].map((ph) => '<button type="button" data-ph="' + ph + '" aria-pressed="' + (st.phase === ph) + '">' + (ph === 'preRoll' ? 'Antes de tirar' : 'Comerciar y construir') + '</button>').join('') + '</div>' +
       '<div class="row" style="margin-top:10px">' + escBtn('id="gClose"', 'Cerrar') + '<button type="button" id="gExit">Salir del modo debug</button></div>', (d) => {
       const again = () => { closeDialog(true); debugDialog(); };
@@ -3487,7 +3573,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function makeHost(net, code, opts) {
     const h = {
       code, started: false, rev: 0, lastSent: 0, sendTimer: null, closed: false,
-      seats: [{ name: opts.name, token: null, peer: null, connected: true, lastSeen: Date.now(), host: true, awaySince: 0 }],
+      seats: [{ name: opts.name, token: null, peer: null, connected: true, lastSeen: Date.now(), host: true, awaySince: 0, color: freeColor(opts.color, new Set()), letter: freeLetter(opts.name, opts.letter, new Set()) }],
       peerSeat: new Map(), spectators: new Set(), onLobby: opts.onLobby || (() => {}),
       specNames: new Map(), chatId: 0, chatTimes: new Map(),
     };
@@ -3499,7 +3585,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     }
     h.say = (text) => { const t = C.cleanChat(text); if (t) chatOut(h.seats[0].name, 0, t); };
     const send = (peer, m) => net.sendTo(peer, msg(m));
-    const publicPlayers = () => h.seats.map((s, i) => ({ name: s.name, connected: s.connected, bot: botSeat(i) }));
+    const publicPlayers = () => h.seats.map((s, i) => ({ name: s.name, connected: s.connected, bot: botSeat(i), letter: s.letter, color: s.color }));
+    // Letras y colores que ya tienen los demás puestos (para no repetir).
+    const takenBy = (key, except) => new Set(h.seats.filter((x) => x !== except).map((x) => x[key]));
     // ¿Lo juega un bot? Antes de empezar, los bots de la sala; después, lo que diga la partida.
     const botSeat = (i) => (h.started && ui.game ? !!ui.game.players[i] && ui.game.players[i].kind === 'ai' : !!(h.seats[i] && h.seats[i].bot));
     h.botSeat = botSeat;
@@ -3522,7 +3610,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       if (h.started || h.seats.length >= 4) return false;
       const used = new Set(h.seats.map((x) => x.name));
       const name = BOT_NAMES.find((n) => !used.has(n)) || ('Robot ' + h.seats.length);
-      h.seats.push({ name, token: null, peer: null, connected: true, lastSeen: Date.now(), host: false, bot: true, level: level === 'easy' ? 'easy' : 'normal', awaySince: 0 });
+      h.seats.push({ name, token: null, peer: null, connected: true, lastSeen: Date.now(), host: false, bot: true, level: level === 'easy' ? 'easy' : 'normal', awaySince: 0, color: freeColor(null, takenBy('color')), letter: freeLetter(name.split(' ').pop(), null, takenBy('letter')) });
       h.lobby();
       return true;
     };
@@ -3566,7 +3654,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         }
         if (seat < 0 && !h.started) {
           if (h.seats.length >= 4) { send(from, { t: 'error', code: 'full' }); return; }
-          h.seats.push({ name: m.name, token: m.token, peer: from, connected: true, lastSeen: Date.now(), host: false, awaySince: 0 });
+          h.seats.push({ name: m.name, token: m.token, peer: from, connected: true, lastSeen: Date.now(), host: false, awaySince: 0, color: freeColor(m.color, takenBy('color')), letter: freeLetter(m.name, m.letter, takenBy('letter')) });
           seat = h.seats.length - 1;
         }
         if (seat >= 0) {
@@ -3654,7 +3742,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     }, T(1000));
     h.beat = setInterval(() => { if (!h.closed) { if (h.started) { pushState(true); presence(); } else h.lobby(); } }, T(5000));
     h.start = (seed) => {
-      const players = h.seats.map((s, i) => ({ name: s.name, color: i, kind: s.host ? (opts.hostKind || 'human') : s.bot ? 'ai' : 'remote', aiLevel: s.host && opts.hostKind === 'ai' ? 'easy' : s.bot ? s.level : null }));
+      const players = h.seats.map((s, i) => ({ name: s.name, color: s.color, letter: s.letter, kind: s.host ? (opts.hostKind || 'human') : s.bot ? 'ai' : 'remote', aiLevel: s.host && opts.hostKind === 'ai' ? 'easy' : s.bot ? s.level : null }));
       const g = C.newGame({ seed, players, mode: 'online' });
       h.started = true;
       beginGame(g, HUMO ? KEYS.game : KEYS.game);
@@ -3678,7 +3766,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function makeGuest(net, opts) {
     const g = { seat: undefined, hostId: null, rev: -1, seq: 0, view: null, lastHost: Date.now(), welcomed: false, lost: false, presence: null, closed: false };
     const toHost = (m) => { if (g.hostId) net.sendTo(g.hostId, msg(m)); else net.emit(msg(m)); };
-    const hello = () => toHost({ t: 'hello', name: opts.name, token: opts.token, version: '1' });
+    const hello = () => toHost(Object.assign({ t: 'hello', name: opts.name, token: opts.token, version: '1' }, opts.letter ? { letter: opts.letter } : {}, opts.color !== undefined ? { color: opts.color } : {}));
     net.on((data, from) => {
       if (g.closed) return;
       if (g.hostId && from !== g.hostId) return;
@@ -3729,11 +3817,18 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     return token;
   }
   function netName() { const n = $('#netName').value.trim().slice(0, 20); return n || null; }
+  // Antes de crear o entrar a una sala: nombre y letra válidos (marca en rojo lo que falte).
+  function netIdOk() {
+    const m = checkOneRow('netName');
+    if (m) { $('#netInfo').textContent = ''; const f = $('#onlineStart .bad'); if (f) f.focus(); return false; }
+    return true;
+  }
   function renderLobby(players, isHost) {
     $('#onlineStart').hidden = true;
     syncChat();
     $('#lobby').hidden = false;
-    $('#lobbyList').innerHTML = players.map((p, i) => '<li class="row" style="gap:6px">' + LETTERS[i] + ' · ' + esc(p.name) + (i === 0 ? ' (anfitrión)' : '') +
+    ui.lobbyPlayers = players;
+    $('#lobbyList').innerHTML = players.map((p, i) => '<li class="row" style="gap:6px">' + (p.color !== null && p.color !== undefined ? '<span class="badge" style="background:' + PLAYER_COLORS[p.color] + ';color:' + BADGE_INK[p.color] + '" aria-hidden="true">' + esc(p.letter || LETTERS[i]) + '</span> ' : LETTERS[i] + ' · ') + esc(p.name) + (i === 0 ? ' (anfitrión)' : '') +
       (p.bot ? ' <small class="muted">🤖 bot' + (isHost && ui.host.seats[i] ? ' ' + (ui.host.seats[i].level === 'easy' ? 'fácil' : 'normal') : '') + '</small>' + (isHost ? '<button type="button" data-unbot="' + i + '" aria-label="Quitar a ' + esc(p.name) + '">Quitar</button>' : '') : '') +
       (p.connected === false ? ' <span class="warn">desconectado</span>' : '') + '</li>').join('');
     $('#lobbyBots').hidden = !isHost || players.length >= 4;
@@ -3746,14 +3841,15 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   }
   $('#btnHost').onclick = async () => {
     const name = netName();
-    if (!name) { $('#netInfo').textContent = 'Escribe tu nombre (1 a 20 caracteres).'; return; }
+    if (!netIdOk()) return;
+    const idv = rowVals('netName');
     prefs.names[0] = name; savePrefs();
     const seed = C.newSeed(randU32);
     const code = roomCode(seed);
     const net = await openNet(code, 'host');
     if (!net || net.error) { $('#netInfo').textContent = (net && net.error) || 'No se pudo abrir la sala.'; return; }
     ui.netSeed = seed;
-    ui.host = makeHost(net, code, { name, onLobby: () => renderLobby(ui.host.seats, true) });
+    ui.host = makeHost(net, code, { name, letter: idv.letter, color: idv.color, onLobby: () => renderLobby(ui.host.seats, true) });
     $('#lobbyCode').textContent = code;
     $('#netInfo').textContent = 'Sala abierta' + (net.kind === 'local' ? ' (prueba local en este navegador)' : '') + '.';
     renderLobby(ui.host.seats, true);
@@ -3770,7 +3866,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   $('#btnJoin').onclick = async () => {
     const name = netName();
     const code = ($('#netCode').value || '').trim().toUpperCase();
-    if (!name) { $('#netInfo').textContent = 'Escribe tu nombre (1 a 20 caracteres).'; return; }
+    if (!netIdOk()) return;
+    const idv = rowVals('netName');
     if (!new RegExp('^[' + C.SEED_ALPHABET + ']{4}$').test(code)) { $('#netInfo').textContent = 'El código tiene 4 símbolos.'; return; }
     prefs.names[0] = name; savePrefs();
     const net = await openNet(code, 'guest');
@@ -3780,7 +3877,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     ui.netCode = code;
     setRoomParam(code);
     ui.guest = makeGuest(net, {
-      name, token: guestToken(),
+      name, token: guestToken(), letter: idv.letter, color: idv.color,
       onWelcome: (m) => { $('#netInfo').textContent = m.seat === null ? 'La partida ya empezó: entras como espectador.' : 'Dentro de la sala.'; renderLobby(m.players, false); },
       onLobby: (m) => renderLobby(m.players, false),
       onState: (v) => {
@@ -3830,7 +3927,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         const li = document.createElement('li');
         if (c.mine) li.className = 'mine';
         const b = document.createElement('b');
-        b.textContent = (c.seat !== null && c.seat !== undefined ? LETTERS[(S() && S().players[c.seat] ? S().players[c.seat].color : c.seat)] + ' · ' : '') + c.from + (c.seat === null ? ' (espectador)' : '') + ':';
+        b.textContent = (c.seat !== null && c.seat !== undefined ? (S() && S().players[c.seat] ? LTR(S(), c.seat) : ((ui.lobbyPlayers && ui.lobbyPlayers[c.seat] && ui.lobbyPlayers[c.seat].letter) || LETTERS[c.seat])) + ' · ' : '') + c.from + (c.seat === null ? ' (espectador)' : '') + ':';
         li.appendChild(b); li.appendChild(document.createTextNode(c.text));
         ol.appendChild(li);
       });
@@ -3888,7 +3985,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const net = await openNet(code, 'host');
     if (!net || net.error) { toast((net && net.error) || 'No se pudo reabrir la sala.', 'err'); return; }
     const h = makeHost(net, code, { name: g.players[0].name });
-    h.seats = g.players.map((p, i) => ({ name: p.name, token: null, peer: null, connected: i === 0 || p.kind === 'ai', lastSeen: Date.now(), host: i === 0, bot: false, reserved: false, level: p.aiLevel, awaySince: 0 }));
+    h.seats = g.players.map((p, i) => ({ name: p.name, token: null, peer: null, connected: i === 0 || p.kind === 'ai', lastSeen: Date.now(), host: i === 0, bot: false, reserved: false, level: p.aiLevel, awaySince: 0, color: p.color, letter: LTR(g, i) }));
     h.started = true;
     ui.host = h;
     toast('Sala ' + code + ' reabierta: los invitados pueden volver a entrar con el mismo código.');
@@ -4006,7 +4103,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   const salaParam = (params.get('sala') || '').trim().toUpperCase();
   if (salaParam) {
     if (new RegExp('^[' + C.SEED_ALPHABET + ']{4}$').test(salaParam)) {
-      $('#netName').value = prefs.names[0] || '';
+      setupOneRow('netName', prefs.names[0] || '', 0);
       $('#netCode').value = salaParam;
       show('online');
       $('#netInfo').textContent = 'Te invitaron a la sala ' + salaParam + '. Escribe tu nombre y entra.';

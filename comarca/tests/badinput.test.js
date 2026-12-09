@@ -179,3 +179,14 @@ test('chat: el invitado solo manda texto; el anfitrión pone remitente y puesto'
   assert.equal(p({ id: 3, from: '', seat: 1, text: 'va' }).ok, false);
   assert.equal(p({ id: 3, from: 'x'.repeat(30), seat: 1, text: 'va' }).ok, false);
 });
+
+test('hello y lobby: la letra y el color son preferencias opcionales y se limpian', () => {
+  const p = (m) => C.parseNetMessage(Object.assign({ proto: 1 }, m));
+  const tok = 'abcdefghijklmnop';
+  assert.equal(p({ t: 'hello', name: 'Ana', token: tok, letter: 'x', color: 2 }).msg.letter, 'X');
+  assert.equal(p({ t: 'hello', name: 'Ana', token: tok, letter: 'x', color: 2 }).msg.color, 2);
+  const m = p({ t: 'hello', name: 'Ana', token: tok, letter: '<>', color: 9 }).msg;
+  assert.equal(m.letter, undefined); assert.equal(m.color, undefined);
+  const l = p({ t: 'lobby', players: [{ name: 'Ana', letter: 'q', color: 1 }, { name: 'Beto', letter: '!!', color: 'x' }] }).msg.players;
+  assert.deepEqual([l[0].letter, l[0].color, l[1].letter, l[1].color], ['Q', 1, null, null]);
+});

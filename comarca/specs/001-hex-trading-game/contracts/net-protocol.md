@@ -17,7 +17,7 @@ Todos son objetos JSON con `{ t, proto: 1, ... }`. Tamaño máximo aceptado: 64 
 
 | `t` | Campos | Efecto |
 |---|---|---|
-| `hello` | `name` (1–20), `token` (16 a 32 caracteres `[A-Za-z0-9]`), `version` (versión del juego) | Si el `token` coincide con un puesto, se reconecta. Si no, ocupa un puesto libre en el lobby. Si la partida ya empezó y no hay puesto, entra como espectador. |
+| `hello` | `name` (1–20), `token` (16 a 32 caracteres `[A-Za-z0-9]`), `version` (versión del juego), `letter` y `color` (preferencias opcionales: el anfitrión las respeta si están libres; si no, asigna la siguiente letra libre del nombre y el primer color libre) | Si el `token` coincide con un puesto, se reconecta. Si no, ocupa un puesto libre en el lobby. Si la partida ya empezó y no hay puesto, entra como espectador. |
 | `intent` | `seq` (int, crece), `action` (Action del núcleo, **sin** `seat`) | El anfitrión pone `seat` = el puesto de quien envía (nunca lo toma del mensaje), valida con `validate` y aplica. Si es inválida, contesta `reject`. |
 | `ping` | — | Mantiene `lastSeen`. |
 | `chat` | `text` (1–200 caracteres; se quitan los de control y se juntan los espacios) | El anfitrión lo reparte a toda la sala como `chat` con el nombre del puesto de quien lo mandó (nunca lo toma del mensaje). Máximo 5 mensajes cada 10 s por conexión; lo demás se descarta. |
@@ -28,7 +28,7 @@ Todos son objetos JSON con `{ t, proto: 1, ... }`. Tamaño máximo aceptado: 64 
 | `t` | Campos | Notas |
 |---|---|---|
 | `welcome` | `seat` (o `null` para espectador), `room`, `players` (lista pública) | |
-| `lobby` | `players` (`name`, `connected`, `bot`), `config` | Antes de empezar. `bot: true` marca un puesto que juega la IA en el navegador del anfitrión. |
+| `lobby` | `players` (`name`, `connected`, `bot`, `letter`, `color`), `config` | Antes de empezar. `bot: true` marca un puesto que juega la IA en el navegador del anfitrión. |
 | `state` | `rev` (int, crece), `view` (`view(state, seat)`), `last` (eventos nuevos redactados) | Solo cuando cambia, agrupado a ≤ 5/s, y además cada 5 s como latido. El invitado descarta `rev` ≤ el último recibido. **No** incluye la semilla ni `rng` hasta `ended`. |
 | `reject` | `seq`, `code` (ErrorCode) | El invitado muestra un toast. Su vista no cambia. |
 | `presence` | `seats: [{connected, name}]` | |

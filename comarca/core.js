@@ -296,6 +296,12 @@
       if (s.length < 1) return null;
       return Array.from(s).slice(0, CHAT_MAX).join('');
     }
+    // Letra de un jugador: un solo carácter, letra o número, en mayúscula (opcional; sin ella se usa A–D por color).
+    function cleanLetter(x) {
+      if (typeof x !== 'string') return null;
+      const ch = Array.from(x.trim().toLocaleUpperCase('es'));
+      return ch.length === 1 && /^[\p{L}\p{N}]$/u.test(ch[0]) ? ch[0] : null;
+    }
     function cleanName(n) {
       if (typeof n !== 'string') return null;
       const s = n.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim();
@@ -309,13 +315,19 @@
       const mode = cfg.mode === undefined ? 'local' : cfg.mode;
       if (['local', 'ai', 'online'].indexOf(mode) < 0) throw CoreError('bad-action', 'modo');
       if (!Array.isArray(cfg.players) || cfg.players.length < 3 || cfg.players.length > 4) throw CoreError('bad-action', 'jugadores');
-      const colors = new Set();
+      const colors = new Set(), letters = new Set();
       const players = cfg.players.map((p) => {
         if (!isObj(p)) throw CoreError('bad-action', 'jugador');
         const name = cleanName(p.name);
         if (!name) throw CoreError('bad-action', 'nombre');
         if (!isInt(p.color) || p.color < 0 || p.color > 3 || colors.has(p.color)) throw CoreError('bad-action', 'color');
         colors.add(p.color);
+        let letter = null;
+        if (p.letter !== undefined && p.letter !== null) {
+          letter = cleanLetter(p.letter);
+          if (!letter || letters.has(letter)) throw CoreError('bad-action', 'letra');
+          letters.add(letter);
+        }
         const kind = p.kind === undefined ? 'human' : p.kind;
         if (['human', 'ai', 'remote'].indexOf(kind) < 0) throw CoreError('bad-action', 'tipo');
         let aiLevel = null;
@@ -323,13 +335,15 @@
           aiLevel = p.aiLevel === undefined || p.aiLevel === null ? 'normal' : p.aiLevel;
           if (aiLevel !== 'easy' && aiLevel !== 'normal') throw CoreError('bad-action', 'nivel');
         } else if (p.aiLevel !== undefined && p.aiLevel !== null) throw CoreError('bad-action', 'nivel');
-        return {
+        const out = {
           name, color: p.color, kind, aiLevel,
           hand: emptyRes(), cards: emptyCards(), newCards: emptyCards(),
           played: { knight: 0, roads: 0, plenty: 0, monopoly: 0 },
           pieces: { roads: PIECES.roads, settlements: PIECES.settlements, cities: PIECES.cities },
           ports: [],
         };
+        if (letter) out.letter = letter; // solo si se eligió: así las partidas de antes quedan idénticas
+        return out;
       });
       let board;
       if (cfg.board !== undefined && cfg.board !== null) {
@@ -1568,7 +1582,7 @@
     function encodeSave(o) {
       const out = {
         format: 'comarca-partida', v: FORMAT_VERSION, seed: o.seed,
-        config: { mode: o.config.mode, players: o.config.players.map((p) => ({ name: p.name, color: p.color, kind: p.kind, aiLevel: p.aiLevel === undefined ? null : p.aiLevel })) },
+        config: { mode: o.config.mode, players: o.config.players.map((p) => Object.assign({ name: p.name, color: p.color, kind: p.kind, aiLevel: p.aiLevel === undefined ? null : p.aiLevel }, p.letter ? { letter: p.letter } : {})) },
         board: o.board || null,
         actions: o.actions || [],
       };
@@ -1626,7 +1640,7 @@
           if (r && r.ok) { actions.push(imp); state = r.state; }
         }
         const save = {
-          seed: o.seed, config: { mode: state.config.mode, players: state.players.map((p) => ({ name: p.name, color: p.color, kind: p.kind, aiLevel: p.aiLevel })) },
+          seed: o.seed, config: { mode: state.config.mode, players: state.players.map((p) => Object.assign({ name: p.name, color: p.color, kind: p.kind, aiLevel: p.aiLevel }, p.letter ? { letter: p.letter } : {})) },
           board: o.board || null, actions,
         };
         let snapshotOk = false;
@@ -1721,6 +1735,7 @@
       if (v.players.length < 3 || v.players.length > 4) return false;
       for (const p of v.players) {
         if (!isObj(p) || !cleanName(p.name) || !isInt(p.color) || p.color < 0 || p.color > 3) return false;
+        if (p.letter !== undefined && cleanLetter(p.letter) !== p.letter) return false;
         if (p.hand !== null && p.hand !== undefined && !parseRes(p.hand)) return false;
       }
       if (!Array.isArray(v.buildings) || v.buildings.length !== NV || !Array.isArray(v.roads) || v.roads.length !== NE) return false;
@@ -1771,7 +1786,10 @@
             const name = cleanName(m.name);
             if (!name || typeof m.token !== 'string' || !TOKEN_RE.test(m.token)) return bad;
             if (m.version !== undefined && (typeof m.version !== 'string' || m.version.length > 20)) return bad;
-            return ok({ t: 'hello', proto: PROTO, name, token: m.token, version: m.version || '' });
+            const pref = {};
+            if (cleanLetter(m.letter)) pref.letter = cleanLetter(m.letter); // preferencias: el anfitrión decide si están libres
+            if (anyIdx(m.color, 4)) pref.color = m.color;
+            return ok(Object.assign({ t: 'hello', proto: PROTO, name, token: m.token, version: m.version || '' }, pref));
           }
           case 'intent': {
             if (!isInt(m.seq) || m.seq < 0) return bad;
@@ -1797,7 +1815,7 @@
           }
           case 'lobby': {
             if (!Array.isArray(m.players) || m.players.length > 4) return bad;
-            const players = m.players.map((p) => ({ name: (isObj(p) && cleanName(p.name)) || '?', connected: !!(isObj(p) && p.connected), bot: isObj(p) && p.bot === true }));
+            const players = m.players.map((p) => ({ name: (isObj(p) && cleanName(p.name)) || '?', connected: !!(isObj(p) && p.connected), bot: isObj(p) && p.bot === true, letter: (isObj(p) && cleanLetter(p.letter)) || null, color: isObj(p) && anyIdx(p.color, 4) ? p.color : null }));
             return ok({ t: 'lobby', proto: PROTO, players, config: isObj(m.config) ? m.config : {} });
           }
           case 'state': {
@@ -1834,7 +1852,7 @@
       AI_STYLE_IDS, aiSeed, aiStyle, aiDecide, aiRespondTrade,
       migrate, encodeUrl, decodeUrl, encodeSave, decodeSave, saveFromGame,
       encodePrefs, decodePrefs, encodeBoardFile, decodeBoardFile, encodeBoardLibrary, decodeBoardLibrary,
-      encodeCopy, decodeCopy, parseNetMessage, cleanChat, CHAT_MAX,
+      encodeCopy, decodeCopy, parseNetMessage, cleanChat, CHAT_MAX, cleanLetter,
     };
   }
   const api = ComarcaCoreFactory();

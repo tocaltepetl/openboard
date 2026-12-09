@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test');
-const { C, game, play, assert, sumRes, checkBank } = require('./helpers');
+const { C, SEED, game, play, assert, sumRes, checkBank } = require('./helpers');
 const G = C.GEOMETRY;
 
 for (const n of [3, 4]) {
@@ -63,4 +63,22 @@ test('el 2.º poblado cobra un recurso por casilla productiva vecina (US1-1); el
     s = play(s, C.legalActions(s, seat)[0]);
   }
   checkBank(s);
+});
+
+test('letra del jugador: opcional, un carácter, en mayúscula y sin repetir', () => {
+  const base = (letters) => ({ seed: SEED, mode: 'local', players: letters.map((l, i) => ({ name: 'J' + i, color: i, kind: 'human', letter: l })) });
+  const g = C.newGame(base(['m', 'Ñ', '7']));
+  assert.deepEqual(g.players.map((p) => p.letter), ['M', 'Ñ', '7']);
+  assert.throws(() => C.newGame(base(['A', 'a', 'B'])), /letra/);
+  assert.throws(() => C.newGame(base(['AB', 'C', 'D'])), /letra/);
+  assert.throws(() => C.newGame(base(['#', 'C', 'D'])), /letra/);
+  // Sin letra, el jugador no lleva el campo (las partidas de antes quedan idénticas).
+  const old = C.newGame({ seed: SEED, mode: 'local', players: [0, 1, 2].map((i) => ({ name: 'J' + i, color: i, kind: 'human' })) });
+  assert.ok(old.players.every((p) => !('letter' in p)));
+  // La letra viaja en el guardado y vuelve igual.
+  const r = C.decodeSave(C.saveFromGame(g, [], true));
+  assert.ok(r.ok && r.snapshotOk);
+  assert.deepEqual(r.state.players.map((p) => p.letter), ['M', 'Ñ', '7']);
+  assert.deepEqual(r.save.config.players.map((p) => p.letter), ['M', 'Ñ', '7']);
+  assert.equal(C.view(g, 0).players[1].letter, 'Ñ');
 });
