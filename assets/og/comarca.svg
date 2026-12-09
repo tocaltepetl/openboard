@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <!-- Imagen para compartir de Comarca: su loseta, nombre y descripción. Fuente: Noto Sans. Se genera con assets/og/generar.sh. -->
+  <rect width="1200" height="630" fill="#f4efe4"/>
+  <svg x="80" y="95" width="360" height="360" viewBox="0 0 64 64">
+    <polygon points="32,2 58,17 58,47 32,62 6,47 6,17" fill="#3d7a37" stroke="#23201a" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M17,33 L32,19 L47,33 V47 H17 Z" fill="#c0392b" stroke="#23201a" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="28" y="36" width="8" height="11" fill="#fffaf0" stroke="#23201a" stroke-width="2" stroke-linejoin="round"/>
+  </svg>
+  <g font-family="Noto Sans">
+    <text x="510" y="213" font-size="112" font-weight="800" fill="#23201a">Comarca</text>
+    <text x="514" y="297" font-size="40" font-weight="500" fill="#5e574a">Funda poblados, comercia</text>
+    <text x="514" y="351" font-size="40" font-weight="500" fill="#5e574a">con tus vecinos y llega a</text>
+    <text x="514" y="405" font-size="40" font-weight="500" fill="#5e574a">10 puntos antes que nadie.</text>
+  </g>
+  <rect y="550" width="1200" height="80" fill="#1f5f8b"/>
+  <svg x="72" y="565" width="40" height="40" viewBox="0 0 64 64">
+    <rect x="2" y="2" width="60" height="60" rx="12" fill="#1f5f8b" stroke="#fffaf0" stroke-width="3"/>
+    <polygon points="20,7 31,13.5 31,26.5 20,33 9,26.5 9,13.5" fill="#3d7a37" stroke="#fffaf0" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="45" cy="20" r="10" fill="#e0393e" stroke="#fffaf0" stroke-width="2.5"/>
+    <circle cx="48.5" cy="16.5" r="2.6" fill="#fffaf0"/>
+    <rect x="22" y="31" width="20" height="27" rx="4" fill="#fffaf0"/>
+    <path d="M27,37 H37 L31,51" fill="none" stroke="#c62828" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <text x="128" y="598" font-family="Noto Sans" font-size="30" font-weight="600" fill="#fffaf0">juegos.tocaltepetl.org</text>
+</svg>

@@ -17,7 +17,7 @@ openboard es parte de la organización **tocaltepetl** y se publica en **`juegos
 - [x] Portada (`index.html` en la raíz) con la lista de juegos, que comparta estilo con ellos.
 - [x] README con la sección «Contribuir», que enlaza al `CONTRIBUTING.md` común de tocaltepetl.
 - [ ] Un `CONTRIBUTING.md` propio solo para lo específico de openboard: cómo ayudar sin programar y cómo crear un juego con spec-kit.
-- [ ] Imagen para compartir (`og.png`) de la portada y de cada juego. Revisar que el `.gitignore` no la excluya.
+- [x] Imagen para compartir (`og.png`) de la portada y de cada juego. Revisar que el `.gitignore` no la excluya.
 
 ## 1. Reportar errores y sugerir ideas fácilmente
 
