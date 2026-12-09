@@ -67,3 +67,20 @@ test('no se deshace tras tirar, comprar, robar, acaparar o terminar el turno', (
   // Construir, cambiar con el banco y las cartas que no revelan sí se pueden deshacer.
   for (const a of ['buildRoad', 'bankTrade', 'playRoads', 'playPlenty']) assert.equal(C.ACTION_REVEALS[a], false, a);
 });
+
+test('mover a los bandoleros se deshace antes de robar, aun con una sola víctima', () => {
+  let s = rich(); s.phase = 'moveRobber'; s.rolled = true;
+  const t = G.tiles.findIndex((x, i) => i !== s.robber && !G.tiles[i].vertices.some((v) => s.buildings[v]));
+  put(s, 1, 'settlement', G.tiles[t].vertices[0]);
+  s = withHand(s, 1, { ore: 1 });
+  const h = makeHistory(s);
+  act(h, { type: 'moveRobber', seat: 0, tile: t });
+  assert.equal(h.state.phase, 'steal');
+  assert.equal(h.undo.length, 1);
+  assert.ok(undo(h));
+  assert.equal(h.state.phase, 'moveRobber');
+  assert.equal(h.state.robber, s.robber);
+  act(h, { type: 'moveRobber', seat: 0, tile: t });
+  act(h, { type: 'steal', seat: 0, from: 1 });
+  assert.equal(h.undo.length, 0, 'robar revela');
+});

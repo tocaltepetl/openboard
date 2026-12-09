@@ -264,8 +264,9 @@ abre el mismo tablero en otro navegador.
 - **FR-021**: Los rivales automáticos y el anfitrión en línea DEBEN usar las mismas reglas que
   los jugadores; nunca pueden hacer una jugada ilegal.
 - **FR-022**: El jugador DEBE poder deshacer sus jugadas del turno mientras no se haya revelado
-  información nueva (dados, carta robada, carta comprada, intercambio aceptado). En línea no hay
-  deshacer.
+  información nueva (dados, carta robada, carta comprada, intercambio aceptado). Mover a los
+  bandoleros se puede deshacer hasta elegir a quién robar (también con una sola víctima). En línea
+  no hay deshacer.
 - **FR-023**: DEBE haber un modo «Diseñar» separado del modo «Jugar» para armar tableros propios
   y compartirlos como archivo.
 - **FR-024**: Las reglas DEBEN explicarse en una pantalla corta con un ejemplo, y los textos DEBEN

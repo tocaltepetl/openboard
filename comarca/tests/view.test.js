@@ -29,6 +29,7 @@ test('el recurso robado solo lo ven ladrón y víctima', () => {
   put(s, 1, 'settlement', G.tiles[t].vertices[0]);
   s = withHand(s, 1, { brick: 1 });
   s = play(s, { type: 'moveRobber', seat: 0, tile: t });
+  s = play(s, { type: 'steal', seat: 0, from: 1 });
   const ev = (v) => v.log.find((e) => e.kind === 'steal');
   assert.equal(ev(C.view(s, 0)).data.resource, 'brick');
   assert.equal(ev(C.view(s, 1)).data.resource, 'brick');

@@ -89,3 +89,36 @@ test('preferencias de ida y vuelta en cientos de valores al azar', () => {
     assert.deepEqual(C.decodePrefs(C.encodePrefs(p)), p);
   }
 });
+
+test('guardados de antes (robo automático con víctima única) se abren igual', () => {
+  let checked = 0;
+  for (const sd of seeds(40, 'robo-viejo')) {
+    const full = simulate(sd, 3, 'normal');
+    const ps = full.state.players.map((p) => ({ name: p.name, color: p.color, kind: p.kind, aiLevel: p.aiLevel }));
+    // Quita el robo que sigue a cada moveRobber con una sola víctima, como lo guardaba la versión anterior.
+    let s = C.newGame({ seed: sd, players: ps, mode: 'ai' });
+    const old = [], ends = [];
+    for (let k = 0; k < full.actions.length; k++) {
+      const a = full.actions[k], prev = s;
+      s = C.apply(s, a).state;
+      const single = a.type === 'steal' && prev.phase === 'steal' && C.legalActions(prev, a.seat).filter((x) => x.type === 'steal').length === 1;
+      if (single) { ends.push({ old: old.length, full: k + 1, state: s }); continue; }
+      old.push(a);
+    }
+    if (!ends.length) continue;
+    checked++;
+    const r = C.decodeSave(JSON.stringify(Object.assign(JSON.parse(C.saveFromGame(full.state, full.actions, true)), { actions: old })));
+    assert.ok(r.ok, sd + ' ' + r.error);
+    assert.deepEqual(r.warnings, []);
+    assert.equal(r.snapshotOk, true, sd);
+    assert.deepEqual(r.save.actions, full.actions);
+    // Guardado justo después del movimiento (la última jugada era el moveRobber que ya robaba).
+    const e = ends[0];
+    const cut = JSON.parse(C.saveFromGame(e.state, full.actions.slice(0, e.full), true));
+    cut.actions = old.slice(0, e.old);
+    const r2 = C.decodeSave(JSON.stringify(cut));
+    assert.ok(r2.ok && r2.snapshotOk, sd + ' corte');
+    assert.equal(JSON.stringify(r2.state), JSON.stringify(e.state));
+  }
+  assert.ok(checked > 5, 'pocas partidas con robo a víctima única: ' + checked);
+});

@@ -622,10 +622,10 @@
       run(s, a, ev) {
         s.robber = a.tile;
         ev.push(['robber', { tile: a.tile }]);
+        // Aun con una sola víctima se pasa a «steal»: así mover a los bandoleros se puede deshacer
+        // antes de robar (el robo revela una carta y ya no se deshace).
         const vs = victims(s, a.seat, a.tile);
-        if (vs.length === 0) s.phase = backPhase(s);
-        else if (vs.length === 1) doSteal(s, a.seat, vs[0], ev);
-        else s.phase = 'steal';
+        s.phase = vs.length ? 'steal' : backPhase(s);
       },
     };
     function doSteal(s, seat, from, ev) {
@@ -1594,15 +1594,32 @@
         try {
           state = newGame({ seed: o.seed, mode: o.config.mode, players: o.config.players, board: o.board || null });
         } catch (e) { return { ok: false, error: 'bad-shape' }; }
-        const warnings = [];
+        const warnings = [], actions = [];
         for (let k = 0; k < o.actions.length; k++) {
-          const r = apply(state, o.actions[k]);
+          let r = apply(state, o.actions[k]);
+          // Guardados de antes: con víctima única el robo era automático. Se agrega el robo implícito.
+          if (!r.ok && state.phase === 'steal' && o.actions[k] && o.actions[k].type !== 'steal') {
+            const vs = victims(state, state.current, state.robber);
+            const implied = vs.length === 1 && apply(state, { type: 'steal', seat: state.current, from: vs[0] });
+            if (implied && implied.ok) {
+              const r2 = apply(implied.state, o.actions[k]);
+              if (r2.ok) { actions.push({ type: 'steal', seat: state.current, from: vs[0] }); state = implied.state; r = r2; }
+            }
+          }
           if (!r.ok) { warnings.push('acciones-invalidas', k); break; }
+          actions.push(o.actions[k]);
           state = r.state;
+        }
+        // Guardado de antes justo después de mover a los bandoleros sobre una víctima única.
+        if (!warnings.length && state.phase === 'steal' && isObj(o.snapshot) && o.snapshot.phase !== 'steal') {
+          const vs = victims(state, state.current, state.robber);
+          const imp = vs.length === 1 && { type: 'steal', seat: state.current, from: vs[0] };
+          const r = imp && apply(state, imp);
+          if (r && r.ok) { actions.push(imp); state = r.state; }
         }
         const save = {
           seed: o.seed, config: { mode: state.config.mode, players: state.players.map((p) => ({ name: p.name, color: p.color, kind: p.kind, aiLevel: p.aiLevel })) },
-          board: o.board || null, actions: warnings.length ? o.actions.slice(0, warnings[1]) : o.actions.slice(),
+          board: o.board || null, actions,
         };
         let snapshotOk = false;
         if (o.snapshot !== undefined) {

@@ -95,11 +95,14 @@ test('mover bandoleros y robar: víctima única automática, ninguna o varias', 
   // Sin víctimas.
   let s = play(base, { type: 'moveRobber', seat: 0, tile: t });
   assert.equal(s.phase, 'main');
-  // Víctima única: robo automático.
+  // Víctima única: también se elige (así mover se puede deshacer antes de robar).
   s = C.clone(base);
   put(s, 1, 'settlement', G.tiles[t].vertices[0]);
   s = withHand(s, 1, { ore: 2 });
   s = play(s, { type: 'moveRobber', seat: 0, tile: t });
+  assert.equal(s.phase, 'steal');
+  assert.equal(s.log[s.log.length - 1].kind, 'robber');
+  s = play(s, { type: 'steal', seat: 0, from: 1 });
   assert.equal(s.phase, 'main');
   assert.equal(s.players[0].hand.ore, 1);
   assert.equal(s.players[1].hand.ore, 1);

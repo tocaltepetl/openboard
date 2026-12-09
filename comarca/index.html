@@ -1885,6 +1885,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     render();
     afterChange();
   }
+  function canUndoHere() { return ui.undo.length > 0 && !isGuest() && mode() !== 'online' && !ui.viewOnly; }
   function undo() {
     if (!ui.undo.length || isGuest() || mode() === 'online') return;
     const e = ui.undo.pop();
@@ -2357,10 +2358,15 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     openDialog('steal', '<h2 id="dlgTitle">¿A quién le robas?</h2><p class="muted">Robas una carta al azar.</p><div class="choices">' + vs.map((a, i) => {
       const p = st.players[a.from];
       const n = p.hand ? total(p.hand) : p.handCount;
-      if (veiled(st, a.from, me)) return optBtn('data-from="' + a.from + '"', LETTERS[p.color], p.name);
-      return optBtn('data-from="' + a.from + '"', LETTERS[p.color], p.name, ' ' + cardBacks(n) + ' <small>' + n + ' carta' + (n === 1 ? '' : 's') + '</small>');
-    }).join('') + '</div>', (d) => {
+      const at = 'data-from="' + a.from + '"' + (vs.length === 1 ? ' class="primary"' : '');
+      if (veiled(st, a.from, me)) return optBtn(at, LETTERS[p.color], p.name);
+      return optBtn(at, LETTERS[p.color], p.name, ' ' + cardBacks(n) + ' <small>' + n + ' carta' + (n === 1 ? '' : 's') + '</small>');
+    }).join('') + '</div>' +
+      // Mientras no se robe, mover a los bandoleros se puede deshacer (solo sin conexión: en línea no hay deshacer).
+      (canUndoHere() ? '<div class="row">' + optBtn('id="stUndo"', 'Z', '↶ Mover de nuevo a ' + W.robber) + '</div>' : ''), (d) => {
       const keys = {};
+      const ub = $('#stUndo', d);
+      if (ub) { ub.onclick = () => { closeDialog(true); undo(); }; keys.z = () => ub.click(); }
       $$('[data-from]', d).forEach((b) => {
         b.onclick = () => { closeDialog(true); doAction({ type: 'steal', from: +b.dataset.from }); };
         keys[LETTERS[st.players[+b.dataset.from].color].toLowerCase()] = () => b.click();
