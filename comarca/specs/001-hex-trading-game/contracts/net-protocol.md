@@ -20,6 +20,7 @@ Todos son objetos JSON con `{ t, proto: 1, ... }`. Tamaño máximo aceptado: 64 
 | `hello` | `name` (1–20), `token` (16 a 32 caracteres `[A-Za-z0-9]`), `version` (versión del juego) | Si el `token` coincide con un puesto, se reconecta. Si no, ocupa un puesto libre en el lobby. Si la partida ya empezó y no hay puesto, entra como espectador. |
 | `intent` | `seq` (int, crece), `action` (Action del núcleo, **sin** `seat`) | El anfitrión pone `seat` = el puesto de quien envía (nunca lo toma del mensaje), valida con `validate` y aplica. Si es inválida, contesta `reject`. |
 | `ping` | — | Mantiene `lastSeen`. |
+| `chat` | `text` (1–200 caracteres; se quitan los de control y se juntan los espacios) | El anfitrión lo reparte a toda la sala como `chat` con el nombre del puesto de quien lo mandó (nunca lo toma del mensaje). Máximo 5 mensajes cada 10 s por conexión; lo demás se descarta. |
 | `bye` | — | Marca desconectado. A mitad de partida, un bot sigue por ese puesto y el puesto queda libre para quien entre. |
 
 ### Anfitrión → invitado
@@ -33,6 +34,7 @@ Todos son objetos JSON con `{ t, proto: 1, ... }`. Tamaño máximo aceptado: 64 
 | `presence` | `seats: [{connected, name}]` | |
 | `closed` | `reason` | El anfitrión cerró la sala. El invitado muestra un aviso y guarda la última vista en local. |
 | `error` | `code` | `proto`, `full`, `bad-message`. |
+| `chat` | `id` (int, crece), `from` (nombre del puesto, 1–20), `seat` (o `null` para espectador), `text` | A todos, también a quien lo mandó (así todos ven el mismo orden). Los del anfitrión salen con `seat: 0`. Una versión anterior lo ignora sin romperse. Los mensajes viven solo en memoria: no se guardan ni pasan por un servidor nuestro. |
 
 ## Validación en el anfitrión (cada mensaje)
 
@@ -67,6 +69,6 @@ Todos son objetos JSON con `{ t, proto: 1, ... }`. Tamaño máximo aceptado: 64 
 
 ## Seguridad
 
-- Nunca se ejecuta ni se interpreta como HTML nada de lo recibido. Los nombres se muestran con
-  `textContent`.
+- Nunca se ejecuta ni se interpreta como HTML nada de lo recibido. Los nombres y los mensajes del
+  chat se muestran con `textContent`.
 - Cada vista que recibe un invitado es la de **su** puesto. Las manos ajenas solo van como conteo.

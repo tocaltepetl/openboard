@@ -247,6 +247,20 @@ body.dlg-open #toasts, body.log-open #toasts { top: 8px; bottom: auto; }
 label.row { min-height: 44px; }
 input[type=checkbox] { width: 22px; height: 22px; }
 #logDrawer { position: fixed; left: 0; right: 0; bottom: 0; max-height: 60vh; background: var(--panel); border-top: 2px solid var(--line); z-index: 30; box-shadow: var(--shadow); padding-bottom: env(safe-area-inset-bottom); }
+/* Chat de la sala: en el lobby, en el panel lateral (escritorio) y en un panel desplegable (celular). */
+.chatbox { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.chatList { list-style: none; margin: 0; padding: 0 2px; overflow-y: auto; max-height: 30vh; display: flex; flex-direction: column; gap: 3px; font-size: .9rem; overflow-wrap: anywhere; }
+.chatList li b { margin-right: 4px; }
+.chatList li.mine b { color: var(--muted); }
+.chatList li.muted { font-style: italic; }
+.chatForm { flex-wrap: nowrap !important; gap: 6px; }
+.chatForm input { min-width: 0; min-height: 40px; }
+#chatBtn { position: relative; }
+#chatBtn .badge-n { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--bad); color: #fff; font-size: .7rem; line-height: 18px; font-weight: 800; }
+#chatDrawer { position: fixed; left: 0; right: 0; bottom: 0; max-height: 60vh; background: var(--panel); border-top: 2px solid var(--line); z-index: 30; box-shadow: var(--shadow); padding: 0 8px calc(8px + env(safe-area-inset-bottom)); }
+#chatDrawer header { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
+#sideChat { display: none; padding: 0 8px; border-top: 1px solid var(--line); }
+#sideChat h3 { margin: 6px 0 4px; }
 #logDrawer header { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px; }
 @media (min-width: 900px) {
   #main { grid-template-columns: minmax(0, 1fr) 360px; }
@@ -255,6 +269,8 @@ input[type=checkbox] { width: 22px; height: 22px; }
   #play { grid-template-rows: auto 1fr auto; }
   #players.mobile { display: none; }
   #logBtn { display: none; }
+  #chatBtn { display: none; }
+  body.net-chat #sideChat { display: block; }
   #hand { display: grid; grid-template-columns: 1fr 1.6fr; gap: 12px; align-items: center; }
   #handBtns { grid-template-columns: repeat(8, 1fr); }
 }
@@ -529,6 +545,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       <p id="lobbyInfo" class="muted"></p>
       <div id="lobbyBots" class="row" hidden><span>Agregar bot:</span><button type="button" id="botEasy">🤖 Fácil</button><button type="button" id="botNormal">🤖 Normal</button></div>
       <div class="row"><button id="btnStartNet" class="primary" hidden>Empezar partida</button><button id="btnLeaveNet">Salir</button></div>
+      <h3 style="margin-bottom:0">Chat</h3>
+      <div class="chatbox"><ol class="chatList" aria-live="polite" aria-label="Mensajes del chat"></ol><form class="chatForm row"><label class="sr" for="lobbyChatIn">Mensaje</label><input id="lobbyChatIn" class="chatIn grow" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="Escribe un mensaje…"><button type="submit">Enviar</button></form></div>
+      <p class="muted" style="margin:0"><small>Los mensajes van directo entre los navegadores de la sala y no se guardan.</small></p>
     </div>
     <p id="netInfo" class="muted" role="status"></p>
   </div>
@@ -539,6 +558,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   <div id="topbar">
     <button id="menuBtn" aria-label="Menú">☰</button>
     <div class="status" id="status" aria-live="polite"></div>
+    <button id="chatBtn" hidden aria-label="Chat de la sala">💬<span class="badge-n" hidden></span></button>
     <button id="logBtn" aria-label="Registro de la partida">📜</button>
   </div>
   <div id="main">
@@ -560,6 +580,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       <div id="playersSide" class="col" style="padding: 0 8px"></div>
       <div class="loghead"><h3 style="margin: 4px 0">Registro</h3><button type="button" class="logMode" aria-keyshortcuts="L" aria-label="Cambiar modo del registro"></button></div>
       <ol id="log" aria-live="polite" reversed></ol>
+      <div id="sideChat"><h3>Chat</h3><div class="chatbox"><ol class="chatList" aria-live="polite" aria-label="Mensajes del chat"></ol><form class="chatForm row"><label class="sr" for="sideChatIn">Mensaje</label><input id="sideChatIn" class="chatIn grow" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="Escribe un mensaje…"><button type="submit">Enviar</button></form></div></div>
     </aside>
   </div>
   <div id="hand">
@@ -573,6 +594,10 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   <div id="logDrawer" hidden role="dialog" aria-label="Registro">
     <header><b>Registro</b><button type="button" class="logMode" aria-keyshortcuts="L" aria-label="Cambiar modo del registro"></button><button id="logClose" aria-label="Cerrar registro">✕</button></header>
     <ol id="logMobile" reversed style="max-height: 50vh; overflow-y: auto"></ol>
+  </div>
+  <div id="chatDrawer" hidden role="dialog" aria-label="Chat de la sala">
+    <header><b>Chat</b><button type="button" id="chatClose" aria-label="Cerrar chat">✕</button></header>
+    <div class="chatbox"><ol class="chatList" aria-live="polite" aria-label="Mensajes del chat"></ol><form class="chatForm row"><label class="sr" for="drawerChatIn">Mensaje</label><input id="drawerChatIn" class="chatIn grow" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="Escribe un mensaje…"><button type="submit">Enviar</button></form></div>
   </div>
 </section>
 
@@ -1954,6 +1979,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
 
   // ------------------------------------------------------------ Dibujo general
   function render() {
+    syncChat();
     const st = S();
     if (!st || ui.screen !== 'play') return;
     const me = meSeat();
@@ -3451,7 +3477,15 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       code, started: false, rev: 0, lastSent: 0, sendTimer: null, closed: false,
       seats: [{ name: opts.name, token: null, peer: null, connected: true, lastSeen: Date.now(), host: true, awaySince: 0 }],
       peerSeat: new Map(), spectators: new Set(), onLobby: opts.onLobby || (() => {}),
+      specNames: new Map(), chatId: 0, chatTimes: new Map(),
     };
+    // Chat: el anfitrión reparte cada mensaje con el nombre del puesto de quien lo mandó.
+    function chatOut(from, seat, text) {
+      const m = { t: 'chat', id: ++h.chatId, from, seat, text };
+      net.emit(msg(m));
+      onChat(m, seat === 0 && from === h.seats[0].name);
+    }
+    h.say = (text) => { const t = C.cleanChat(text); if (t) chatOut(h.seats[0].name, 0, t); };
     const send = (peer, m) => net.sendTo(peer, msg(m));
     const publicPlayers = () => h.seats.map((s, i) => ({ name: s.name, connected: s.connected, bot: botSeat(i) }));
     // ¿Lo juega un bot? Antes de empezar, los bots de la sala; después, lo que diga la partida.
@@ -3537,7 +3571,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
           if (h.started) { net.sendTo(from, stateFor(seat)); presence(); render(); }
           else h.lobby();
         } else {
-          h.peerSeat.set(from, null); h.spectators.add(from);
+          h.peerSeat.set(from, null); h.spectators.add(from); h.specNames.set(from, m.name);
           send(from, { t: 'welcome', seat: null, room: code, players: publicPlayers().map((p) => ({ name: p.name })) });
           net.sendTo(from, stateFor(null));
         }
@@ -3556,6 +3590,16 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
           presence(); render();
         }
         h.spectators.delete(from); return;
+      }
+      if (m.t === 'chat') {
+        if (m.from !== undefined) return; // solo el anfitrión pone el remitente
+        // Límite: 5 mensajes cada 10 s por conexión; lo demás se descarta.
+        const now = Date.now(), ts = (h.chatTimes.get(from) || []).filter((x) => now - x < T(10000));
+        if (ts.length >= 5) return;
+        ts.push(now); h.chatTimes.set(from, ts);
+        const name = known !== null ? h.seats[known].name : (h.specNames.get(from) || 'Espectador');
+        chatOut(name, known, m.text);
+        return;
       }
       if (m.t === 'intent') {
         if (known === null || !h.started) { send(from, { t: 'reject', seq: m.seq, code: 'not-your-turn' }); return; }
@@ -3629,7 +3673,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       const r = C.parseNetMessage(data);
       if (!r.ok) return;
       const m = r.msg;
-      if (!['welcome', 'lobby', 'state', 'reject', 'presence', 'closed', 'error'].includes(m.t)) return;
+      if (!['welcome', 'lobby', 'state', 'reject', 'presence', 'closed', 'error', 'chat'].includes(m.t)) return;
       if (!g.hostId && m.t !== 'welcome' && m.t !== 'error') return;
       g.lastHost = Date.now();
       if (g.lost) { g.lost = false; opts.onBack && opts.onBack(); }
@@ -3641,6 +3685,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         case 'presence': g.presence = m.seats; opts.onPresence && opts.onPresence(m.seats); break;
         case 'closed': g.closed = true; stop(); opts.onClosed && opts.onClosed(m.reason); break;
         case 'error': opts.onError && opts.onError(m.code); break;
+        case 'chat': if (m.from !== undefined) opts.onChat && opts.onChat(m); break;
       }
     });
     hello();
@@ -3655,6 +3700,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     g.leave = () => { if (!g.closed) toHost({ t: 'bye' }); g.closed = true; stop(); setTimeout(() => net.leave(), 200); };
     g.stop = stop;
     g.rejoin = hello;
+    g.say = (text) => toHost({ t: 'chat', text });
     return g;
   }
 
@@ -3673,6 +3719,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function netName() { const n = $('#netName').value.trim().slice(0, 20); return n || null; }
   function renderLobby(players, isHost) {
     $('#onlineStart').hidden = true;
+    syncChat();
     $('#lobby').hidden = false;
     $('#lobbyList').innerHTML = players.map((p, i) => '<li class="row" style="gap:6px">' + LETTERS[i] + ' · ' + esc(p.name) + (i === 0 ? ' (anfitrión)' : '') +
       (p.bot ? ' <small class="muted">🤖 bot' + (isHost && ui.host.seats[i] ? ' ' + (ui.host.seats[i].level === 'easy' ? 'fácil' : 'normal') : '') + '</small>' + (isHost ? '<button type="button" data-unbot="' + i + '" aria-label="Quitar a ' + esc(p.name) + '">Quitar</button>' : '') : '') +
@@ -3682,6 +3729,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     $('#lobbyShare').hidden = !isHost;
     $('#btnStartNet').hidden = !isHost;
     $('#btnStartNet').disabled = players.length < 3;
+    if (!ui.chat.length) renderChat();
     $('#lobbyInfo').textContent = isHost ? (players.length < 3 ? 'Comparte el enlace o el código, o agrega bots. Hacen falta de 3 a 4 jugadores.' : 'Listos para empezar.') : 'Esperando a que el anfitrión empiece.';
   }
   $('#btnHost').onclick = async () => {
@@ -3732,6 +3780,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       },
       onReject: (code) => { ui.guestPending = 0; ui.guestQueue = []; toast(errText(code), 'err'); },
       onPresence: () => render(),
+      onChat: (m) => onChat(m, m.seat !== null ? m.seat === ui.guest.seat : ui.guest.seat === null && m.from === name),
       onError: (code) => { toast(errText(code), 'err'); },
       onLost: () => { toast('Se perdió la conexión con el anfitrión. Reintentando…', 'err'); saveCopy(); },
       onBack: () => toast('Conexión recuperada.'),
@@ -3745,6 +3794,71 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     });
   };
   $('#btnLeaveNet').onclick = () => { leaveNet(); $('#lobby').hidden = true; $('#onlineStart').hidden = false; };
+  // ------------------------------------------------------------ Chat de la sala
+  // Solo en memoria: no se guarda en el navegador ni viaja por ningún servidor nuestro.
+  ui.chat = []; ui.chatUnread = 0;
+  const chatVisible = () => !!($$('.chatList').find((l) => l.offsetParent !== null));
+  function onChat(m, mine) {
+    ui.chat.push({ from: m.from, seat: m.seat, text: m.text, mine: !!mine });
+    if (ui.chat.length > 150) ui.chat.shift();
+    renderChat();
+    if (!mine && !chatVisible()) {
+      ui.chatUnread++; syncChat();
+      toast('💬 ' + m.from + ': ' + m.text);
+    }
+  }
+  function renderChat() {
+    $$('.chatList').forEach((ol) => {
+      const atEnd = ol.scrollHeight - ol.scrollTop - ol.clientHeight < 24;
+      ol.textContent = '';
+      if (!ui.chat.length) {
+        const li = document.createElement('li'); li.className = 'muted'; li.textContent = 'Aún no hay mensajes.'; ol.appendChild(li);
+      }
+      ui.chat.forEach((c) => {
+        const li = document.createElement('li');
+        if (c.mine) li.className = 'mine';
+        const b = document.createElement('b');
+        b.textContent = (c.seat !== null && c.seat !== undefined ? LETTERS[(S() && S().players[c.seat] ? S().players[c.seat].color : c.seat)] + ' · ' : '') + c.from + (c.seat === null ? ' (espectador)' : '') + ':';
+        li.appendChild(b); li.appendChild(document.createTextNode(c.text));
+        ol.appendChild(li);
+      });
+      if (atEnd || ui.chat.length && ui.chat[ui.chat.length - 1].mine) ol.scrollTop = ol.scrollHeight;
+    });
+  }
+  // Muestra el chat solo en partidas en línea (anfitrión o invitado) y pone al día el contador.
+  function syncChat() {
+    const on = !!(ui.host || ui.guest);
+    document.body.classList.toggle('net-chat', on);
+    $('#chatBtn').hidden = !on;
+    if (chatVisible()) ui.chatUnread = 0;
+    const n = $('#chatBtn .badge-n');
+    n.hidden = !ui.chatUnread; n.textContent = ui.chatUnread > 9 ? '9+' : String(ui.chatUnread);
+    $('#chatBtn').setAttribute('aria-label', 'Chat de la sala' + (ui.chatUnread ? ', ' + ui.chatUnread + ' sin leer' : ''));
+  }
+  let chatEsc = null, chatSent = [];
+  function chatOpen(on) {
+    $('#chatDrawer').hidden = !on; document.body.classList.toggle('log-open', on || !$('#logDrawer').hidden);
+    if (chatEsc) { chatEsc(); chatEsc = null; }
+    if (on) { chatEsc = OB.pushEsc(() => { chatEsc = null; chatOpen(false); }); renderChat(); $('#drawerChatIn').focus(); }
+    syncChat();
+  }
+  $('#chatBtn').onclick = () => chatOpen($('#chatDrawer').hidden);
+  $('#chatClose').onclick = () => chatOpen(false);
+  $$('.chatForm').forEach((f) => {
+    f.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const input = f.querySelector('input');
+      const text = C.cleanChat(input.value);
+      if (!text || !(ui.host || ui.guest)) return;
+      const now = Date.now();
+      chatSent = chatSent.filter((x) => now - x < 10000);
+      if (chatSent.length >= 5) { toast('Espera un momento antes de mandar otro mensaje.', 'err'); return; }
+      chatSent.push(now);
+      if (ui.host) ui.host.say(text);
+      else ui.guest.say(text); // aparece cuando el anfitrión lo reparte (así todos ven lo mismo)
+      input.value = '';
+    });
+  });
   function saveCopy() {
     if (!ui.guestView || HUMO) return;
     store.set(KEYS.copy, C.encodeCopy(ui.guestView, ui.netCode || 'XXXX'));
@@ -3753,6 +3867,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     if (ui.guest) { ui.guest.leave(); ui.guest = null; ui.guestView = null; }
     if (ui.host) { ui.host.leave(); ui.host = null; }
     setRoomParam(null);
+    ui.chat = []; ui.chatUnread = 0; renderChat(); chatOpen(false); syncChat();
     $('#lobby').hidden = true; $('#onlineStart').hidden = false; $('#netInfo').textContent = '';
   }
   async function reopenRoom() {

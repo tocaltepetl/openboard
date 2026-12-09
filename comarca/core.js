@@ -288,6 +288,14 @@
     }
 
     // ------------------------------------------------------------------ Partida
+    // Texto de chat: sin caracteres de control, espacios juntos, de 1 a CHAT_MAX caracteres.
+    const CHAT_MAX = 200;
+    function cleanChat(t) {
+      if (typeof t !== 'string') return null;
+      const s = t.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (s.length < 1) return null;
+      return Array.from(s).slice(0, CHAT_MAX).join('');
+    }
     function cleanName(n) {
       if (typeof n !== 'string') return null;
       const s = n.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim();
@@ -1773,6 +1781,16 @@
             return ok({ t: 'intent', proto: PROTO, seq: m.seq, action: clone(a) });
           }
           case 'ping': case 'bye': return ok({ t: m.t, proto: PROTO });
+          // Chat. Del invitado: solo { text }. Del anfitrión: { id, from, seat, text }; el nombre lo pone
+          // el anfitrión según el puesto de quien lo mandó, nunca lo toma del mensaje.
+          case 'chat': {
+            const text = cleanChat(m.text);
+            if (!text) return bad;
+            if (m.from === undefined) return ok({ t: 'chat', proto: PROTO, text });
+            const from = cleanName(m.from);
+            if (!from || !isInt(m.id) || m.id < 0 || !seatOrNull(m.seat)) return bad;
+            return ok({ t: 'chat', proto: PROTO, id: m.id, from, seat: m.seat, text });
+          }
           case 'welcome': {
             if (!seatOrNull(m.seat) || typeof m.room !== 'string' || !ROOM_RE.test(m.room) || !Array.isArray(m.players) || m.players.length > 4) return bad;
             return ok({ t: 'welcome', proto: PROTO, seat: m.seat, room: m.room, players: m.players.map((p) => ({ name: (isObj(p) && cleanName(p.name)) || '?' })) });
@@ -1816,7 +1834,7 @@
       AI_STYLE_IDS, aiSeed, aiStyle, aiDecide, aiRespondTrade,
       migrate, encodeUrl, decodeUrl, encodeSave, decodeSave, saveFromGame,
       encodePrefs, decodePrefs, encodeBoardFile, decodeBoardFile, encodeBoardLibrary, decodeBoardLibrary,
-      encodeCopy, decodeCopy, parseNetMessage,
+      encodeCopy, decodeCopy, parseNetMessage, cleanChat, CHAT_MAX,
     };
   }
   const api = ComarcaCoreFactory();
