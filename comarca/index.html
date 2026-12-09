@@ -2751,8 +2751,11 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       return k.length ? { seat: k[0], kind: 'decide' } : null;
     }
     if (g.phase === 'main' && g.offer) {
-      const k = Object.keys(g.offer.responses).map(Number).filter((i) => isAi(i) && g.offer.responses[i] === 'pending');
+      const pend = Object.keys(g.offer.responses).map(Number).filter((i) => g.offer.responses[i] === 'pending');
+      const k = pend.filter(isAi);
       if (k.length) return { seat: k[0], kind: 'respond' };
+      // Una persona aún no contesta: el bot que ofreció la espera.
+      if (pend.length && isAi(g.offer.from)) return null;
     }
     return isAi(g.current) ? { seat: g.current, kind: 'decide' } : null;
   }

@@ -1096,6 +1096,11 @@
         const k = Object.keys(s.pendingDiscard).map(Number).sort((a, b) => a - b);
         return k.length ? k[0] : s.current;
       }
+      // Con una oferta abierta, primero contestan los que faltan.
+      if (s.phase === 'main' && s.offer) {
+        const k = Object.keys(s.offer.responses).map(Number).filter((i) => s.offer.responses[i] === 'pending').sort((a, b) => a - b);
+        if (k.length) return k[0];
+      }
       return s.current;
     }
     // ¿Esta acción revela información (vacía deshacer)?
@@ -1446,11 +1451,57 @@
           }
           return of('roll')[0];
         }
-        case 'main': return aiMain(s, seat, level, legal, rng, of, strip, p, st, temp);
+        case 'main':
+          // Le toca contestar una oferta ajena.
+          if (seat !== s.current) {
+            if (s.offer && s.offer.responses[seat] === 'pending') return { type: 'respondTrade', seat, offerId: s.offer.id, answer: aiRespondTrade(s, seat, level, s.offer) };
+            return null;
+          }
+          return aiMain(s, seat, level, legal, rng, of, strip, p, st, temp);
         default: return legal[0];
       }
     }
+    // Faltante para el objetivo: cuántas cartas le faltan en total.
+    const deficit = (need, h) => RESOURCES.reduce((a, r) => a + Math.max(0, need[r] - (h[r] || 0)), 0);
+    const handAfter = (h, give, get) => { const o = Object.assign({}, h); for (const r in give) o[r] -= give[r]; for (const r in get) o[r] = (o[r] || 0) + get[r]; return o; };
+    // Su propia oferta ya contestada por todos: cambia con quien más le acerque al objetivo, o la retira.
+    function aiCloseOffer(s, seat, level, p, st) {
+      const o = s.offer;
+      const need = goalNeed(chooseGoal(s, seat, level, st));
+      let best = null, bestGain = 0;
+      for (const k in o.responses) {
+        const r = o.responses[k];
+        const t = r === 'accept' ? { give: o.give, get: o.get } : (isObj(r) && r.counter ? r.counter : null);
+        if (!t || !hasRes(p, t.give)) continue;
+        const gain = deficit(need, p.hand) - deficit(need, handAfter(p.hand, t.give, t.get));
+        // Lo que aceptan tal cual se cierra; una contraoferta, solo si acerca y no pide más de una carta extra.
+        const ok = r === 'accept' ? gain >= 0 : gain > 0 && sumRes(t.give) <= sumRes(t.get) + 1;
+        if (ok && (best === null || gain > bestGain)) { best = Number(k); bestGain = gain; }
+      }
+      return best !== null ? { type: 'confirmTrade', seat, offerId: o.id, with: best } : { type: 'cancelTrade', seat, offerId: o.id };
+    }
+    // Ofrecer a la mesa: una vez por turno, cuando le faltan 1 o 2 cartas para el objetivo y le
+    // sobra algo que no necesita (1 por 1).
+    function aiOffer(s, seat, goal, p) {
+      if (!goal || !p.hand) return null;
+      for (let i = s.log.length - 1; i >= 0; i--) {
+        const e = s.log[i];
+        if (e.kind === 'turn') break;
+        if (e.kind === 'offer' && e.seat === seat) return null;
+      }
+      const need = goalNeed(goal);
+      const lack = RESOURCES.filter((r) => p.hand[r] < need[r]).sort((a, b) => (need[b] - p.hand[b]) - (need[a] - p.hand[a]));
+      const d = deficit(need, p.hand);
+      if (!lack.length || d !== 1) return null; // solo cuando le falta una carta: así no llena la mesa de ofertas
+      const spare = RESOURCES.filter((r) => p.hand[r] > need[r]).sort((a, b) => (p.hand[b] - need[b]) - (p.hand[a] - need[a]));
+      if (!spare.length) return null;
+      return { type: 'offerTrade', seat, to: 'all', give: { [spare[0]]: 1 }, get: { [lack[0]]: 1 } };
+    }
     function aiMain(s, seat, level, legal, rng, of, strip, p, st, temp) {
+      if (s.offer && s.offer.from === seat) {
+        if (Object.keys(s.offer.responses).some((k) => s.offer.responses[k] === 'pending')) return null; // espera respuestas
+        return aiCloseOffer(s, seat, level, p, st);
+      }
       const cities = of('buildCity'), setts = of('buildSettlement');
       if (cities.length) return softPick(cities, (a) => vertexValue(s, a.vertex, seat, 'easy', st), temp, rng);
       if (setts.length) return softPick(setts, (a) => vertexValue(s, a.vertex, seat, level, st), temp, rng);
@@ -1490,6 +1541,9 @@
       // Cambio con el banco hacia el objetivo.
       const tr = bestTradeFor(s, seat, goal, legal);
       if (tr) return tr;
+      // Si el banco no alcanza, pregunta a los demás.
+      const off = aiOffer(s, seat, goal, p);
+      if (off) return off;
       const roads = of('buildRoad');
       // La exploradora alarga su red sin esperar a quedarse sin sitios, mientras no tenga el título
       // y le quede madera y ladrillo para el poblado.

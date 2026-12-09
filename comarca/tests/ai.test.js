@@ -126,3 +126,29 @@ test('los estilos se notan: la guerrera juega más guardias y la exploradora hac
   assert.ok(tally.warrior.knights > others('warrior', 'knights'), JSON.stringify(tally));
   assert.ok(tally.explorer.roads > others('explorer', 'roads'), JSON.stringify(tally));
 });
+
+test('los bots ofrecen cambios a la mesa, una vez por turno, y cierran o retiran su oferta', () => {
+  let offers = 0, trades = 0;
+  for (const sd of seeds(12, 'ofertas')) {
+    const r = simulate(sd, 3, 'normal');
+    assert.equal(r.error, undefined, sd + ' ' + r.error);
+    assert.equal(r.state.phase, 'ended', sd);
+    const ps = r.state.players.map((p) => ({ name: p.name, color: p.color, kind: p.kind, aiLevel: p.aiLevel }));
+    let s = C.newGame({ seed: sd, players: ps, mode: 'ai' });
+    const perTurn = new Map();
+    for (const a of r.actions) {
+      if (a.type === 'offerTrade') {
+        offers++;
+        const key = s.turn + ':' + a.seat;
+        assert.ok(!perTurn.has(key), 'dos ofertas en un turno');
+        perTurn.set(key, 1);
+        assert.equal(a.to, 'all');
+      }
+      if (a.type === 'confirmTrade') trades++;
+      if (a.type === 'endTurn') assert.equal(s.offer, null, 'termina el turno con la oferta abierta');
+      s = C.apply(s, a).state;
+    }
+  }
+  assert.ok(offers > 20, 'pocas ofertas: ' + offers);
+  assert.ok(trades > 5, 'pocos cambios: ' + trades);
+});
