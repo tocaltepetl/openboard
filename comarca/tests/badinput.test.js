@@ -161,3 +161,32 @@ test('apply con basura no lanza', () => {
     assert.equal(r.ok, false, JSON.stringify(a));
   }
 });
+
+test('chat: el invitado solo manda texto; el anfitrión pone remitente y puesto', () => {
+  const p = (m) => C.parseNetMessage(Object.assign({ proto: 1, t: 'chat' }, m));
+  // Del invitado.
+  assert.deepEqual(p({ text: '  hola \n  a todos ' }).msg, { t: 'chat', proto: 1, text: 'hola a todos' });
+  assert.equal(p({ text: '   ' }).ok, false);
+  assert.equal(p({ text: 42 }).ok, false);
+  assert.equal(p({}).ok, false);
+  assert.equal(p({ text: 'x'.repeat(500) }).msg.text.length, C.CHAT_MAX);
+  assert.equal(p({ text: '<b>hola</b>' }).msg.text, '<b>hola</b>'); // se muestra como texto, no como HTML
+  // Del anfitrión.
+  assert.deepEqual(p({ id: 3, from: 'Ana', seat: 1, text: 'va' }).msg, { t: 'chat', proto: 1, id: 3, from: 'Ana', seat: 1, text: 'va' });
+  assert.equal(p({ id: 3, from: 'Ana', seat: null, text: 'va' }).ok, true);
+  assert.equal(p({ id: 3, from: 'Ana', seat: 7, text: 'va' }).ok, false);
+  assert.equal(p({ id: -1, from: 'Ana', seat: 1, text: 'va' }).ok, false);
+  assert.equal(p({ id: 3, from: '', seat: 1, text: 'va' }).ok, false);
+  assert.equal(p({ id: 3, from: 'x'.repeat(30), seat: 1, text: 'va' }).ok, false);
+});
+
+test('hello y lobby: la letra y el color son preferencias opcionales y se limpian', () => {
+  const p = (m) => C.parseNetMessage(Object.assign({ proto: 1 }, m));
+  const tok = 'abcdefghijklmnop';
+  assert.equal(p({ t: 'hello', name: 'Ana', token: tok, letter: 'x', color: 2 }).msg.letter, 'X');
+  assert.equal(p({ t: 'hello', name: 'Ana', token: tok, letter: 'x', color: 2 }).msg.color, 2);
+  const m = p({ t: 'hello', name: 'Ana', token: tok, letter: '<>', color: 9 }).msg;
+  assert.equal(m.letter, undefined); assert.equal(m.color, undefined);
+  const l = p({ t: 'lobby', players: [{ name: 'Ana', letter: 'q', color: 1 }, { name: 'Beto', letter: '!!', color: 'x' }] }).msg.players;
+  assert.deepEqual([l[0].letter, l[0].color, l[1].letter, l[1].color], ['Q', 1, null, null]);
+});

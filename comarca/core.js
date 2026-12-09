@@ -288,6 +288,20 @@
     }
 
     // ------------------------------------------------------------------ Partida
+    // Texto de chat: sin caracteres de control, espacios juntos, de 1 a CHAT_MAX caracteres.
+    const CHAT_MAX = 200;
+    function cleanChat(t) {
+      if (typeof t !== 'string') return null;
+      const s = t.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (s.length < 1) return null;
+      return Array.from(s).slice(0, CHAT_MAX).join('');
+    }
+    // Letra de un jugador: un solo carácter, letra o número, en mayúscula (opcional; sin ella se usa A–D por color).
+    function cleanLetter(x) {
+      if (typeof x !== 'string') return null;
+      const ch = Array.from(x.trim().toLocaleUpperCase('es'));
+      return ch.length === 1 && /^[\p{L}\p{N}]$/u.test(ch[0]) ? ch[0] : null;
+    }
     function cleanName(n) {
       if (typeof n !== 'string') return null;
       const s = n.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim();
@@ -301,13 +315,19 @@
       const mode = cfg.mode === undefined ? 'local' : cfg.mode;
       if (['local', 'ai', 'online'].indexOf(mode) < 0) throw CoreError('bad-action', 'modo');
       if (!Array.isArray(cfg.players) || cfg.players.length < 3 || cfg.players.length > 4) throw CoreError('bad-action', 'jugadores');
-      const colors = new Set();
+      const colors = new Set(), letters = new Set();
       const players = cfg.players.map((p) => {
         if (!isObj(p)) throw CoreError('bad-action', 'jugador');
         const name = cleanName(p.name);
         if (!name) throw CoreError('bad-action', 'nombre');
         if (!isInt(p.color) || p.color < 0 || p.color > 3 || colors.has(p.color)) throw CoreError('bad-action', 'color');
         colors.add(p.color);
+        let letter = null;
+        if (p.letter !== undefined && p.letter !== null) {
+          letter = cleanLetter(p.letter);
+          if (!letter || letters.has(letter)) throw CoreError('bad-action', 'letra');
+          letters.add(letter);
+        }
         const kind = p.kind === undefined ? 'human' : p.kind;
         if (['human', 'ai', 'remote'].indexOf(kind) < 0) throw CoreError('bad-action', 'tipo');
         let aiLevel = null;
@@ -315,13 +335,15 @@
           aiLevel = p.aiLevel === undefined || p.aiLevel === null ? 'normal' : p.aiLevel;
           if (aiLevel !== 'easy' && aiLevel !== 'normal') throw CoreError('bad-action', 'nivel');
         } else if (p.aiLevel !== undefined && p.aiLevel !== null) throw CoreError('bad-action', 'nivel');
-        return {
+        const out = {
           name, color: p.color, kind, aiLevel,
           hand: emptyRes(), cards: emptyCards(), newCards: emptyCards(),
           played: { knight: 0, roads: 0, plenty: 0, monopoly: 0 },
           pieces: { roads: PIECES.roads, settlements: PIECES.settlements, cities: PIECES.cities },
           ports: [],
         };
+        if (letter) out.letter = letter; // solo si se eligió: así las partidas de antes quedan idénticas
+        return out;
       });
       let board;
       if (cfg.board !== undefined && cfg.board !== null) {
@@ -622,10 +644,10 @@
       run(s, a, ev) {
         s.robber = a.tile;
         ev.push(['robber', { tile: a.tile }]);
+        // Aun con una sola víctima se pasa a «steal»: así mover a los bandoleros se puede deshacer
+        // antes de robar (el robo revela una carta y ya no se deshace).
         const vs = victims(s, a.seat, a.tile);
-        if (vs.length === 0) s.phase = backPhase(s);
-        else if (vs.length === 1) doSteal(s, a.seat, vs[0], ev);
-        else s.phase = 'steal';
+        s.phase = vs.length ? 'steal' : backPhase(s);
       },
     };
     function doSteal(s, seat, from, ev) {
@@ -1074,6 +1096,11 @@
         const k = Object.keys(s.pendingDiscard).map(Number).sort((a, b) => a - b);
         return k.length ? k[0] : s.current;
       }
+      // Con una oferta abierta, primero contestan los que faltan.
+      if (s.phase === 'main' && s.offer) {
+        const k = Object.keys(s.offer.responses).map(Number).filter((i) => s.offer.responses[i] === 'pending').sort((a, b) => a - b);
+        if (k.length) return k[0];
+      }
       return s.current;
     }
     // ¿Esta acción revela información (vacía deshacer)?
@@ -1424,11 +1451,57 @@
           }
           return of('roll')[0];
         }
-        case 'main': return aiMain(s, seat, level, legal, rng, of, strip, p, st, temp);
+        case 'main':
+          // Le toca contestar una oferta ajena.
+          if (seat !== s.current) {
+            if (s.offer && s.offer.responses[seat] === 'pending') return { type: 'respondTrade', seat, offerId: s.offer.id, answer: aiRespondTrade(s, seat, level, s.offer) };
+            return null;
+          }
+          return aiMain(s, seat, level, legal, rng, of, strip, p, st, temp);
         default: return legal[0];
       }
     }
+    // Faltante para el objetivo: cuántas cartas le faltan en total.
+    const deficit = (need, h) => RESOURCES.reduce((a, r) => a + Math.max(0, need[r] - (h[r] || 0)), 0);
+    const handAfter = (h, give, get) => { const o = Object.assign({}, h); for (const r in give) o[r] -= give[r]; for (const r in get) o[r] = (o[r] || 0) + get[r]; return o; };
+    // Su propia oferta ya contestada por todos: cambia con quien más le acerque al objetivo, o la retira.
+    function aiCloseOffer(s, seat, level, p, st) {
+      const o = s.offer;
+      const need = goalNeed(chooseGoal(s, seat, level, st));
+      let best = null, bestGain = 0;
+      for (const k in o.responses) {
+        const r = o.responses[k];
+        const t = r === 'accept' ? { give: o.give, get: o.get } : (isObj(r) && r.counter ? r.counter : null);
+        if (!t || !hasRes(p, t.give)) continue;
+        const gain = deficit(need, p.hand) - deficit(need, handAfter(p.hand, t.give, t.get));
+        // Lo que aceptan tal cual se cierra; una contraoferta, solo si acerca y no pide más de una carta extra.
+        const ok = r === 'accept' ? gain >= 0 : gain > 0 && sumRes(t.give) <= sumRes(t.get) + 1;
+        if (ok && (best === null || gain > bestGain)) { best = Number(k); bestGain = gain; }
+      }
+      return best !== null ? { type: 'confirmTrade', seat, offerId: o.id, with: best } : { type: 'cancelTrade', seat, offerId: o.id };
+    }
+    // Ofrecer a la mesa: una vez por turno, cuando le faltan 1 o 2 cartas para el objetivo y le
+    // sobra algo que no necesita (1 por 1).
+    function aiOffer(s, seat, goal, p) {
+      if (!goal || !p.hand) return null;
+      for (let i = s.log.length - 1; i >= 0; i--) {
+        const e = s.log[i];
+        if (e.kind === 'turn') break;
+        if (e.kind === 'offer' && e.seat === seat) return null;
+      }
+      const need = goalNeed(goal);
+      const lack = RESOURCES.filter((r) => p.hand[r] < need[r]).sort((a, b) => (need[b] - p.hand[b]) - (need[a] - p.hand[a]));
+      const d = deficit(need, p.hand);
+      if (!lack.length || d !== 1) return null; // solo cuando le falta una carta: así no llena la mesa de ofertas
+      const spare = RESOURCES.filter((r) => p.hand[r] > need[r]).sort((a, b) => (p.hand[b] - need[b]) - (p.hand[a] - need[a]));
+      if (!spare.length) return null;
+      return { type: 'offerTrade', seat, to: 'all', give: { [spare[0]]: 1 }, get: { [lack[0]]: 1 } };
+    }
     function aiMain(s, seat, level, legal, rng, of, strip, p, st, temp) {
+      if (s.offer && s.offer.from === seat) {
+        if (Object.keys(s.offer.responses).some((k) => s.offer.responses[k] === 'pending')) return null; // espera respuestas
+        return aiCloseOffer(s, seat, level, p, st);
+      }
       const cities = of('buildCity'), setts = of('buildSettlement');
       if (cities.length) return softPick(cities, (a) => vertexValue(s, a.vertex, seat, 'easy', st), temp, rng);
       if (setts.length) return softPick(setts, (a) => vertexValue(s, a.vertex, seat, level, st), temp, rng);
@@ -1468,6 +1541,9 @@
       // Cambio con el banco hacia el objetivo.
       const tr = bestTradeFor(s, seat, goal, legal);
       if (tr) return tr;
+      // Si el banco no alcanza, pregunta a los demás.
+      const off = aiOffer(s, seat, goal, p);
+      if (off) return off;
       const roads = of('buildRoad');
       // La exploradora alarga su red sin esperar a quedarse sin sitios, mientras no tenga el título
       // y le quede madera y ladrillo para el poblado.
@@ -1560,7 +1636,7 @@
     function encodeSave(o) {
       const out = {
         format: 'comarca-partida', v: FORMAT_VERSION, seed: o.seed,
-        config: { mode: o.config.mode, players: o.config.players.map((p) => ({ name: p.name, color: p.color, kind: p.kind, aiLevel: p.aiLevel === undefined ? null : p.aiLevel })) },
+        config: { mode: o.config.mode, players: o.config.players.map((p) => Object.assign({ name: p.name, color: p.color, kind: p.kind, aiLevel: p.aiLevel === undefined ? null : p.aiLevel }, p.letter ? { letter: p.letter } : {})) },
         board: o.board || null,
         actions: o.actions || [],
       };
@@ -1594,15 +1670,32 @@
         try {
           state = newGame({ seed: o.seed, mode: o.config.mode, players: o.config.players, board: o.board || null });
         } catch (e) { return { ok: false, error: 'bad-shape' }; }
-        const warnings = [];
+        const warnings = [], actions = [];
         for (let k = 0; k < o.actions.length; k++) {
-          const r = apply(state, o.actions[k]);
+          let r = apply(state, o.actions[k]);
+          // Guardados de antes: con víctima única el robo era automático. Se agrega el robo implícito.
+          if (!r.ok && state.phase === 'steal' && o.actions[k] && o.actions[k].type !== 'steal') {
+            const vs = victims(state, state.current, state.robber);
+            const implied = vs.length === 1 && apply(state, { type: 'steal', seat: state.current, from: vs[0] });
+            if (implied && implied.ok) {
+              const r2 = apply(implied.state, o.actions[k]);
+              if (r2.ok) { actions.push({ type: 'steal', seat: state.current, from: vs[0] }); state = implied.state; r = r2; }
+            }
+          }
           if (!r.ok) { warnings.push('acciones-invalidas', k); break; }
+          actions.push(o.actions[k]);
           state = r.state;
         }
+        // Guardado de antes justo después de mover a los bandoleros sobre una víctima única.
+        if (!warnings.length && state.phase === 'steal' && isObj(o.snapshot) && o.snapshot.phase !== 'steal') {
+          const vs = victims(state, state.current, state.robber);
+          const imp = vs.length === 1 && { type: 'steal', seat: state.current, from: vs[0] };
+          const r = imp && apply(state, imp);
+          if (r && r.ok) { actions.push(imp); state = r.state; }
+        }
         const save = {
-          seed: o.seed, config: { mode: state.config.mode, players: state.players.map((p) => ({ name: p.name, color: p.color, kind: p.kind, aiLevel: p.aiLevel })) },
-          board: o.board || null, actions: warnings.length ? o.actions.slice(0, warnings[1]) : o.actions.slice(),
+          seed: o.seed, config: { mode: state.config.mode, players: state.players.map((p) => Object.assign({ name: p.name, color: p.color, kind: p.kind, aiLevel: p.aiLevel }, p.letter ? { letter: p.letter } : {})) },
+          board: o.board || null, actions,
         };
         let snapshotOk = false;
         if (o.snapshot !== undefined) {
@@ -1696,6 +1789,7 @@
       if (v.players.length < 3 || v.players.length > 4) return false;
       for (const p of v.players) {
         if (!isObj(p) || !cleanName(p.name) || !isInt(p.color) || p.color < 0 || p.color > 3) return false;
+        if (p.letter !== undefined && cleanLetter(p.letter) !== p.letter) return false;
         if (p.hand !== null && p.hand !== undefined && !parseRes(p.hand)) return false;
       }
       if (!Array.isArray(v.buildings) || v.buildings.length !== NV || !Array.isArray(v.roads) || v.roads.length !== NE) return false;
@@ -1746,7 +1840,10 @@
             const name = cleanName(m.name);
             if (!name || typeof m.token !== 'string' || !TOKEN_RE.test(m.token)) return bad;
             if (m.version !== undefined && (typeof m.version !== 'string' || m.version.length > 20)) return bad;
-            return ok({ t: 'hello', proto: PROTO, name, token: m.token, version: m.version || '' });
+            const pref = {};
+            if (cleanLetter(m.letter)) pref.letter = cleanLetter(m.letter); // preferencias: el anfitrión decide si están libres
+            if (anyIdx(m.color, 4)) pref.color = m.color;
+            return ok(Object.assign({ t: 'hello', proto: PROTO, name, token: m.token, version: m.version || '' }, pref));
           }
           case 'intent': {
             if (!isInt(m.seq) || m.seq < 0) return bad;
@@ -1756,13 +1853,23 @@
             return ok({ t: 'intent', proto: PROTO, seq: m.seq, action: clone(a) });
           }
           case 'ping': case 'bye': return ok({ t: m.t, proto: PROTO });
+          // Chat. Del invitado: solo { text }. Del anfitrión: { id, from, seat, text }; el nombre lo pone
+          // el anfitrión según el puesto de quien lo mandó, nunca lo toma del mensaje.
+          case 'chat': {
+            const text = cleanChat(m.text);
+            if (!text) return bad;
+            if (m.from === undefined) return ok({ t: 'chat', proto: PROTO, text });
+            const from = cleanName(m.from);
+            if (!from || !isInt(m.id) || m.id < 0 || !seatOrNull(m.seat)) return bad;
+            return ok({ t: 'chat', proto: PROTO, id: m.id, from, seat: m.seat, text });
+          }
           case 'welcome': {
             if (!seatOrNull(m.seat) || typeof m.room !== 'string' || !ROOM_RE.test(m.room) || !Array.isArray(m.players) || m.players.length > 4) return bad;
             return ok({ t: 'welcome', proto: PROTO, seat: m.seat, room: m.room, players: m.players.map((p) => ({ name: (isObj(p) && cleanName(p.name)) || '?' })) });
           }
           case 'lobby': {
             if (!Array.isArray(m.players) || m.players.length > 4) return bad;
-            const players = m.players.map((p) => ({ name: (isObj(p) && cleanName(p.name)) || '?', connected: !!(isObj(p) && p.connected), bot: isObj(p) && p.bot === true }));
+            const players = m.players.map((p) => ({ name: (isObj(p) && cleanName(p.name)) || '?', connected: !!(isObj(p) && p.connected), bot: isObj(p) && p.bot === true, letter: (isObj(p) && cleanLetter(p.letter)) || null, color: isObj(p) && anyIdx(p.color, 4) ? p.color : null }));
             return ok({ t: 'lobby', proto: PROTO, players, config: isObj(m.config) ? m.config : {} });
           }
           case 'state': {
@@ -1799,7 +1906,7 @@
       AI_STYLE_IDS, aiSeed, aiStyle, aiDecide, aiRespondTrade,
       migrate, encodeUrl, decodeUrl, encodeSave, decodeSave, saveFromGame,
       encodePrefs, decodePrefs, encodeBoardFile, decodeBoardFile, encodeBoardLibrary, decodeBoardLibrary,
-      encodeCopy, decodeCopy, parseNetMessage,
+      encodeCopy, decodeCopy, parseNetMessage, cleanChat, CHAT_MAX, cleanLetter,
     };
   }
   const api = ComarcaCoreFactory();

@@ -161,11 +161,17 @@ kbd { margin-right: .3em; }
 #topbar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
 #topbar .status { flex: 1; min-width: 0; font-size: .95rem; }
 #topbar .status b { white-space: nowrap; }
-#dice { display: inline-flex; gap: 4px; vertical-align: middle; }
+/* Los dados viven en la esquina inferior derecha del tablero (la que no usan los asientos); suben si aparece «Tirar». */
+#dice { position: absolute; right: 10px; bottom: 10px; z-index: 4; display: flex; gap: 4px; padding: 5px 10px 5px 6px; border-radius: 12px; background: color-mix(in srgb, var(--panel) 90%, transparent); color: var(--ink); border: 2px solid var(--line); box-shadow: 0 2px 8px rgba(0,0,0,.25); pointer-events: none; }
+#dice:empty { display: none; }
+#rollBtn:not([hidden]) ~ #dice { bottom: 66px; }
 .die { width: 26px; height: 26px; display: block; }
 #dice { align-items: center; }
 #dice .sum { font-weight: 800; font-size: 1.15rem; margin-left: 2px; white-space: nowrap; }
+#dice.seven { border-color: var(--bad); }
 #dice.seven .sum { color: var(--bad); }
+#dice.old { opacity: .6; }
+#dice.old .sum { font-weight: 600; }
 #rollBanner { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 12px; background: var(--panel); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 4px 14px rgba(0,0,0,.3); font-size: 1.1rem; pointer-events: none; white-space: nowrap; }
 #rollBanner .die { width: 34px; height: 34px; }
 #rollBanner b { font-size: 1.5rem; }
@@ -232,6 +238,8 @@ table.facts tr + tr { border-top: 1px dashed var(--line); }
 #rollBanner.seven { top: 50%; transform: translate(-50%, -50%); flex-direction: column; gap: 6px; padding: 16px 22px; border: 3px solid #b3170b; background: #2a0d0b; color: #fff; text-align: center; white-space: normal; width: min(88%, 340px); }
 #rollBanner.seven .bigtxt { font-size: 2.3rem; font-weight: 900; letter-spacing: .08em; color: #ff5b4a; line-height: 1; }
 #rollBanner.seven .sub { font-size: .95rem; }
+#rollBanner.seven .rb-x { position: absolute; top: 4px; right: 4px; pointer-events: auto; min-width: 36px; min-height: 36px; padding: 0; border-radius: 50%; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.4); font-size: 1.1rem; line-height: 1; cursor: pointer; }
+#rollBanner.seven .rb-x:hover { background: rgba(255,255,255,.15); }
 #rollBanner.seven .rbrow { display: flex; gap: 8px; align-items: center; }
 #rollBanner.seven.show { animation: sevenIn calc(.5s * var(--k, 1)) cubic-bezier(.2,1.6,.4,1); }
 #rollBanner.seven.shake { animation: shake calc(.45s * var(--k, 1)) ease-in-out; }
@@ -255,6 +263,20 @@ body.dlg-open #toasts, body.log-open #toasts { top: 8px; bottom: auto; }
 label.row { min-height: 44px; }
 input[type=checkbox] { width: 22px; height: 22px; }
 #logDrawer { position: fixed; left: 0; right: 0; bottom: 0; max-height: 60vh; background: var(--panel); border-top: 2px solid var(--line); z-index: 30; box-shadow: var(--shadow); padding-bottom: env(safe-area-inset-bottom); }
+/* Chat de la sala: en el lobby, en el panel lateral (escritorio) y en un panel desplegable (celular). */
+.chatbox { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.chatList { list-style: none; margin: 0; padding: 0 2px; overflow-y: auto; max-height: 30vh; display: flex; flex-direction: column; gap: 3px; font-size: .9rem; overflow-wrap: anywhere; }
+.chatList li b { margin-right: 4px; }
+.chatList li.mine b { color: var(--muted); }
+.chatList li.muted { font-style: italic; }
+.chatForm { flex-wrap: nowrap !important; gap: 6px; }
+.chatForm input { min-width: 0; min-height: 40px; }
+#chatBtn { position: relative; }
+#chatBtn .badge-n { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--bad); color: #fff; font-size: .7rem; line-height: 18px; font-weight: 800; }
+#chatDrawer { position: fixed; left: 0; right: 0; bottom: 0; max-height: 60vh; background: var(--panel); border-top: 2px solid var(--line); z-index: 30; box-shadow: var(--shadow); padding: 0 8px calc(8px + env(safe-area-inset-bottom)); }
+#chatDrawer header { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
+#sideChat { display: none; padding: 0 8px; border-top: 1px solid var(--line); }
+#sideChat h3 { margin: 6px 0 4px; }
 #logDrawer header { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px; }
 @media (min-width: 900px) {
   #main { grid-template-columns: minmax(0, 1fr) 360px; }
@@ -263,6 +285,8 @@ input[type=checkbox] { width: 22px; height: 22px; }
   #play { grid-template-rows: auto 1fr auto; }
   #players.mobile { display: none; }
   #logBtn { display: none; }
+  #chatBtn { display: none; }
+  body.net-chat #sideChat { display: block; }
   #hand { display: grid; grid-template-columns: 1fr 1.6fr; gap: 12px; align-items: center; }
   #handBtns { grid-template-columns: repeat(8, 1fr); }
 }
@@ -360,6 +384,14 @@ input[type=checkbox] { width: 22px; height: 22px; }
 #seats { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
 .seat { position: absolute; pointer-events: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px 6px; min-height: 44px; max-width: 46%; border-radius: 10px; border: 2px solid transparent; background: color-mix(in srgb, var(--panel) 88%, transparent); box-shadow: 0 2px 6px rgba(0,0,0,.2); font-size: .72rem; text-align: left; }
 .seat.turn { border-color: var(--focus); }
+/* Fila de identidad: insignia de muestra, nombre, letra y color. Lo que falta o se repite va en rojo. */
+.idrow { flex-wrap: nowrap !important; align-items: center; gap: 6px; }
+.idrow .nm { flex: 1; min-width: 6em; }
+.idrow .lt { width: 3em; text-align: center; text-transform: uppercase; font-weight: 800; }
+.idrow .badge { width: 30px; height: 30px; }
+input.bad, select.bad { border-color: var(--bad) !important; box-shadow: 0 0 0 1px var(--bad); }
+.idmsg { color: var(--bad); font-size: .85rem; margin: 0; min-height: 0; }
+.idmsg:empty { display: none; }
 .seat .badge { width: 20px; height: 20px; font-size: .7rem; }
 .seat-head { display: flex; align-items: center; gap: 4px; max-width: 100%; }
 .seat-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -488,15 +520,16 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
 <section id="setup" class="screen" hidden>
   <div class="wrap stack">
     <div class="row"><button type="button" class="backHome" data-esc aria-label="Volver" aria-keyshortcuts="Escape" title="Volver (Esc)">←</button><h2 id="setupTitle" class="grow">Nueva partida</h2></div>
-    <form id="setupForm" class="col card" autocomplete="off">
+    <form id="setupForm" class="col card" autocomplete="off" novalidate>
       <div id="setupLocal" class="col">
         <div class="row"><span>Jugadores:</span>
           <button type="button" id="n3" aria-pressed="true">3</button><button type="button" id="n4" aria-pressed="false">4</button>
         </div>
         <div id="nameRows" class="col"></div>
+        <p id="nameRowsMsg" class="idmsg" role="alert"></p>
       </div>
       <div id="setupAi" class="col" hidden>
-        <label class="col">Tu nombre <input id="aiName" maxlength="20"></label>
+        <div class="col" style="gap:2px"><span>Tú: nombre, letra y color</span><div class="row idrow"><span class="badge" aria-hidden="true"></span><label class="sr" for="aiName">Tu nombre</label><input id="aiName" class="nm" maxlength="20" required aria-describedby="aiNameMsg"><label class="sr" for="aiLetter">Tu letra</label><input id="aiLetter" class="lt" maxlength="2" autocomplete="off" title="Tu letra en el tablero"><label class="sr" for="aiColor">Tu color</label><select id="aiColor" class="cl"></select></div><p id="aiNameMsg" class="idmsg" role="alert"></p></div>
         <div class="row"><span>Rivales:</span>
           <button type="button" id="r2" aria-pressed="true">2</button><button type="button" id="r3" aria-pressed="false">3</button>
         </div>
@@ -525,17 +558,21 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   <div class="wrap stack">
     <div class="row"><button type="button" class="backHome" data-esc aria-label="Volver (sale de la sala)" aria-keyshortcuts="Escape" title="Volver (Esc)">←</button><h2 class="grow">Partida en línea</h2></div>
     <div id="onlineStart" class="col card">
-      <label class="col">Tu nombre <input id="netName" maxlength="20"></label>
+      <div class="col" style="gap:2px"><span>Tú: nombre, letra y color</span><div class="row idrow"><span class="badge" aria-hidden="true"></span><label class="sr" for="netName">Tu nombre</label><input id="netName" class="nm" maxlength="20" required aria-describedby="netNameMsg"><label class="sr" for="netLetter">Tu letra</label><input id="netLetter" class="lt" maxlength="2" autocomplete="off" title="Tu letra en el tablero"><label class="sr" for="netColor">Tu color</label><select id="netColor" class="cl"></select></div><p id="netNameMsg" class="idmsg" role="alert"></p></div>
       <div class="row"><button id="btnHost" class="primary">Crear sala</button></div>
       <div class="row"><input id="netCode" maxlength="4" placeholder="Código" style="text-transform:uppercase; width: 7em" aria-label="Código de sala"><button id="btnJoin">Entrar</button></div>
       <p class="muted">Para probar en un solo equipo, abre varias pestañas con <code>?net=local</code>.</p>
     </div>
     <div id="lobby" class="col card" hidden>
       <h3>Sala <span id="lobbyCode"></span></h3>
+      <div id="lobbyShare" class="row" hidden><button type="button" id="btnRoomLink">🔗 Copiar enlace de la sala</button></div>
       <ul id="lobbyList"></ul>
       <p id="lobbyInfo" class="muted"></p>
       <div id="lobbyBots" class="row" hidden><span>Agregar bot:</span><button type="button" id="botEasy">🤖 Fácil</button><button type="button" id="botNormal">🤖 Normal</button></div>
       <div class="row"><button id="btnStartNet" class="primary" hidden>Empezar partida</button><button id="btnLeaveNet">Salir</button></div>
+      <h3 style="margin-bottom:0">Chat</h3>
+      <div class="chatbox"><ol class="chatList" aria-live="polite" aria-label="Mensajes del chat"></ol><form class="chatForm row"><label class="sr" for="lobbyChatIn">Mensaje</label><input id="lobbyChatIn" class="chatIn grow" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="Escribe un mensaje…"><button type="submit">Enviar</button></form></div>
+      <p class="muted" style="margin:0"><small>Los mensajes van directo entre los navegadores de la sala y no se guardan.</small></p>
     </div>
     <p id="netInfo" class="muted" role="status"></p>
   </div>
@@ -546,7 +583,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   <div id="topbar">
     <button id="menuBtn" aria-label="Menú">☰</button>
     <div class="status" id="status" aria-live="polite"></div>
-    <span id="dice" aria-label="Últimos dados"></span>
+    <button id="chatBtn" hidden aria-label="Chat de la sala">💬<span class="badge-n" hidden></span></button>
     <button id="logBtn" aria-label="Registro de la partida">📜</button>
   </div>
   <div id="main">
@@ -559,6 +596,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         <button id="dbgBtn" hidden aria-label="Modo debug" aria-keyshortcuts="F2">🐞<kbd>F2</kbd></button>
         <div id="boardTools" hidden><button id="tUndo" aria-label="Deshacer" aria-keyshortcuts="Z"><span aria-hidden="true">↶</span><kbd>Z</kbd></button><button id="tRedo" aria-label="Rehacer" aria-keyshortcuts="Shift+Z"><span aria-hidden="true">↷</span><kbd>⇧Z</kbd></button></div>
         <button id="rollBtn" hidden aria-keyshortcuts="D"><span class="rb-dice" aria-hidden="true"></span><span><kbd>D</kbd>Tirar</span></button>
+        <span id="dice" aria-label="Últimos dados"></span>
         <svg id="board" role="application" aria-label="Tablero" tabindex="0"></svg>
         <div id="thinking" hidden><span id="thinkingTxt"></span><button id="thinkCancel">Cancelar</button></div>
       </div>
@@ -567,6 +605,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       <div id="playersSide" class="col" style="padding: 0 8px"></div>
       <div class="loghead"><h3 style="margin: 4px 0">Registro</h3><button type="button" class="logMode" aria-keyshortcuts="L" aria-label="Cambiar modo del registro"></button></div>
       <ol id="log" aria-live="polite" reversed></ol>
+      <div id="sideChat"><h3>Chat</h3><div class="chatbox"><ol class="chatList" aria-live="polite" aria-label="Mensajes del chat"></ol><form class="chatForm row"><label class="sr" for="sideChatIn">Mensaje</label><input id="sideChatIn" class="chatIn grow" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="Escribe un mensaje…"><button type="submit">Enviar</button></form></div></div>
     </aside>
   </div>
   <div id="hand">
@@ -580,6 +619,10 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   <div id="logDrawer" hidden role="dialog" aria-label="Registro">
     <header><b>Registro</b><button type="button" class="logMode" aria-keyshortcuts="L" aria-label="Cambiar modo del registro"></button><button id="logClose" aria-label="Cerrar registro">✕</button></header>
     <ol id="logMobile" reversed style="max-height: 50vh; overflow-y: auto"></ol>
+  </div>
+  <div id="chatDrawer" hidden role="dialog" aria-label="Chat de la sala">
+    <header><b>Chat</b><button type="button" id="chatClose" aria-label="Cerrar chat">✕</button></header>
+    <div class="chatbox"><ol class="chatList" aria-live="polite" aria-label="Mensajes del chat"></ol><form class="chatForm row"><label class="sr" for="drawerChatIn">Mensaje</label><input id="drawerChatIn" class="chatIn grow" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="Escribe un mensaje…"><button type="submit">Enviar</button></form></div>
   </div>
 </section>
 
@@ -1126,6 +1169,17 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   const BADGE_INK = ['#fff', '#fff', '#111', '#111'];
   const PLAYER_NAMES_COLORS = ['rojo', 'azul', 'crema', 'naranja'];
   const LETTERS = ['A', 'B', 'C', 'D'];
+  // Letra de un jugador: la que eligió o, en partidas de antes, la de su color.
+  const LTR = (st, i) => (st.players[i].letter || LETTERS[st.players[i].color]);
+  const COLOR_DOT = ['🔴', '🔵', '⚪', '🟠'];
+  const initialOf = (name) => Array.from(String(name || '').toLocaleUpperCase('es')).find((ch) => /^[\p{L}\p{N}]$/u.test(ch)) || null;
+  // Primera letra libre: la pedida, luego las del nombre, luego A–Z y 1–9.
+  function freeLetter(name, wanted, taken) {
+    const words = String(name || '').split(/\s+/).map(initialOf);
+    const cands = [wanted, initialOf(name)].concat(words, Array.from(String(name || '').toLocaleUpperCase('es')), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789'.split(''));
+    return cands.map((c) => C.cleanLetter(c || '')).find((c) => c && !taken.has(c));
+  }
+  const freeColor = (wanted, taken) => (wanted !== null && wanted !== undefined && !taken.has(wanted) ? wanted : [0, 1, 2, 3].find((c) => !taken.has(c)));
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const resList = (r) => C.RESOURCES.filter((k) => r && r[k]).map((k) => r[k] + ' ' + (r[k] === 1 ? TEXTOS.res[k] : TEXTOS.resPl[k])).join(', ') || 'nada';
 
@@ -1191,7 +1245,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   }
   const pips = (n) => C.PIPS[n] || 0;
   // Forma del poblado distinta por jugador (además del color y la letra).
-  function piece(x, y, seat, kind, colorIdx) {
+  function piece(x, y, seat, kind, colorIdx, letter) {
+    const L = esc(letter || LETTERS[colorIdx]);
     const col = PLAYER_COLORS[colorIdx], s = kind === 'city' ? 0.27 : 0.2, st = '#111';
     let shape;
     const X = f(x), Y = f(y);
@@ -1203,8 +1258,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     }
     let out = shape + ' fill="' + col + '" stroke="' + st + '" stroke-width=".05"/>';
     if (kind === 'city') out += shape.replace(/r="[^"]+"/, (m) => m) + ' fill="none" stroke="' + st + '" stroke-width=".03" transform="translate(' + X + ',' + Y + ') scale(.72) translate(' + f(-x) + ',' + f(-y) + ')"/>';
-    out += '<text x="' + X + '" y="' + f(y + (kind === 'city' ? .1 : .08)) + '" text-anchor="middle" font-size="' + (kind === 'city' ? .28 : .22) + '" font-weight="800" fill="#111">' + LETTERS[colorIdx] + '</text>';
-    return '<g aria-label="' + esc(TEXTOS.build[kind]) + ' de ' + LETTERS[colorIdx] + '">' + out + '</g>';
+    out += '<text x="' + X + '" y="' + f(y + (kind === 'city' ? .1 : .08)) + '" text-anchor="middle" font-size="' + (kind === 'city' ? .28 : .22) + '" font-weight="800" fill="#111">' + L + '</text>';
+    return '<g aria-label="' + esc(TEXTOS.build[kind]) + ' de ' + L + '">' + out + '</g>';
   }
   // Títulos (Camino más largo, Mayor guardia): ícono y etiqueta. Dorada si es de quien la tiene.
   const TITLE_ICON = {
@@ -1560,6 +1615,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const el = $('#rollBanner'), wrap = $('#boardWrap'), sum = dice[0] + dice[1], seven = sum === 7;
     const calm = reducedMotion();
     clearTimeout(ui.rollTimer); clearInterval(ui.rollSpin);
+    if (ui.rollEsc) { ui.rollEsc(); ui.rollEsc = null; }
     clearTimeout(ui.turnTimer); $('#turnBanner').hidden = true;
     wrap.classList.remove('seven-fx');
     el.hidden = false;
@@ -1568,10 +1624,19 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         wrap.classList.add('seven-fx');
         el.className = 'seven';
         el.innerHTML = '<span class="rbrow">' + ROBBER_ICON + '<span class="bigtxt">¡SIETE!</span>' + ROBBER_ICON + '</span><span class="rbrow">' + dice.map(dieSvg).join('') + '</span>' +
-          '<span class="sub"><b>' + esc(pname(st, seat)) + '</b> sacó 7. ¡Llegan ' + esc(W.robber) + '!</span><span class="sub">Quien tenga más de 7 cartas pierde la mitad. Nadie cobra este turno.</span>';
+          '<span class="sub"><b>' + esc(pname(st, seat)) + '</b> sacó 7. ¡Llegan ' + esc(W.robber) + '!</span><span class="sub">Quien tenga más de 7 cartas pierde la mitad. Nadie cobra este turno.</span>' +
+          '<button type="button" class="rb-x" tabindex="-1" title="Cerrar (Esc)">✕</button>';
         void el.offsetWidth;
-        if (!calm) { el.classList.add('show'); setTimeout(() => { el.classList.remove('show'); void el.offsetWidth; el.classList.add('shake'); }, 520 * ak()); }
-        ui.rollTimer = setTimeout(() => { el.hidden = true; wrap.classList.remove('seven-fx'); }, 3200 * ak());
+        if (!calm) { el.classList.add('show'); setTimeout(() => { if (el.classList.contains('seven')) { el.classList.remove('show'); void el.offsetWidth; el.classList.add('shake'); } }, 520 * ak()); }
+        // Se cierra solo, con la ✕ o con Esc.
+        const close = () => {
+          clearTimeout(ui.rollTimer);
+          if (ui.rollEsc) { ui.rollEsc(); ui.rollEsc = null; }
+          el.hidden = true; wrap.classList.remove('seven-fx');
+        };
+        el.querySelector('.rb-x').onclick = close;
+        ui.rollEsc = OB.pushEsc(() => { ui.rollEsc = null; close(); });
+        ui.rollTimer = setTimeout(close, 3200 * ak());
       } else {
         el.className = '';
         el.innerHTML = dice.map(dieSvg).join('') + '<span>' + esc(pname(st, seat)) + ' sacó <b>' + sum + '</b></span>';
@@ -1648,7 +1713,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       });
       st.buildings.forEach((bd, v) => {
         if (!bd) return;
-        const pc = piece(G.vertices[v].x, G.vertices[v].y, bd.owner, bd.kind, st.players[bd.owner].color);
+        const pc = piece(G.vertices[v].x, G.vertices[v].y, bd.owner, bd.kind, st.players[bd.owner].color, LTR(st, bd.owner));
         const pop = fxAttr('b' + v, 650, 'fx-pop');
         h += pop ? '<g' + pop + '>' + pc + '</g>' : pc;
       });
@@ -1664,8 +1729,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
           h += '<g' + at + ' aria-hidden="true"><line x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) + '" stroke="#111" stroke-width=".2" stroke-linecap="round"/><line x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) + '" stroke="' + col + '" stroke-width=".13" stroke-linecap="round"/></g>';
         } else if (g.kind === 'city' && g.back) {
           // Ciudad deshecha que vuelve a poblado: el poblado ya está dibujado debajo.
-          h += '<g' + at + ' aria-hidden="true">' + piece(G.vertices[i].x, G.vertices[i].y, g.owner, 'city', st.players[g.owner].color) + '</g>';
-        } else h += '<g' + at + ' aria-hidden="true">' + piece(G.vertices[i].x, G.vertices[i].y, g.owner, g.kind, st.players[g.owner].color) + '</g>';
+          h += '<g' + at + ' aria-hidden="true">' + piece(G.vertices[i].x, G.vertices[i].y, g.owner, 'city', st.players[g.owner].color, LTR(st, g.owner)) + '</g>';
+        } else h += '<g' + at + ' aria-hidden="true">' + piece(G.vertices[i].x, G.vertices[i].y, g.owner, g.kind, st.players[g.owner].color, LTR(st, g.owner)) + '</g>';
       });
       // Bandoleros
       const rt = G.tiles[st.robber];
@@ -1768,7 +1833,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   const pname = (st, i) => (st && st.players[i] ? st.players[i].name : '?');
   const badge = (st, i) => {
     const c = st.players[i].color;
-    return '<span class="badge" style="background:' + PLAYER_COLORS[c] + ';color:' + BADGE_INK[c] + '" aria-hidden="true">' + LETTERS[c] + '</span>';
+    return '<span class="badge" style="background:' + PLAYER_COLORS[c] + ';color:' + BADGE_INK[c] + '" aria-hidden="true">' + esc(LTR(st, i)) + '</span>';
   };
   const showVeil = () => !!ui.veilFor || ui.veilFor === 0;
 
@@ -1892,6 +1957,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     render();
     afterChange();
   }
+  function canUndoHere() { return ui.undo.length > 0 && !isGuest() && mode() !== 'online' && !ui.viewOnly; }
   function undo() {
     if (!ui.undo.length || isGuest() || mode() === 'online') return;
     const e = ui.undo.pop();
@@ -1960,6 +2026,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
 
   // ------------------------------------------------------------ Dibujo general
   function render() {
+    syncChat();
     const st = S();
     if (!st || ui.screen !== 'play') return;
     const me = meSeat();
@@ -1973,13 +2040,15 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     if (st.phase === 'discard') ph += ' (' + Object.keys(st.pendingDiscard).map((i) => pname(st, +i)).join(', ') + ')';
     $('#status').innerHTML = st.phase === 'ended'
       ? '<b>Ganó ' + esc(pname(st, st.winner)) + '</b>'
-      : 'Turno de <b>' + esc(pname(st, cur)) + '</b> (' + LETTERS[st.players[cur].color] + ') · ' + esc(ph);
+      : 'Turno de <b>' + esc(pname(st, cur)) + '</b> (' + esc(LTR(st, cur)) + ') · ' + esc(ph);
     const fresh = rolledThisTurn(st), dsum = st.dice ? st.dice[0] + st.dice[1] : 0;
     const diceEl = $('#dice');
     // Solo se muestran los dados de este turno; los del anterior quedan en el registro.
-    diceEl.className = fresh && dsum === 7 ? 'seven' : '';
-    diceEl.innerHTML = fresh ? st.dice.map(dieSvg).join('') + '<span class="sum" aria-hidden="true">= ' + dsum + '</span>' : '';
-    diceEl.setAttribute('aria-label', fresh ? 'Dados: ' + st.dice[0] + ' y ' + st.dice[1] + ', suma ' + dsum : 'Aún no se tiran los dados este turno');
+    // La última tirada queda siempre a la vista; antes de tirar en el turno nuevo se ve atenuada.
+    diceEl.className = !st.dice ? '' : fresh ? (dsum === 7 ? 'seven' : '') : 'old';
+    diceEl.innerHTML = st.dice ? st.dice.map(dieSvg).join('') + '<span class="sum" aria-hidden="true">= ' + dsum + '</span>' : '';
+    diceEl.title = st.dice && !fresh ? 'Tirada anterior' : '';
+    diceEl.setAttribute('aria-label', !st.dice ? 'Aún no se tiran los dados' : (fresh ? 'Dados: ' : 'Tirada anterior: ') + st.dice[0] + ' y ' + st.dice[1] + ', suma ' + dsum + (fresh ? '' : '. Aún no se tiran los dados este turno'));
     // Jugadores
     const chip = (i, long) => {
       const p = st.players[i], x = playerFacts(st, i, me);
@@ -2065,7 +2134,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       case 'title': return d.holder === null ? TEXTOS.title[d.kind] + ' queda sin dueño.' : TEXTOS.title[d.kind] + ': ' + pname(st, d.holder) + '.';
       case 'timeout': return 'Se saltó el turno de ' + pname(st, d.target) + ' por desconexión.';
       case 'debug': return '[debug] ' + d.text;
-      case 'seat': return d.kind === 'ai' ? '🤖 Un bot juega en el lugar ' + LETTERS[st.players[d.target].color] + '.' : (d.name ? d.name + ' entra a jugar en el lugar ' + LETTERS[st.players[d.target].color] + '.' : pname(st, d.target) + ' vuelve a jugar.');
+      case 'seat': return d.kind === 'ai' ? '🤖 Un bot juega en el lugar ' + LTR(st, d.target) + '.' : (d.name ? d.name + ' entra a jugar en el lugar ' + LTR(st, d.target) + '.' : pname(st, d.target) + ' vuelve a jugar.');
       case 'win': return '¡' + pname(st, d.seat) + ' gana con ' + d.breakdown[d.seat].total + ' puntos!';
       default: return who + ': ' + e.kind;
     }
@@ -2362,13 +2431,18 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     openDialog('steal', '<h2 id="dlgTitle">¿A quién le robas?</h2><p class="muted">Robas una carta al azar.</p><div class="choices">' + vs.map((a, i) => {
       const p = st.players[a.from];
       const n = p.hand ? total(p.hand) : p.handCount;
-      if (veiled(st, a.from, me)) return optBtn('data-from="' + a.from + '"', LETTERS[p.color], p.name);
-      return optBtn('data-from="' + a.from + '"', LETTERS[p.color], p.name, ' ' + cardBacks(n) + ' <small>' + n + ' carta' + (n === 1 ? '' : 's') + '</small>');
-    }).join('') + '</div>', (d) => {
+      const at = 'data-from="' + a.from + '"' + (vs.length === 1 ? ' class="primary"' : '');
+      if (veiled(st, a.from, me)) return optBtn(at, LTR(st, a.from), p.name);
+      return optBtn(at, LTR(st, a.from), p.name, ' ' + cardBacks(n) + ' <small>' + n + ' carta' + (n === 1 ? '' : 's') + '</small>');
+    }).join('') + '</div>' +
+      // Mientras no se robe, mover a los bandoleros se puede deshacer (solo sin conexión: en línea no hay deshacer).
+      (canUndoHere() ? '<div class="row">' + optBtn('id="stUndo"', 'Z', '↶ Mover de nuevo a ' + W.robber) + '</div>' : ''), (d) => {
       const keys = {};
+      const ub = $('#stUndo', d);
+      if (ub) { ub.onclick = () => { closeDialog(true); undo(); }; keys.z = () => ub.click(); }
       $$('[data-from]', d).forEach((b) => {
         b.onclick = () => { closeDialog(true); doAction({ type: 'steal', from: +b.dataset.from }); };
-        keys[LETTERS[st.players[+b.dataset.from].color].toLowerCase()] = () => b.click();
+        keys[LTR(st, +b.dataset.from).toLowerCase()] = () => b.click();
       });
       ui.dlg.keys = keys;
     }, { closable: false });
@@ -2548,8 +2622,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       let txt, btn = '';
       if (r === 'pending') txt = 'pensando…';
       else if (r === 'reject') txt = 'rechaza';
-      else if (r === 'accept') { txt = 'acepta'; btn = '<button data-with="' + i + '" aria-keyshortcuts="' + LETTERS[st.players[i].color] + '">' + K(LETTERS[st.players[i].color]) + 'Cambiar con ' + esc(pname(st, i)) + '</button>'; }
-      else { txt = 'contraoferta: te da ' + resList(r.counter.get) + ' y pide ' + resList(r.counter.give); btn = '<button data-with="' + i + '" aria-keyshortcuts="' + LETTERS[st.players[i].color] + '">' + K(LETTERS[st.players[i].color]) + 'Aceptar contraoferta</button>'; }
+      else if (r === 'accept') { txt = 'acepta'; btn = '<button data-with="' + i + '" aria-keyshortcuts="' + LTR(st, i) + '">' + K(LTR(st, i)) + 'Cambiar con ' + esc(pname(st, i)) + '</button>'; }
+      else { txt = 'contraoferta: te da ' + resList(r.counter.get) + ' y pide ' + resList(r.counter.give); btn = '<button data-with="' + i + '" aria-keyshortcuts="' + LTR(st, i) + '">' + K(LTR(st, i)) + 'Aceptar contraoferta</button>'; }
       return '<li>' + badge(st, i) + ' <b>' + esc(pname(st, i)) + '</b>: ' + esc(txt) + ' ' + btn + '</li>';
     }).join('');
     openDialog('status', '<h2 id="dlgTitle">Tu oferta</h2><p>Das ' + esc(resList(o.give)) + ' y pides ' + esc(resList(o.get)) + '.</p><ul style="list-style:none;padding:0" class="col">' + rows + '</ul><div class="row">' + optBtn('id="sNew"', 'N', 'Nueva oferta') + optBtn('id="sCancel"', 'X', 'Retirar oferta') + escBtn('id="sLater"', 'Seguir jugando') + '</div>', (d) => {
@@ -2559,7 +2633,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       $$('[data-with]', d).forEach((b) => {
         const w = +b.dataset.with;
         b.onclick = () => { closeDialog(true); doAction({ type: 'confirmTrade', offerId: o.id, with: w }); };
-        keys[LETTERS[st.players[w].color].toLowerCase()] = () => b.click();
+        keys[LTR(st, w).toLowerCase()] = () => b.click();
       });
       $('#sCancel').onclick = () => { closeDialog(true); doAction({ type: 'cancelTrade', offerId: o.id }); };
       $('#sLater').onclick = () => { ui.offerSeen = o.id + ':' + JSON.stringify(o.responses); closeDialog(); };
@@ -2691,8 +2765,11 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       return k.length ? { seat: k[0], kind: 'decide' } : null;
     }
     if (g.phase === 'main' && g.offer) {
-      const k = Object.keys(g.offer.responses).map(Number).filter((i) => isAi(i) && g.offer.responses[i] === 'pending');
+      const pend = Object.keys(g.offer.responses).map(Number).filter((i) => g.offer.responses[i] === 'pending');
+      const k = pend.filter(isAi);
       if (k.length) return { seat: k[0], kind: 'respond' };
+      // Una persona aún no contesta: el bot que ofreció la espera.
+      if (pend.length && isAi(g.offer.from)) return null;
     }
     return isAi(g.current) ? { seat: g.current, kind: 'decide' } : null;
   }
@@ -2856,7 +2933,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   $$('.backRules').forEach((b) => { b.onclick = () => { show(ui.rulesBack === 'play' ? 'play' : 'home'); if (ui.screen === 'play') { render(); afterChange(); } }; });
   $('#btnLocal').onclick = () => openSetup('local');
   $('#btnAi').onclick = () => openSetup('ai');
-  $('#btnOnline').onclick = () => { $('#netName').value = prefs.names[0] || ''; show('online'); };
+  $('#btnOnline').onclick = () => { setupOneRow('netName', prefs.names[0] || '', 0); show('online'); };
   $('#btnDesign').onclick = () => openDesign();
   $('#btnOpen').onclick = () => $('#fileOpen').click();
   $('#btnCopyView').onclick = () => openCopy();
@@ -2891,7 +2968,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     $('#setupLocal').hidden = !!(md !== 'local');
     $('#setupAi').hidden = !!(md !== 'ai');
     $('#seedIn').value = opts.seed || C.newSeed(randU32);
-    $('#aiName').value = prefs.names[0] || 'Yo';
+    setupOneRow('aiName', prefs.names[0] || 'Yo', 0);
     if (opts.board === undefined && !opts.keepBoard) { ui.setupBoard = null; ui.setupBoardName = ''; }
     if (opts.board) { ui.setupBoard = opts.board; ui.setupBoardName = opts.boardName || ''; }
     ui.setupForeign = !!opts.foreign;
@@ -2902,15 +2979,72 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     pressed();
     show('setup');
   }
+  // ------------------------------------------------------------ Nombre, letra y color
+  const colorOptions = (sel) => PLAYER_COLORS.map((c, k) => '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + COLOR_DOT[k] + ' ' + PLAYER_NAMES_COLORS[k] + '</option>').join('');
+  // Conecta una fila: la letra sigue a la inicial del nombre hasta que se cambia a mano.
+  // Mientras no se toque, la letra es la inicial del nombre (o la siguiente libre si otra fila ya la usa).
+  function bindIdRow(row, onChange, taken) {
+    const nm = $('.nm', row), lt = $('.lt', row), cl = $('.cl', row);
+    const auto = () => { lt.value = freeLetter(nm.value, null, taken ? taken() : new Set()) || ''; };
+    lt.dataset.auto = '1'; auto();
+    nm.addEventListener('input', () => { if (lt.dataset.auto === '1') auto(); onChange(); });
+    lt.addEventListener('input', () => {
+      const v = Array.from(lt.value.toLocaleUpperCase('es')).filter((ch) => /^[\p{L}\p{N}]$/u.test(ch)).slice(-1).join('');
+      lt.value = v; lt.dataset.auto = v ? '0' : '1';
+      if (!v) auto();
+      onChange();
+    });
+    cl.addEventListener('change', onChange);
+  }
+  // Revisa un grupo de filas (más letras y colores ya tomados): marca en rojo lo que falta o se repite.
+  function checkIdRows(rows, takenLetters, takenColors) {
+    const errs = new Set();
+    const lts = rows.map((r) => C.cleanLetter($('.lt', r).value));
+    const cls = rows.map((r) => +$('.cl', r).value);
+    rows.forEach((r, i) => {
+      const nm = $('.nm', r), lt = $('.lt', r), cl = $('.cl', r);
+      const noName = !nm.value.trim();
+      const badL = (!lts[i] && !noName) || lts.some((x, k) => k !== i && x === lts[i]) || !!(takenLetters && takenLetters.has(lts[i]));
+      const badC = cls.some((x, k) => k !== i && x === cls[i]) || !!(takenColors && takenColors.has(cls[i]));
+      nm.classList.toggle('bad', noName); nm.setAttribute('aria-invalid', String(noName));
+      lt.classList.toggle('bad', badL); lt.setAttribute('aria-invalid', String(badL));
+      cl.classList.toggle('bad', badC); cl.setAttribute('aria-invalid', String(badC));
+      if (noName) errs.add('Escribe un nombre (1 a 20 caracteres).');
+      if (badL) errs.add(lts[i] ? 'Cada jugador necesita una letra distinta.' : 'Falta la letra (una letra o un número).');
+      if (badC) errs.add('Cada jugador necesita un color distinto.');
+      const b = $('.badge', r);
+      b.textContent = lts[i] || '?';
+      b.style.background = PLAYER_COLORS[cls[i]]; b.style.color = BADGE_INK[cls[i]];
+    });
+    return Array.from(errs).join(' ');
+  }
+  const idRowsOf = (box) => $$('.idrow', box);
   function drawNameRows() {
     const rows = [];
     for (let i = 0; i < setupState.n; i++) {
       const name = prefs.names[i] || ('Jugador ' + (i + 1));
-      rows.push('<div class="row"><label class="sr" for="nm' + i + '">Nombre del jugador ' + (i + 1) + '</label><input id="nm' + i + '" maxlength="20" value="' + esc(name) + '" style="flex:1; min-width: 8em">' +
-        '<label class="sr" for="cl' + i + '">Color</label><select id="cl' + i + '">' + PLAYER_COLORS.map((c, k) => '<option value="' + k + '"' + (k === i ? ' selected' : '') + '>' + LETTERS[k] + ' · ' + PLAYER_NAMES_COLORS[k] + '</option>').join('') + '</select></div>');
+      rows.push('<div class="row idrow"><span class="badge" aria-hidden="true"></span><label class="sr" for="nm' + i + '">Nombre del jugador ' + (i + 1) + '</label><input id="nm' + i + '" class="nm" maxlength="20" required value="' + esc(name) + '">' +
+        '<label class="sr" for="lt' + i + '">Letra del jugador ' + (i + 1) + '</label><input id="lt' + i + '" class="lt" maxlength="2" autocomplete="off" title="Letra en el tablero">' +
+        '<label class="sr" for="cl' + i + '">Color del jugador ' + (i + 1) + '</label><select id="cl' + i + '" class="cl">' + colorOptions(i) + '</select></div>');
     }
     $('#nameRows').innerHTML = rows.join('');
+    // Cada fila evita las letras de las demás (las de arriba ganan).
+    const all = idRowsOf($('#nameRows'));
+    all.forEach((r) => bindIdRow(r, checkLocalRows, () => new Set(all.filter((x) => x !== r && $('.lt', x).value).map((x) => $('.lt', x).value))));
+    checkLocalRows();
   }
+  const checkLocalRows = () => { const m = checkIdRows(idRowsOf($('#nameRows'))); $('#nameRowsMsg').textContent = m; return m; };
+  // Una sola fila (contra la computadora o en línea).
+  function setupOneRow(nmId, name, color) {
+    const nm = $('#' + nmId), row = nm.closest('.idrow'), lt = $('.lt', row), cl = $('.cl', row);
+    nm.value = name || '';
+    cl.innerHTML = colorOptions(color || 0);
+    if (!row.dataset.bound) { row.dataset.bound = '1'; bindIdRow(row, () => checkOneRow(nmId)); }
+    lt.value = initialOf(nm.value) || ''; lt.dataset.auto = '1';
+    return checkOneRow(nmId);
+  }
+  function checkOneRow(nmId) { const m = checkIdRows([$('#' + nmId).closest('.idrow')]); $('#' + nmId + 'Msg').textContent = m; return m; }
+  const rowVals = (nmId) => { const row = $('#' + nmId).closest('.idrow'); return { name: $('.nm', row).value.trim(), letter: C.cleanLetter($('.lt', row).value), color: +$('.cl', row).value }; };
   function pressed() {
     $$('[data-log]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.log === prefs.logMode)));
     $('#logHelp').textContent = 'Lo puedes cambiar durante la partida. ' + LOG_MODES[prefs.logMode].help[0].toUpperCase() + LOG_MODES[prefs.logMode].help.slice(1) + '.';
@@ -2937,15 +3071,23 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     let players;
     if (setupState.mode === 'local') {
       players = [];
-      for (let i = 0; i < setupState.n; i++) players.push({ name: $('#nm' + i).value.trim(), color: +$('#cl' + i).value, kind: 'human', aiLevel: null });
-      if (players.some((p) => !p.name)) { $('#setupErr').textContent = 'Cada jugador necesita un nombre (1 a 20 caracteres).'; return; }
-      if (new Set(players.map((p) => p.color)).size !== players.length) { $('#setupErr').textContent = 'Cada jugador necesita un color distinto.'; return; }
+      const bad = checkLocalRows();
+      if (bad) { $('#setupErr').textContent = bad; const f = $('#nameRows .bad'); if (f) f.focus(); return; }
+      for (let i = 0; i < setupState.n; i++) players.push({ name: $('#nm' + i).value.trim(), color: +$('#cl' + i).value, letter: C.cleanLetter($('#lt' + i).value), kind: 'human', aiLevel: null });
       prefs.names = players.map((p) => p.name);
     } else {
-      const me = $('#aiName').value.trim() || 'Yo';
-      players = [{ name: me, color: 0, kind: 'human', aiLevel: null }];
+      const bad = checkOneRow('aiName');
+      if (bad) { $('#setupErr').textContent = bad; $('#aiName').focus(); return; }
+      const v = rowVals('aiName'), me = v.name;
+      players = [{ name: me, color: v.color, letter: v.letter, kind: 'human', aiLevel: null }];
+      // Los bots toman los colores que quedan y la inicial de su nombre propio (Ana, Beto, Cleo) si está libre.
       const robotNames = ['Robota Ana', 'Robot Beto', 'Robota Cleo'];
-      for (let i = 0; i < setupState.rivals; i++) players.push({ name: robotNames[i], color: i + 1, kind: 'ai', aiLevel: setupState.level });
+      const tl = new Set([v.letter]), tc = new Set([v.color]);
+      for (let i = 0; i < setupState.rivals; i++) {
+        const nm = robotNames[i], color = freeColor(null, tc), letter = freeLetter(nm.split(' ').pop(), null, tl);
+        tc.add(color); tl.add(letter);
+        players.push({ name: nm, color, letter, kind: 'ai', aiLevel: setupState.level });
+      }
       prefs.names[0] = me; prefs.aiLevel = setupState.level;
     }
     prefs.lastMode = setupState.mode; savePrefs();
@@ -3011,7 +3153,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       '<h3>Cartas ' + esc(W.deck) + '</h3><div class="row">' + C.CARD_TYPES.map((c) => '<button type="button" data-card="' + c + '">+ ' + esc(TEXTOS.card[c]) + ' <small class="muted">' + (p.cards[c] + p.newCards[c]) + '</small></button>').join('') + '</div>' +
       '<h3>Piezas <small class="muted">(' + W.roads + ' ' + p.pieces.roads + ' · ' + W.settlements + ' ' + p.pieces.settlements + ' · ' + W.cities + ' ' + p.pieces.cities + ')</small></h3><div class="row">' +
       '<button type="button" data-pz="roads">Sin ' + W.roads + '</button><button type="button" data-pz="settlements">Sin ' + W.settlements + '</button><button type="button" data-pz="cities">Sin ' + W.cities + '</button><button type="button" data-pz="reset">Restaurar</button></div>' +
-      '<h3>Turno</h3><div class="row">' + st.players.map((q, i) => '<button type="button" data-cur="' + i + '" aria-pressed="' + (st.current === i) + '">Turno de ' + LETTERS[q.color] + '</button>').join('') +
+      '<h3>Turno</h3><div class="row">' + st.players.map((q, i) => '<button type="button" data-cur="' + i + '" aria-pressed="' + (st.current === i) + '">Turno de ' + esc(LTR(st, i)) + '</button>').join('') +
       ['preRoll', 'main'].map((ph) => '<button type="button" data-ph="' + ph + '" aria-pressed="' + (st.phase === ph) + '">' + (ph === 'preRoll' ? 'Antes de tirar' : 'Comerciar y construir') + '</button>').join('') + '</div>' +
       '<div class="row" style="margin-top:10px">' + escBtn('id="gClose"', 'Cerrar') + '<button type="button" id="gExit">Salir del modo debug</button></div>', (d) => {
       const again = () => { closeDialog(true); debugDialog(); };
@@ -3068,12 +3210,12 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     openDialog('menu', '<h2 id="dlgTitle">Menú</h2><div class="col">' +
       (!isGuest() && !ui.viewOnly ? optBtn('id="mLink"', 'E', 'Copiar enlace (solo la semilla)') + optBtn('id="mSave"', 'G', 'Guardar partida como archivo') : '') +
       optBtn('id="mRules"', 'R', 'Reglas') + optBtn('id="mLog"', 'L', 'Registro: ' + LOG_MODES[prefs.logMode].label + ' (cambiar)') + optBtn('id="mStats"', 'D', 'Datos de los rivales: ' + STATS_MODES[!!prefs.hideStats].label + ' (cambiar)') + optBtn('id="mTheme"', 'T', 'Cambiar tema (' + ({ auto: 'automático', light: 'claro', dark: 'oscuro' }[OB.theme()]) + ')') + optBtn('id="mSkin"', 'A', 'Ambientación: ' + SKIN.emoji + ' ' + SKIN.name + '…') +
-      (ui.host ? optBtn('id="mClose" class="danger"', 'C', 'Cerrar la sala') : '') +
+      (ui.host ? optBtn('id="mRoomLink"', 'K', 'Copiar enlace de la sala ' + ui.host.code) + optBtn('id="mClose" class="danger"', 'C', 'Cerrar la sala') : '') +
       (isGuest() && ui.guest.seat === null && st && st.players.some((q, k) => k > 0 && q.kind === 'ai') && st.phase !== 'ended' ? optBtn('id="mJoin" class="primary"', 'J', 'Jugar en el lugar de un bot') : '') +
       '<div class="row" id="mSpeed"></div>' +
       optBtn('id="mHome"', 'S', 'Salir al inicio' + (isGuest() && ui.guest.seat !== null && st.phase !== 'ended' ? ' (un bot sigue por ti)' : online || ui.viewOnly ? '' : ' (queda guardada)')) + escBtn('id="mBack"', 'Volver al juego') + '</div>', () => {
       const on = (id, fn) => { const b = $(id); if (b) b.onclick = () => { closeDialog(true); fn(); }; };
-      on('#mLink', copyLink); on('#mSave', saveFile);
+      on('#mLink', copyLink); on('#mSave', saveFile); on('#mRoomLink', () => copyRoomLink(ui.host.code));
       on('#mRules', () => { ui.rulesBack = 'play'; show('rules'); });
       on('#mLog', () => { cycleLogMode(); afterChange(); });
       on('#mStats', () => { setHideStats(!prefs.hideStats); render(); afterChange(); });
@@ -3084,7 +3226,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       on('#mHome', leaveGame);
       on('#mJoin', () => { ui.guest.rejoin(); toast('Pidiendo un lugar al anfitrión…'); });
       on('#mBack', () => afterChange());
-      ui.dlg.keys = letterKeys([['e', () => $('#mLink') && $('#mLink').click()], ['g', () => $('#mSave') && $('#mSave').click()], ['r', () => $('#mRules').click()], ['l', () => $('#mLog').click()], ['d', () => $('#mStats').click()], ['t', () => $('#mTheme').click()], ['a', () => $('#mSkin').click()], ['c', () => $('#mClose') && $('#mClose').click()], ['s', () => $('#mHome').click()], ['j', () => $('#mJoin') && $('#mJoin').click()]]);
+      ui.dlg.keys = letterKeys([['e', () => $('#mLink') && $('#mLink').click()], ['g', () => $('#mSave') && $('#mSave').click()], ['r', () => $('#mRules').click()], ['l', () => $('#mLog').click()], ['d', () => $('#mStats').click()], ['t', () => $('#mTheme').click()], ['a', () => $('#mSkin').click()], ['c', () => $('#mClose') && $('#mClose').click()], ['k', () => $('#mRoomLink') && $('#mRoomLink').click()], ['s', () => $('#mHome').click()], ['j', () => $('#mJoin') && $('#mJoin').click()]]);
     }, { onClose: () => afterChange() });
   };
   let logEsc = null; // Esc cierra el registro desplegable (pila de comun/ui.js)
@@ -3104,6 +3246,29 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       $('#lClose').onclick = () => closeDialog();
     });
     OB.copyText(url).then((ok) => { if (ok) toast('Enlace copiado.'); else fallback(); });
+  }
+  // Enlace directo a una sala en línea: ?sala=CÓDIGO (sin #, que es de la semilla). Conserva ?net=local para las pruebas.
+  function roomUrl(code) {
+    const u = new URL(location.href);
+    u.hash = '';
+    ['humo', 'debug'].forEach((k) => u.searchParams.delete(k));
+    u.searchParams.set('sala', code);
+    return u.toString();
+  }
+  function setRoomParam(code) {
+    try {
+      const u = new URL(location.href);
+      if (code) u.searchParams.set('sala', code); else u.searchParams.delete('sala');
+      history.replaceState(null, '', u.pathname + u.search + u.hash);
+    } catch (e) { /* p. ej. en un visor */ }
+  }
+  function copyRoomLink(code) {
+    const url = roomUrl(code);
+    const fallback = () => openDialog('link', '<h2 id="dlgTitle">Enlace de la sala ' + esc(code) + '</h2><p>Quien lo abra llega directo a la sala; solo tiene que escribir su nombre.</p><input id="linkIn" readonly value="' + esc(url) + '" style="width:100%"><div class="row" style="margin-top:8px">' + escBtn('id="lClose"', 'Cerrar') + '</div>', () => {
+      const i = $('#linkIn'); i.focus(); i.select();
+      $('#lClose').onclick = () => closeDialog();
+    });
+    OB.copyText(url).then((ok) => { if (ok) toast('Enlace de la sala copiado.'); else fallback(); });
   }
   function download(name, text) {
     try {
@@ -3425,11 +3590,21 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function makeHost(net, code, opts) {
     const h = {
       code, started: false, rev: 0, lastSent: 0, sendTimer: null, closed: false,
-      seats: [{ name: opts.name, token: null, peer: null, connected: true, lastSeen: Date.now(), host: true, awaySince: 0 }],
+      seats: [{ name: opts.name, token: null, peer: null, connected: true, lastSeen: Date.now(), host: true, awaySince: 0, color: freeColor(opts.color, new Set()), letter: freeLetter(opts.name, opts.letter, new Set()) }],
       peerSeat: new Map(), spectators: new Set(), onLobby: opts.onLobby || (() => {}),
+      specNames: new Map(), chatId: 0, chatTimes: new Map(),
     };
+    // Chat: el anfitrión reparte cada mensaje con el nombre del puesto de quien lo mandó.
+    function chatOut(from, seat, text) {
+      const m = { t: 'chat', id: ++h.chatId, from, seat, text };
+      net.emit(msg(m));
+      onChat(m, seat === 0 && from === h.seats[0].name);
+    }
+    h.say = (text) => { const t = C.cleanChat(text); if (t) chatOut(h.seats[0].name, 0, t); };
     const send = (peer, m) => net.sendTo(peer, msg(m));
-    const publicPlayers = () => h.seats.map((s, i) => ({ name: s.name, connected: s.connected, bot: botSeat(i) }));
+    const publicPlayers = () => h.seats.map((s, i) => ({ name: s.name, connected: s.connected, bot: botSeat(i), letter: s.letter, color: s.color }));
+    // Letras y colores que ya tienen los demás puestos (para no repetir).
+    const takenBy = (key, except) => new Set(h.seats.filter((x) => x !== except).map((x) => x[key]));
     // ¿Lo juega un bot? Antes de empezar, los bots de la sala; después, lo que diga la partida.
     const botSeat = (i) => (h.started && ui.game ? !!ui.game.players[i] && ui.game.players[i].kind === 'ai' : !!(h.seats[i] && h.seats[i].bot));
     h.botSeat = botSeat;
@@ -3452,7 +3627,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       if (h.started || h.seats.length >= 4) return false;
       const used = new Set(h.seats.map((x) => x.name));
       const name = BOT_NAMES.find((n) => !used.has(n)) || ('Robot ' + h.seats.length);
-      h.seats.push({ name, token: null, peer: null, connected: true, lastSeen: Date.now(), host: false, bot: true, level: level === 'easy' ? 'easy' : 'normal', awaySince: 0 });
+      h.seats.push({ name, token: null, peer: null, connected: true, lastSeen: Date.now(), host: false, bot: true, level: level === 'easy' ? 'easy' : 'normal', awaySince: 0, color: freeColor(null, takenBy('color')), letter: freeLetter(name.split(' ').pop(), null, takenBy('letter')) });
       h.lobby();
       return true;
     };
@@ -3496,7 +3671,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         }
         if (seat < 0 && !h.started) {
           if (h.seats.length >= 4) { send(from, { t: 'error', code: 'full' }); return; }
-          h.seats.push({ name: m.name, token: m.token, peer: from, connected: true, lastSeen: Date.now(), host: false, awaySince: 0 });
+          h.seats.push({ name: m.name, token: m.token, peer: from, connected: true, lastSeen: Date.now(), host: false, awaySince: 0, color: freeColor(m.color, takenBy('color')), letter: freeLetter(m.name, m.letter, takenBy('letter')) });
           seat = h.seats.length - 1;
         }
         if (seat >= 0) {
@@ -3513,7 +3688,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
           if (h.started) { net.sendTo(from, stateFor(seat)); presence(); render(); }
           else h.lobby();
         } else {
-          h.peerSeat.set(from, null); h.spectators.add(from);
+          h.peerSeat.set(from, null); h.spectators.add(from); h.specNames.set(from, m.name);
           send(from, { t: 'welcome', seat: null, room: code, players: publicPlayers().map((p) => ({ name: p.name })) });
           net.sendTo(from, stateFor(null));
         }
@@ -3532,6 +3707,16 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
           presence(); render();
         }
         h.spectators.delete(from); return;
+      }
+      if (m.t === 'chat') {
+        if (m.from !== undefined) return; // solo el anfitrión pone el remitente
+        // Límite: 5 mensajes cada 10 s por conexión; lo demás se descarta.
+        const now = Date.now(), ts = (h.chatTimes.get(from) || []).filter((x) => now - x < T(10000));
+        if (ts.length >= 5) return;
+        ts.push(now); h.chatTimes.set(from, ts);
+        const name = known !== null ? h.seats[known].name : (h.specNames.get(from) || 'Espectador');
+        chatOut(name, known, m.text);
+        return;
       }
       if (m.t === 'intent') {
         if (known === null || !h.started) { send(from, { t: 'reject', seq: m.seq, code: 'not-your-turn' }); return; }
@@ -3574,7 +3759,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     }, T(1000));
     h.beat = setInterval(() => { if (!h.closed) { if (h.started) { pushState(true); presence(); } else h.lobby(); } }, T(5000));
     h.start = (seed) => {
-      const players = h.seats.map((s, i) => ({ name: s.name, color: i, kind: s.host ? (opts.hostKind || 'human') : s.bot ? 'ai' : 'remote', aiLevel: s.host && opts.hostKind === 'ai' ? 'easy' : s.bot ? s.level : null }));
+      const players = h.seats.map((s, i) => ({ name: s.name, color: s.color, letter: s.letter, kind: s.host ? (opts.hostKind || 'human') : s.bot ? 'ai' : 'remote', aiLevel: s.host && opts.hostKind === 'ai' ? 'easy' : s.bot ? s.level : null }));
       const g = C.newGame({ seed, players, mode: 'online' });
       h.started = true;
       beginGame(g, HUMO ? KEYS.game : KEYS.game);
@@ -3598,14 +3783,14 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function makeGuest(net, opts) {
     const g = { seat: undefined, hostId: null, rev: -1, seq: 0, view: null, lastHost: Date.now(), welcomed: false, lost: false, presence: null, closed: false };
     const toHost = (m) => { if (g.hostId) net.sendTo(g.hostId, msg(m)); else net.emit(msg(m)); };
-    const hello = () => toHost({ t: 'hello', name: opts.name, token: opts.token, version: '1' });
+    const hello = () => toHost(Object.assign({ t: 'hello', name: opts.name, token: opts.token, version: '1' }, opts.letter ? { letter: opts.letter } : {}, opts.color !== undefined ? { color: opts.color } : {}));
     net.on((data, from) => {
       if (g.closed) return;
       if (g.hostId && from !== g.hostId) return;
       const r = C.parseNetMessage(data);
       if (!r.ok) return;
       const m = r.msg;
-      if (!['welcome', 'lobby', 'state', 'reject', 'presence', 'closed', 'error'].includes(m.t)) return;
+      if (!['welcome', 'lobby', 'state', 'reject', 'presence', 'closed', 'error', 'chat'].includes(m.t)) return;
       if (!g.hostId && m.t !== 'welcome' && m.t !== 'error') return;
       g.lastHost = Date.now();
       if (g.lost) { g.lost = false; opts.onBack && opts.onBack(); }
@@ -3617,6 +3802,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         case 'presence': g.presence = m.seats; opts.onPresence && opts.onPresence(m.seats); break;
         case 'closed': g.closed = true; stop(); opts.onClosed && opts.onClosed(m.reason); break;
         case 'error': opts.onError && opts.onError(m.code); break;
+        case 'chat': if (m.from !== undefined) opts.onChat && opts.onChat(m); break;
       }
     });
     hello();
@@ -3631,6 +3817,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     g.leave = () => { if (!g.closed) toHost({ t: 'bye' }); g.closed = true; stop(); setTimeout(() => net.leave(), 200); };
     g.stop = stop;
     g.rejoin = hello;
+    g.say = (text) => toHost({ t: 'chat', text });
     return g;
   }
 
@@ -3647,32 +3834,44 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     return token;
   }
   function netName() { const n = $('#netName').value.trim().slice(0, 20); return n || null; }
+  // Antes de crear o entrar a una sala: nombre y letra válidos (marca en rojo lo que falte).
+  function netIdOk() {
+    const m = checkOneRow('netName');
+    if (m) { $('#netInfo').textContent = ''; const f = $('#onlineStart .bad'); if (f) f.focus(); return false; }
+    return true;
+  }
   function renderLobby(players, isHost) {
     $('#onlineStart').hidden = true;
+    syncChat();
     $('#lobby').hidden = false;
-    $('#lobbyList').innerHTML = players.map((p, i) => '<li class="row" style="gap:6px">' + LETTERS[i] + ' · ' + esc(p.name) + (i === 0 ? ' (anfitrión)' : '') +
+    ui.lobbyPlayers = players;
+    $('#lobbyList').innerHTML = players.map((p, i) => '<li class="row" style="gap:6px">' + (p.color !== null && p.color !== undefined ? '<span class="badge" style="background:' + PLAYER_COLORS[p.color] + ';color:' + BADGE_INK[p.color] + '" aria-hidden="true">' + esc(p.letter || LETTERS[i]) + '</span> ' : LETTERS[i] + ' · ') + esc(p.name) + (i === 0 ? ' (anfitrión)' : '') +
       (p.bot ? ' <small class="muted">🤖 bot' + (isHost && ui.host.seats[i] ? ' ' + (ui.host.seats[i].level === 'easy' ? 'fácil' : 'normal') : '') + '</small>' + (isHost ? '<button type="button" data-unbot="' + i + '" aria-label="Quitar a ' + esc(p.name) + '">Quitar</button>' : '') : '') +
       (p.connected === false ? ' <span class="warn">desconectado</span>' : '') + '</li>').join('');
     $('#lobbyBots').hidden = !isHost || players.length >= 4;
     $$('[data-unbot]').forEach((b) => { b.onclick = () => ui.host.removeBot(+b.dataset.unbot); });
+    $('#lobbyShare').hidden = !isHost;
     $('#btnStartNet').hidden = !isHost;
     $('#btnStartNet').disabled = players.length < 3;
-    $('#lobbyInfo').textContent = isHost ? (players.length < 3 ? 'Comparte el código o agrega bots. Hacen falta de 3 a 4 jugadores.' : 'Listos para empezar.') : 'Esperando a que el anfitrión empiece.';
+    if (!ui.chat.length) renderChat();
+    $('#lobbyInfo').textContent = isHost ? (players.length < 3 ? 'Comparte el enlace o el código, o agrega bots. Hacen falta de 3 a 4 jugadores.' : 'Listos para empezar.') : 'Esperando a que el anfitrión empiece.';
   }
   $('#btnHost').onclick = async () => {
     const name = netName();
-    if (!name) { $('#netInfo').textContent = 'Escribe tu nombre (1 a 20 caracteres).'; return; }
+    if (!netIdOk()) return;
+    const idv = rowVals('netName');
     prefs.names[0] = name; savePrefs();
     const seed = C.newSeed(randU32);
     const code = roomCode(seed);
     const net = await openNet(code, 'host');
     if (!net || net.error) { $('#netInfo').textContent = (net && net.error) || 'No se pudo abrir la sala.'; return; }
     ui.netSeed = seed;
-    ui.host = makeHost(net, code, { name, onLobby: () => renderLobby(ui.host.seats, true) });
+    ui.host = makeHost(net, code, { name, letter: idv.letter, color: idv.color, onLobby: () => renderLobby(ui.host.seats, true) });
     $('#lobbyCode').textContent = code;
     $('#netInfo').textContent = 'Sala abierta' + (net.kind === 'local' ? ' (prueba local en este navegador)' : '') + '.';
     renderLobby(ui.host.seats, true);
   };
+  $('#btnRoomLink').onclick = () => { if (ui.host) copyRoomLink(ui.host.code); };
   $('#botEasy').onclick = () => { if (ui.host) ui.host.addBot('easy'); };
   $('#botNormal').onclick = () => { if (ui.host) ui.host.addBot('normal'); };
   $('#btnStartNet').onclick = () => {
@@ -3684,7 +3883,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   $('#btnJoin').onclick = async () => {
     const name = netName();
     const code = ($('#netCode').value || '').trim().toUpperCase();
-    if (!name) { $('#netInfo').textContent = 'Escribe tu nombre (1 a 20 caracteres).'; return; }
+    if (!netIdOk()) return;
+    const idv = rowVals('netName');
     if (!new RegExp('^[' + C.SEED_ALPHABET + ']{4}$').test(code)) { $('#netInfo').textContent = 'El código tiene 4 símbolos.'; return; }
     prefs.names[0] = name; savePrefs();
     const net = await openNet(code, 'guest');
@@ -3692,8 +3892,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     $('#lobbyCode').textContent = code;
     $('#netInfo').textContent = 'Conectado. Esperando respuesta del anfitrión…';
     ui.netCode = code;
+    setRoomParam(code);
     ui.guest = makeGuest(net, {
-      name, token: guestToken(),
+      name, token: guestToken(), letter: idv.letter, color: idv.color,
       onWelcome: (m) => { $('#netInfo').textContent = m.seat === null ? 'La partida ya empezó: entras como espectador.' : 'Dentro de la sala.'; renderLobby(m.players, false); },
       onLobby: (m) => renderLobby(m.players, false),
       onState: (v) => {
@@ -3705,6 +3906,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       },
       onReject: (code) => { ui.guestPending = 0; ui.guestQueue = []; toast(errText(code), 'err'); },
       onPresence: () => render(),
+      onChat: (m) => onChat(m, m.seat !== null ? m.seat === ui.guest.seat : ui.guest.seat === null && m.from === name),
       onError: (code) => { toast(errText(code), 'err'); },
       onLost: () => { toast('Se perdió la conexión con el anfitrión. Reintentando…', 'err'); saveCopy(); },
       onBack: () => toast('Conexión recuperada.'),
@@ -3712,12 +3914,77 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         saveCopy();
         closeDialog(true);
         openDialog('closed', '<h2 id="dlgTitle">La sala se cerró</h2><p>' + esc(reason || 'El anfitrión cerró la sala.') + '</p><p>Guardamos la última vista para que puedas verla desde el inicio.</p>' + okBtn('id="clOk"', 'Ir al inicio'), () => {
-          $('#clOk').onclick = () => { closeDialog(true); ui.guest = null; leaveGame(); };
+          $('#clOk').onclick = () => { closeDialog(true); ui.guest = null; setRoomParam(null); leaveGame(); };
         }, { closable: false });
       },
     });
   };
   $('#btnLeaveNet').onclick = () => { leaveNet(); $('#lobby').hidden = true; $('#onlineStart').hidden = false; };
+  // ------------------------------------------------------------ Chat de la sala
+  // Solo en memoria: no se guarda en el navegador ni viaja por ningún servidor nuestro.
+  ui.chat = []; ui.chatUnread = 0;
+  const chatVisible = () => !!($$('.chatList').find((l) => l.offsetParent !== null));
+  function onChat(m, mine) {
+    ui.chat.push({ from: m.from, seat: m.seat, text: m.text, mine: !!mine });
+    if (ui.chat.length > 150) ui.chat.shift();
+    renderChat();
+    if (!mine && !chatVisible()) {
+      ui.chatUnread++; syncChat();
+      toast('💬 ' + m.from + ': ' + m.text);
+    }
+  }
+  function renderChat() {
+    $$('.chatList').forEach((ol) => {
+      const atEnd = ol.scrollHeight - ol.scrollTop - ol.clientHeight < 24;
+      ol.textContent = '';
+      if (!ui.chat.length) {
+        const li = document.createElement('li'); li.className = 'muted'; li.textContent = 'Aún no hay mensajes.'; ol.appendChild(li);
+      }
+      ui.chat.forEach((c) => {
+        const li = document.createElement('li');
+        if (c.mine) li.className = 'mine';
+        const b = document.createElement('b');
+        b.textContent = (c.seat !== null && c.seat !== undefined ? (S() && S().players[c.seat] ? LTR(S(), c.seat) : ((ui.lobbyPlayers && ui.lobbyPlayers[c.seat] && ui.lobbyPlayers[c.seat].letter) || LETTERS[c.seat])) + ' · ' : '') + c.from + (c.seat === null ? ' (espectador)' : '') + ':';
+        li.appendChild(b); li.appendChild(document.createTextNode(c.text));
+        ol.appendChild(li);
+      });
+      if (atEnd || ui.chat.length && ui.chat[ui.chat.length - 1].mine) ol.scrollTop = ol.scrollHeight;
+    });
+  }
+  // Muestra el chat solo en partidas en línea (anfitrión o invitado) y pone al día el contador.
+  function syncChat() {
+    const on = !!(ui.host || ui.guest);
+    document.body.classList.toggle('net-chat', on);
+    $('#chatBtn').hidden = !on;
+    if (chatVisible()) ui.chatUnread = 0;
+    const n = $('#chatBtn .badge-n');
+    n.hidden = !ui.chatUnread; n.textContent = ui.chatUnread > 9 ? '9+' : String(ui.chatUnread);
+    $('#chatBtn').setAttribute('aria-label', 'Chat de la sala' + (ui.chatUnread ? ', ' + ui.chatUnread + ' sin leer' : ''));
+  }
+  let chatEsc = null, chatSent = [];
+  function chatOpen(on) {
+    $('#chatDrawer').hidden = !on; document.body.classList.toggle('log-open', on || !$('#logDrawer').hidden);
+    if (chatEsc) { chatEsc(); chatEsc = null; }
+    if (on) { chatEsc = OB.pushEsc(() => { chatEsc = null; chatOpen(false); }); renderChat(); $('#drawerChatIn').focus(); }
+    syncChat();
+  }
+  $('#chatBtn').onclick = () => chatOpen($('#chatDrawer').hidden);
+  $('#chatClose').onclick = () => chatOpen(false);
+  $$('.chatForm').forEach((f) => {
+    f.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const input = f.querySelector('input');
+      const text = C.cleanChat(input.value);
+      if (!text || !(ui.host || ui.guest)) return;
+      const now = Date.now();
+      chatSent = chatSent.filter((x) => now - x < 10000);
+      if (chatSent.length >= 5) { toast('Espera un momento antes de mandar otro mensaje.', 'err'); return; }
+      chatSent.push(now);
+      if (ui.host) ui.host.say(text);
+      else ui.guest.say(text); // aparece cuando el anfitrión lo reparte (así todos ven lo mismo)
+      input.value = '';
+    });
+  });
   function saveCopy() {
     if (!ui.guestView || HUMO) return;
     store.set(KEYS.copy, C.encodeCopy(ui.guestView, ui.netCode || 'XXXX'));
@@ -3725,6 +3992,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function leaveNet() {
     if (ui.guest) { ui.guest.leave(); ui.guest = null; ui.guestView = null; }
     if (ui.host) { ui.host.leave(); ui.host = null; }
+    setRoomParam(null);
+    ui.chat = []; ui.chatUnread = 0; renderChat(); chatOpen(false); syncChat();
     $('#lobby').hidden = true; $('#onlineStart').hidden = false; $('#netInfo').textContent = '';
   }
   async function reopenRoom() {
@@ -3733,7 +4002,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const net = await openNet(code, 'host');
     if (!net || net.error) { toast((net && net.error) || 'No se pudo reabrir la sala.', 'err'); return; }
     const h = makeHost(net, code, { name: g.players[0].name });
-    h.seats = g.players.map((p, i) => ({ name: p.name, token: null, peer: null, connected: i === 0 || p.kind === 'ai', lastSeen: Date.now(), host: i === 0, bot: false, reserved: false, level: p.aiLevel, awaySince: 0 }));
+    h.seats = g.players.map((p, i) => ({ name: p.name, token: null, peer: null, connected: i === 0 || p.kind === 'ai', lastSeen: Date.now(), host: i === 0, bot: false, reserved: false, level: p.aiLevel, awaySince: 0, color: p.color, letter: LTR(g, i) }));
     h.started = true;
     ui.host = h;
     toast('Sala ' + code + ' reabierta: los invitados pueden volver a entrar con el mismo código.');
@@ -3848,6 +4117,20 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   if (HUMO === '1') { humoLocal(); return; }
   if (HUMO === 'red') { humoRed(); return; }
   show('home');
+  const salaParam = (params.get('sala') || '').trim().toUpperCase();
+  if (salaParam) {
+    if (new RegExp('^[' + C.SEED_ALPHABET + ']{4}$').test(salaParam)) {
+      setupOneRow('netName', prefs.names[0] || '', 0);
+      $('#netCode').value = salaParam;
+      show('online');
+      $('#netInfo').textContent = 'Te invitaron a la sala ' + salaParam + '. Escribe tu nombre y entra.';
+      if ($('#netName').value) $('#btnJoin').focus(); else $('#netName').focus();
+    } else {
+      setRoomParam(null);
+      toast('El enlace de la sala no es válido.', 'err');
+    }
+    return;
+  }
   const rawHash = location.hash || '';
   const wantsDesign = /modo=dise(ñ|%C3%B1|n)ar/i.test(rawHash);
   const link = rawHash && rawHash !== '#' ? C.decodeUrl(rawHash) : null;
