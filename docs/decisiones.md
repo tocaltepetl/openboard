@@ -31,7 +31,7 @@ Registro de decisiones de openboard: qué se decidió, por qué y qué se descar
 - Se publica solo desde GitHub Actions, con los workflows de `camiones-basura-gdl`:
   - `release.yml`: con cada push a `main` calcula la versión a partir de los commits (Conventional Commits). Si hay `feat` o `fix`, espera aprobación en el ambiente «production», despliega y crea el tag y el Release.
   - `desplegar.yml`: publica a mano un tag (para regresar a una versión) o `main`.
-  - `vista-previa.yml` y `vista-previa-fork.yml`: una URL de vista previa en cada PR.
+  - `vista-previa.yml`: una URL de vista previa en cada PR de una rama del repo. (`vista-previa-fork.yml` se quitó el 2026-12-08: GitHub bloquea `pull_request_target` en repos públicos.)
   - `pr-titulo.yml`: el título del PR sigue Conventional Commits.
   - `pruebas.yml` (propio de openboard): `npm run check`, `npm test` y `wrangler deploy --dry-run` en cada PR.
 - Merge solo con squash, como en los demás repos de la organización: el título del PR queda como el commit en `main`, y de ahí salen la versión y las notas. Los merges anteriores al despliegue se quedan como están.
