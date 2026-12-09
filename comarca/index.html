@@ -518,6 +518,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     </div>
     <div id="lobby" class="col card" hidden>
       <h3>Sala <span id="lobbyCode"></span></h3>
+      <div id="lobbyShare" class="row" hidden><button type="button" id="btnRoomLink">🔗 Copiar enlace de la sala</button></div>
       <ul id="lobbyList"></ul>
       <p id="lobbyInfo" class="muted"></p>
       <div id="lobbyBots" class="row" hidden><span>Agregar bot:</span><button type="button" id="botEasy">🤖 Fácil</button><button type="button" id="botNormal">🤖 Normal</button></div>
@@ -3054,12 +3055,12 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     openDialog('menu', '<h2 id="dlgTitle">Menú</h2><div class="col">' +
       (!isGuest() && !ui.viewOnly ? optBtn('id="mLink"', 'E', 'Copiar enlace (solo la semilla)') + optBtn('id="mSave"', 'G', 'Guardar partida como archivo') : '') +
       optBtn('id="mRules"', 'R', 'Reglas') + optBtn('id="mLog"', 'L', 'Registro: ' + LOG_MODES[prefs.logMode].label + ' (cambiar)') + optBtn('id="mStats"', 'D', 'Datos de los rivales: ' + STATS_MODES[!!prefs.hideStats].label + ' (cambiar)') + optBtn('id="mTheme"', 'T', 'Cambiar tema (' + ({ auto: 'automático', light: 'claro', dark: 'oscuro' }[OB.theme()]) + ')') + optBtn('id="mSkin"', 'A', 'Ambientación: ' + SKIN.emoji + ' ' + SKIN.name + '…') +
-      (ui.host ? optBtn('id="mClose" class="danger"', 'C', 'Cerrar la sala') : '') +
+      (ui.host ? optBtn('id="mRoomLink"', 'K', 'Copiar enlace de la sala ' + ui.host.code) + optBtn('id="mClose" class="danger"', 'C', 'Cerrar la sala') : '') +
       (isGuest() && ui.guest.seat === null && st && st.players.some((q, k) => k > 0 && q.kind === 'ai') && st.phase !== 'ended' ? optBtn('id="mJoin" class="primary"', 'J', 'Jugar en el lugar de un bot') : '') +
       '<div class="row" id="mSpeed"></div>' +
       optBtn('id="mHome"', 'S', 'Salir al inicio' + (isGuest() && ui.guest.seat !== null && st.phase !== 'ended' ? ' (un bot sigue por ti)' : online || ui.viewOnly ? '' : ' (queda guardada)')) + escBtn('id="mBack"', 'Volver al juego') + '</div>', () => {
       const on = (id, fn) => { const b = $(id); if (b) b.onclick = () => { closeDialog(true); fn(); }; };
-      on('#mLink', copyLink); on('#mSave', saveFile);
+      on('#mLink', copyLink); on('#mSave', saveFile); on('#mRoomLink', () => copyRoomLink(ui.host.code));
       on('#mRules', () => { ui.rulesBack = 'play'; show('rules'); });
       on('#mLog', () => { cycleLogMode(); afterChange(); });
       on('#mStats', () => { setHideStats(!prefs.hideStats); render(); afterChange(); });
@@ -3070,7 +3071,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       on('#mHome', leaveGame);
       on('#mJoin', () => { ui.guest.rejoin(); toast('Pidiendo un lugar al anfitrión…'); });
       on('#mBack', () => afterChange());
-      ui.dlg.keys = letterKeys([['e', () => $('#mLink') && $('#mLink').click()], ['g', () => $('#mSave') && $('#mSave').click()], ['r', () => $('#mRules').click()], ['l', () => $('#mLog').click()], ['d', () => $('#mStats').click()], ['t', () => $('#mTheme').click()], ['a', () => $('#mSkin').click()], ['c', () => $('#mClose') && $('#mClose').click()], ['s', () => $('#mHome').click()], ['j', () => $('#mJoin') && $('#mJoin').click()]]);
+      ui.dlg.keys = letterKeys([['e', () => $('#mLink') && $('#mLink').click()], ['g', () => $('#mSave') && $('#mSave').click()], ['r', () => $('#mRules').click()], ['l', () => $('#mLog').click()], ['d', () => $('#mStats').click()], ['t', () => $('#mTheme').click()], ['a', () => $('#mSkin').click()], ['c', () => $('#mClose') && $('#mClose').click()], ['k', () => $('#mRoomLink') && $('#mRoomLink').click()], ['s', () => $('#mHome').click()], ['j', () => $('#mJoin') && $('#mJoin').click()]]);
     }, { onClose: () => afterChange() });
   };
   let logEsc = null; // Esc cierra el registro desplegable (pila de comun/ui.js)
@@ -3090,6 +3091,29 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       $('#lClose').onclick = () => closeDialog();
     });
     OB.copyText(url).then((ok) => { if (ok) toast('Enlace copiado.'); else fallback(); });
+  }
+  // Enlace directo a una sala en línea: ?sala=CÓDIGO (sin #, que es de la semilla). Conserva ?net=local para las pruebas.
+  function roomUrl(code) {
+    const u = new URL(location.href);
+    u.hash = '';
+    ['humo', 'debug'].forEach((k) => u.searchParams.delete(k));
+    u.searchParams.set('sala', code);
+    return u.toString();
+  }
+  function setRoomParam(code) {
+    try {
+      const u = new URL(location.href);
+      if (code) u.searchParams.set('sala', code); else u.searchParams.delete('sala');
+      history.replaceState(null, '', u.pathname + u.search + u.hash);
+    } catch (e) { /* p. ej. en un visor */ }
+  }
+  function copyRoomLink(code) {
+    const url = roomUrl(code);
+    const fallback = () => openDialog('link', '<h2 id="dlgTitle">Enlace de la sala ' + esc(code) + '</h2><p>Quien lo abra llega directo a la sala; solo tiene que escribir su nombre.</p><input id="linkIn" readonly value="' + esc(url) + '" style="width:100%"><div class="row" style="margin-top:8px">' + escBtn('id="lClose"', 'Cerrar') + '</div>', () => {
+      const i = $('#linkIn'); i.focus(); i.select();
+      $('#lClose').onclick = () => closeDialog();
+    });
+    OB.copyText(url).then((ok) => { if (ok) toast('Enlace de la sala copiado.'); else fallback(); });
   }
   function download(name, text) {
     try {
@@ -3641,9 +3665,10 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       (p.connected === false ? ' <span class="warn">desconectado</span>' : '') + '</li>').join('');
     $('#lobbyBots').hidden = !isHost || players.length >= 4;
     $$('[data-unbot]').forEach((b) => { b.onclick = () => ui.host.removeBot(+b.dataset.unbot); });
+    $('#lobbyShare').hidden = !isHost;
     $('#btnStartNet').hidden = !isHost;
     $('#btnStartNet').disabled = players.length < 3;
-    $('#lobbyInfo').textContent = isHost ? (players.length < 3 ? 'Comparte el código o agrega bots. Hacen falta de 3 a 4 jugadores.' : 'Listos para empezar.') : 'Esperando a que el anfitrión empiece.';
+    $('#lobbyInfo').textContent = isHost ? (players.length < 3 ? 'Comparte el enlace o el código, o agrega bots. Hacen falta de 3 a 4 jugadores.' : 'Listos para empezar.') : 'Esperando a que el anfitrión empiece.';
   }
   $('#btnHost').onclick = async () => {
     const name = netName();
@@ -3659,6 +3684,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     $('#netInfo').textContent = 'Sala abierta' + (net.kind === 'local' ? ' (prueba local en este navegador)' : '') + '.';
     renderLobby(ui.host.seats, true);
   };
+  $('#btnRoomLink').onclick = () => { if (ui.host) copyRoomLink(ui.host.code); };
   $('#botEasy').onclick = () => { if (ui.host) ui.host.addBot('easy'); };
   $('#botNormal').onclick = () => { if (ui.host) ui.host.addBot('normal'); };
   $('#btnStartNet').onclick = () => {
@@ -3678,6 +3704,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     $('#lobbyCode').textContent = code;
     $('#netInfo').textContent = 'Conectado. Esperando respuesta del anfitrión…';
     ui.netCode = code;
+    setRoomParam(code);
     ui.guest = makeGuest(net, {
       name, token: guestToken(),
       onWelcome: (m) => { $('#netInfo').textContent = m.seat === null ? 'La partida ya empezó: entras como espectador.' : 'Dentro de la sala.'; renderLobby(m.players, false); },
@@ -3698,7 +3725,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         saveCopy();
         closeDialog(true);
         openDialog('closed', '<h2 id="dlgTitle">La sala se cerró</h2><p>' + esc(reason || 'El anfitrión cerró la sala.') + '</p><p>Guardamos la última vista para que puedas verla desde el inicio.</p>' + okBtn('id="clOk"', 'Ir al inicio'), () => {
-          $('#clOk').onclick = () => { closeDialog(true); ui.guest = null; leaveGame(); };
+          $('#clOk').onclick = () => { closeDialog(true); ui.guest = null; setRoomParam(null); leaveGame(); };
         }, { closable: false });
       },
     });
@@ -3711,6 +3738,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function leaveNet() {
     if (ui.guest) { ui.guest.leave(); ui.guest = null; ui.guestView = null; }
     if (ui.host) { ui.host.leave(); ui.host = null; }
+    setRoomParam(null);
     $('#lobby').hidden = true; $('#onlineStart').hidden = false; $('#netInfo').textContent = '';
   }
   async function reopenRoom() {
@@ -3834,6 +3862,20 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   if (HUMO === '1') { humoLocal(); return; }
   if (HUMO === 'red') { humoRed(); return; }
   show('home');
+  const salaParam = (params.get('sala') || '').trim().toUpperCase();
+  if (salaParam) {
+    if (new RegExp('^[' + C.SEED_ALPHABET + ']{4}$').test(salaParam)) {
+      $('#netName').value = prefs.names[0] || '';
+      $('#netCode').value = salaParam;
+      show('online');
+      $('#netInfo').textContent = 'Te invitaron a la sala ' + salaParam + '. Escribe tu nombre y entra.';
+      if ($('#netName').value) $('#btnJoin').focus(); else $('#netName').focus();
+    } else {
+      setRoomParam(null);
+      toast('El enlace de la sala no es válido.', 'err');
+    }
+    return;
+  }
   const rawHash = location.hash || '';
   const wantsDesign = /modo=dise(ñ|%C3%B1|n)ar/i.test(rawHash);
   const link = rawHash && rawHash !== '#' ? C.decodeUrl(rawHash) : null;

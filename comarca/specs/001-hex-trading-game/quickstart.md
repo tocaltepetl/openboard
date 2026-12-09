@@ -75,7 +75,7 @@ Se abre `index.html` con doble clic (`file://`) y se repite desde un servidor es
 6. **Datos malos (FR-029)**: se abre `#v=1&s=0OO1IL`, `#v=9&s=K7PQ3M` y un `.json` editado a
    mano con 20 piedras de más. En cada caso sale un toast y la partida actual queda intacta.
 7. **En línea (US5, SC-007)**: con `?net=local` en tres pestañas, o con tres dispositivos y
-   PeerJS, el anfitrión crea la sala, los invitados entran con el código y aparecen en la lista.
+   PeerJS, el anfitrión crea la sala, los invitados entran con el código (o con el enlace «Copiar enlace de la sala», `?sala=CÓDIGO`, que abre la sala con el código ya puesto) y aparecen en la lista.
    Se juega. Desde la consola de un invitado se manda una `intent` fuera de turno: se rechaza y
    el estado no cambia. Se cierra la pestaña de un invitado y se vuelve a abrir: recupera su
    puesto y su mano en < 10 s. Si se deja desconectado en su turno, se salta a los 60 s. Cuando
