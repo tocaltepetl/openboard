@@ -224,6 +224,8 @@ table.facts tr + tr { border-top: 1px dashed var(--line); }
 #rollBanner.seven { top: 50%; transform: translate(-50%, -50%); flex-direction: column; gap: 6px; padding: 16px 22px; border: 3px solid #b3170b; background: #2a0d0b; color: #fff; text-align: center; white-space: normal; width: min(88%, 340px); }
 #rollBanner.seven .bigtxt { font-size: 2.3rem; font-weight: 900; letter-spacing: .08em; color: #ff5b4a; line-height: 1; }
 #rollBanner.seven .sub { font-size: .95rem; }
+#rollBanner.seven .rb-x { position: absolute; top: 4px; right: 4px; pointer-events: auto; min-width: 36px; min-height: 36px; padding: 0; border-radius: 50%; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.4); font-size: 1.1rem; line-height: 1; cursor: pointer; }
+#rollBanner.seven .rb-x:hover { background: rgba(255,255,255,.15); }
 #rollBanner.seven .rbrow { display: flex; gap: 8px; align-items: center; }
 #rollBanner.seven.show { animation: sevenIn calc(.5s * var(--k, 1)) cubic-bezier(.2,1.6,.4,1); }
 #rollBanner.seven.shake { animation: shake calc(.45s * var(--k, 1)) ease-in-out; }
@@ -1578,6 +1580,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const el = $('#rollBanner'), wrap = $('#boardWrap'), sum = dice[0] + dice[1], seven = sum === 7;
     const calm = reducedMotion();
     clearTimeout(ui.rollTimer); clearInterval(ui.rollSpin);
+    if (ui.rollEsc) { ui.rollEsc(); ui.rollEsc = null; }
     clearTimeout(ui.turnTimer); $('#turnBanner').hidden = true;
     wrap.classList.remove('seven-fx');
     el.hidden = false;
@@ -1586,10 +1589,19 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
         wrap.classList.add('seven-fx');
         el.className = 'seven';
         el.innerHTML = '<span class="rbrow">' + ROBBER_ICON + '<span class="bigtxt">¡SIETE!</span>' + ROBBER_ICON + '</span><span class="rbrow">' + dice.map(dieSvg).join('') + '</span>' +
-          '<span class="sub"><b>' + esc(pname(st, seat)) + '</b> sacó 7. ¡Llegan ' + esc(W.robber) + '!</span><span class="sub">Quien tenga más de 7 cartas pierde la mitad. Nadie cobra este turno.</span>';
+          '<span class="sub"><b>' + esc(pname(st, seat)) + '</b> sacó 7. ¡Llegan ' + esc(W.robber) + '!</span><span class="sub">Quien tenga más de 7 cartas pierde la mitad. Nadie cobra este turno.</span>' +
+          '<button type="button" class="rb-x" tabindex="-1" title="Cerrar (Esc)">✕</button>';
         void el.offsetWidth;
-        if (!calm) { el.classList.add('show'); setTimeout(() => { el.classList.remove('show'); void el.offsetWidth; el.classList.add('shake'); }, 520 * ak()); }
-        ui.rollTimer = setTimeout(() => { el.hidden = true; wrap.classList.remove('seven-fx'); }, 3200 * ak());
+        if (!calm) { el.classList.add('show'); setTimeout(() => { if (el.classList.contains('seven')) { el.classList.remove('show'); void el.offsetWidth; el.classList.add('shake'); } }, 520 * ak()); }
+        // Se cierra solo, con la ✕ o con Esc.
+        const close = () => {
+          clearTimeout(ui.rollTimer);
+          if (ui.rollEsc) { ui.rollEsc(); ui.rollEsc = null; }
+          el.hidden = true; wrap.classList.remove('seven-fx');
+        };
+        el.querySelector('.rb-x').onclick = close;
+        ui.rollEsc = OB.pushEsc(() => { ui.rollEsc = null; close(); });
+        ui.rollTimer = setTimeout(close, 3200 * ak());
       } else {
         el.className = '';
         el.innerHTML = dice.map(dieSvg).join('') + '<span>' + esc(pname(st, seat)) + ' sacó <b>' + sum + '</b></span>';
