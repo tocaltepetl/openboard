@@ -546,6 +546,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       <label class="col">Semilla del tablero y del azar
         <span class="row"><input id="seedIn" maxlength="8" style="text-transform:uppercase; width: 9em"> <button type="button" id="seedNew">Otra</button></span>
       </label>
+      <div class="col" style="gap:2px"><div class="row"><label for="starterSel">Empieza:</label> <select id="starterSel"></select></div>
+        <small class="muted">Quien empieza coloca primero y tira primero; los demás siguen en orden.</small></div>
       <p id="boardNote" class="muted"></p>
       <p id="setupErr" class="warn" role="alert"></p>
       <div class="row"><button type="submit" class="primary">Empezar</button></div>
@@ -577,6 +579,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     <p id="netInfo" class="muted" role="status"></p>
   </div>
 </section>
+      <div id="lobbyStarter" class="col" style="gap:2px" hidden><div class="row"><label for="lobbyStarterSel">Empieza:</label> <select id="lobbyStarterSel"></select></div>
+        <small class="muted">Quien empieza coloca primero y tira primero; los demás siguen en orden.</small></div>
 
 <!-- Jugar -->
 <section id="play" class="screen" hidden>
@@ -1135,8 +1139,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     box.innerHTML =
       '<p><b>Meta:</b> el primero en llegar a <b>10 puntos</b> en su turno gana.</p>' +
       (SKIN !== SKINS.comarca ? '<p class="muted">Ambientación: ' + e(SKIN.emoji + ' ' + SKIN.name) + '. Solo cambian los nombres y el aspecto; las reglas son las mismas.</p>' : '') +
-      '<h3>Preparación</h3><p>' + e('Cada quien pone un ' + w.settlement + ' y un ' + w.road + ' unido a él. El orden va de ida y vuelta (1, 2, 3, 3, 2, 1). El segundo ' + w.settlement + ' cobra un recurso de cada casilla vecina.') + '</p>' +
-      '<h3>Tu turno</h3><ol><li>' + e('Puedes jugar una carta ' + w.deck + ' (como mucho una por turno).') + '</li>' +
+      '<h3>Preparación</h3><p>' + e('Cada quien pone un ' + w.settlement + ' y un ' + w.road + ' unido a él. Al crear la partida se elige quién empieza (o se sortea) y el orden va de ida y vuelta (1, 2, 3, 3, 2, 1). El segundo ' + w.settlement + ' cobra un recurso de cada casilla vecina.') + '</p>' +
+      '<h3>Tu turno</h3><ol><li>' + e('Puedes jugar una carta ' + w.deck + ' (antes o después de tirar, como mucho una por turno, y no la que compraste en ese mismo turno).') + '</li>' +
       '<li>' + e('Tira los dados. Cada casilla con ese número da 1 recurso a cada ' + w.settlement + ' vecino y 2 a cada ' + w.city + '. La casilla con ') + '<b>' + e(w.robber) + '</b> no produce.</li>' +
       '<li>Comercia con los demás o con el banco (4:1, o 3:1 y 2:1 con puertos) y construye.</li><li>Termina el turno.</li></ol>' +
       '<h3>Si sale un 7</h3><p>' + e('Quien tenga más de 7 cartas descarta la mitad. Luego mueves a ' + w.robber + ' a otra casilla y robas una carta al azar a un rival con construcción junto a ella.') + '</p>' +
@@ -3031,9 +3035,24 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     // Cada fila evita las letras de las demás (las de arriba ganan).
     const all = idRowsOf($('#nameRows'));
     all.forEach((r) => bindIdRow(r, checkLocalRows, () => new Set(all.filter((x) => x !== r && $('.lt', x).value).map((x) => $('.lt', x).value))));
+    $('#starterSel').value = 'azar';
     checkLocalRows();
   }
-  const checkLocalRows = () => { const m = checkIdRows(idRowsOf($('#nameRows'))); $('#nameRowsMsg').textContent = m; return m; };
+  const checkLocalRows = () => { const m = checkIdRows(idRowsOf($('#nameRows'))); $('#nameRowsMsg').textContent = m; drawStarter(); return m; };
+  // «Empieza»: al azar (sale de la semilla) o alguien en particular.
+  const ROBOT_NAMES = ['Robota Ana', 'Robot Beto', 'Robota Cleo'];
+  function fillStarter(sel, names, value) {
+    sel.innerHTML = '<option value="azar">🎲 Al azar</option>' + names.map((n, i) => '<option value="' + i + '">' + esc(n || 'Jugador ' + (i + 1)) + '</option>').join('');
+    sel.value = value;
+    if (sel.selectedIndex < 0) sel.value = 'azar';
+  }
+  function drawStarter() {
+    const names = setupState.mode === 'local' ? $$('#nameRows .nm').map((x) => x.value.trim()) : [$('#aiName').value.trim() || 'Tú'].concat(ROBOT_NAMES.slice(0, setupState.rivals));
+    fillStarter($('#starterSel'), names, $('#starterSel').value || 'azar');
+  }
+  function sayStarter(st) {
+    if (!HUMO && st.phase === 'setup' && st.setup.step === 0 && st.setup.need === 'settlement') toast(isMineSeat(st.current) && st.config.mode !== 'local' ? 'Empiezas tú.' : 'Empieza ' + pname(st, st.current) + '.');
+  }
   // Una sola fila (contra la computadora o en línea).
   function setupOneRow(nmId, name, color) {
     const nm = $('#' + nmId), row = nm.closest('.idrow'), lt = $('.lt', row), cl = $('.cl', row);
@@ -3043,7 +3062,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     lt.value = initialOf(nm.value) || ''; lt.dataset.auto = '1';
     return checkOneRow(nmId);
   }
-  function checkOneRow(nmId) { const m = checkIdRows([$('#' + nmId).closest('.idrow')]); $('#' + nmId + 'Msg').textContent = m; return m; }
+  function checkOneRow(nmId) { const m = checkIdRows([$('#' + nmId).closest('.idrow')]); $('#' + nmId + 'Msg').textContent = m; if (nmId === 'aiName') drawStarter(); return m; }
   const rowVals = (nmId) => { const row = $('#' + nmId).closest('.idrow'); return { name: $('.nm', row).value.trim(), letter: C.cleanLetter($('.lt', row).value), color: +$('.cl', row).value }; };
   function pressed() {
     $$('[data-log]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.log === prefs.logMode)));
@@ -3059,8 +3078,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   $$('[data-stats]').forEach((b) => { b.onclick = () => { prefs.hideStats = b.dataset.stats === 'hide'; savePrefs(); pressed(); }; });
   $('#n3').onclick = () => { setupState.n = 3; drawNameRows(); pressed(); };
   $('#n4').onclick = () => { setupState.n = 4; drawNameRows(); pressed(); };
-  $('#r2').onclick = () => { setupState.rivals = 2; pressed(); };
-  $('#r3').onclick = () => { setupState.rivals = 3; pressed(); };
+  $('#r2').onclick = () => { setupState.rivals = 2; drawStarter(); pressed(); };
+  $('#r3').onclick = () => { setupState.rivals = 3; drawStarter(); pressed(); };
   $('#lvEasy').onclick = () => { setupState.level = 'easy'; pressed(); };
   $('#lvNormal').onclick = () => { setupState.level = 'normal'; pressed(); };
   $('#seedNew').onclick = () => { $('#seedIn').value = C.newSeed(randU32); };
@@ -3081,10 +3100,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       const v = rowVals('aiName'), me = v.name;
       players = [{ name: me, color: v.color, letter: v.letter, kind: 'human', aiLevel: null }];
       // Los bots toman los colores que quedan y la inicial de su nombre propio (Ana, Beto, Cleo) si está libre.
-      const robotNames = ['Robota Ana', 'Robot Beto', 'Robota Cleo'];
       const tl = new Set([v.letter]), tc = new Set([v.color]);
       for (let i = 0; i < setupState.rivals; i++) {
-        const nm = robotNames[i], color = freeColor(null, tc), letter = freeLetter(nm.split(' ').pop(), null, tl);
+        const nm = ROBOT_NAMES[i], color = freeColor(null, tc), letter = freeLetter(nm.split(' ').pop(), null, tl);
         tc.add(color); tl.add(letter);
         players.push({ name: nm, color, letter, kind: 'ai', aiLevel: setupState.level });
       }
@@ -3092,7 +3110,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     }
     prefs.lastMode = setupState.mode; savePrefs();
     let g;
-    try { g = C.newGame({ seed, players, mode: setupState.mode, board: ui.setupBoard || null }); }
+    const who = $('#starterSel').value;
+    const first = who === 'azar' ? C.drawFirst(seed, players.length) : +who;
+    try { g = C.newGame({ seed, players, first, mode: setupState.mode, board: ui.setupBoard || null }); }
     catch (e) { $('#setupErr').textContent = 'No se pudo crear la partida: ' + errText(e.code); return; }
     const slot = ui.setupForeign ? KEYS.foreign : KEYS.game;
     const go = () => beginGame(g, slot);
@@ -3162,6 +3182,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       d.querySelectorAll('[data-as]').forEach((b) => { b.onclick = () => { ui.dbg.seat = b.dataset.as === '' ? null : +b.dataset.as; ui.pick = null; render(); again(); }; });
       d.querySelectorAll('[data-sum]').forEach((b) => { b.onclick = () => { ui.dbg.dice = b.dataset.sum ? b.dataset.sum.split(',').map(Number) : null; if (ui.dbg.dice) ui.dbg.force = true; again(); }; });
       d.querySelectorAll('[data-tg]').forEach((b) => { b.onclick = () => { ui.dbg.target = +b.dataset.tg; again(); }; });
+    sayStarter(g);
       const setRes = (r, k) => dbgMutate(pname(st, tgt) + (k > 0 ? ' recibe ' : ' pierde ') + '1 ' + TEXTOS.res[r], (s) => { const h = s.players[tgt].hand; if (k < 0 && h[r] <= 0) return; h[r] += k; s.bank[r] -= k; });
       C.RESOURCES.forEach((r) => {
         q('[data-g-inc="' + r + '"]').onclick = () => { setRes(r, 1); again(); };
@@ -3646,8 +3667,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     }
     function presence() { net.emit(msg({ t: 'presence', seats: h.seats.map((s) => ({ connected: s.connected, name: s.name })) })); }
     h.changed = () => { h.rev++; pushState(false); };
-    h.lobby = () => { net.emit(msg({ t: 'lobby', players: publicPlayers(), config: { started: h.started } })); h.onLobby(); };
+    h.lobby = () => { net.emit(msg({ t: 'lobby', players: publicPlayers(), config: { started: h.started, first: h.seats.indexOf(h.first) } })); h.onLobby(); };
     net.on((data, from) => {
+      first: null, // puesto que empieza; null = al azar
       if (h.closed) return;
       const r = C.parseNetMessage(data);
       if (!r.ok) { if (data && typeof data === 'object' && typeof data.t === 'string' && ['hello', 'intent', 'ping', 'bye'].includes(data.t)) send(from, { t: 'error', code: r.error === 'proto' ? 'proto' : 'bad-message' }); return; }
@@ -3760,7 +3782,10 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     h.beat = setInterval(() => { if (!h.closed) { if (h.started) { pushState(true); presence(); } else h.lobby(); } }, T(5000));
     h.start = (seed) => {
       const players = h.seats.map((s, i) => ({ name: s.name, color: s.color, letter: s.letter, kind: s.host ? (opts.hostKind || 'human') : s.bot ? 'ai' : 'remote', aiLevel: s.host && opts.hostKind === 'ai' ? 'easy' : s.bot ? s.level : null }));
-      const g = C.newGame({ seed, players, mode: 'online' });
+      const pick = h.seats.indexOf(h.first);
+      // La prueba de humo en red siempre empieza por el anfitrión.
+      const first = HUMO ? 0 : pick >= 0 ? pick : C.drawFirst(seed, players.length);
+      const g = C.newGame({ seed, players, first, mode: 'online' });
       h.started = true;
       beginGame(g, HUMO ? KEYS.game : KEYS.game);
       h.rev++;
@@ -3840,7 +3865,13 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     if (m) { $('#netInfo').textContent = ''; const f = $('#onlineStart .bad'); if (f) f.focus(); return false; }
     return true;
   }
-  function renderLobby(players, isHost) {
+  $('#lobbyStarterSel').onchange = () => {
+    if (!ui.host) return;
+    const v = $('#lobbyStarterSel').value;
+    ui.host.first = v === 'azar' ? null : ui.host.seats[+v] || null;
+    ui.host.lobby();
+  };
+  function renderLobby(players, isHost, config) {
     $('#onlineStart').hidden = true;
     syncChat();
     $('#lobby').hidden = false;
@@ -3854,7 +3885,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     $('#btnStartNet').hidden = !isHost;
     $('#btnStartNet').disabled = players.length < 3;
     if (!ui.chat.length) renderChat();
-    $('#lobbyInfo').textContent = isHost ? (players.length < 3 ? 'Comparte el enlace o el código, o agrega bots. Hacen falta de 3 a 4 jugadores.' : 'Listos para empezar.') : 'Esperando a que el anfitrión empiece.';
+    $('#lobbyInfo').textContent = isHost ? (players.length < 3 ? 'Comparte el enlace o el código, o agrega bots. Hacen falta de 3 a 4 jugadores.' : 'Listos para empezar.') : 'Esperando a que el anfitrión empiece.' + (config ? ' Coloca primero: ' + ((players[config.first] || {}).name || 'al azar') + '.' : '');
   }
   $('#btnHost').onclick = async () => {
     const name = netName();
@@ -3896,17 +3927,19 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     ui.guest = makeGuest(net, {
       name, token: guestToken(), letter: idv.letter, color: idv.color,
       onWelcome: (m) => { $('#netInfo').textContent = m.seat === null ? 'La partida ya empezó: entras como espectador.' : 'Dentro de la sala.'; renderLobby(m.players, false); },
-      onLobby: (m) => renderLobby(m.players, false),
+      onLobby: (m) => renderLobby(m.players, false, 'first' in m.config ? m.config : null),
       onState: (v) => {
         ui.guestPending = 0;
         if (ui.guestQueue && ui.guestQueue.length) { const next = ui.guestQueue.shift(); setTimeout(() => doAction(next), 0); }
         ui.guestView = v;
-        if (ui.screen !== 'play') { ui.pick = null; ui.endSeen = false; show('play'); }
+        if (ui.screen !== 'play') { ui.pick = null; ui.endSeen = false; show('play'); sayStarter(v); }
         render(); afterChange();
       },
       onReject: (code) => { ui.guestPending = 0; ui.guestQueue = []; toast(errText(code), 'err'); },
       onPresence: () => render(),
       onChat: (m) => onChat(m, m.seat !== null ? m.seat === ui.guest.seat : ui.guest.seat === null && m.from === name),
+    $('#lobbyStarter').hidden = !isHost;
+    if (isHost) { const k = ui.host.seats.indexOf(ui.host.first); fillStarter($('#lobbyStarterSel'), players.map((p) => p.name), k < 0 ? 'azar' : String(k)); }
       onError: (code) => { toast(errText(code), 'err'); },
       onLost: () => { toast('Se perdió la conexión con el anfitrión. Reintentando…', 'err'); saveCopy(); },
       onBack: () => toast('Conexión recuperada.'),
