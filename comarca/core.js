@@ -345,6 +345,9 @@
         if (letter) out.letter = letter; // solo si se eligió: así las partidas de antes quedan idénticas
         return out;
       });
+      // Quién coloca y juega primero (0 si no se dice).
+      const first = cfg.first === undefined || cfg.first === null ? 0 : cfg.first;
+      if (!isInt(first) || first < 0 || first >= players.length) throw CoreError('bad-action', 'primero');
       let board;
       if (cfg.board !== undefined && cfg.board !== null) {
         const err = validateBoard(cfg.board, { strict: cfg.board.origin === 'seed' });
@@ -359,11 +362,11 @@
       const bank = emptyRes();
       RESOURCES.forEach((r) => { bank[r] = BANK_START; });
       return {
-        v: FORMAT_VERSION, seed, config: { players: players.length, mode },
+        v: FORMAT_VERSION, seed, config: Object.assign({ players: players.length, mode }, first ? { first } : {}), // solo si no es 0: las partidas de antes quedan idénticas
         board, robber, players,
         buildings: new Array(NV).fill(null), roads: new Array(NE).fill(null),
         bank, deck: sh.array, rng: sh.rng,
-        turn: 0, current: 0, phase: 'setup',
+        turn: 0, current: first, phase: 'setup',
         setup: { step: 0, need: 'settlement', lastVertex: null },
         dice: null, rolled: false, pendingDiscard: {}, cardPlayedThisTurn: false, freeRoads: 0,
         offer: null, offerSeq: 0,
@@ -376,7 +379,11 @@
     const handTotal = (p) => (p.hand ? sumRes(p.hand) : (p.handCount || 0));
     const deckLen = (s) => (Array.isArray(s.deck) ? s.deck.length : (s.deckCount || 0));
     const nPlayers = (s) => s.players.length;
-    const setupSeat = (s, step) => { const n = nPlayers(s); return step < n ? step : 2 * n - 1 - step; };
+    const firstSeat = (s) => s.config.first || 0;
+    // Ida y vuelta desde quien empieza.
+    const setupSeat = (s, step) => { const n = nPlayers(s); return (firstSeat(s) + (step < n ? step : 2 * n - 1 - step)) % n; };
+    // Sorteo de quién empieza: sale de la semilla, así la misma semilla da el mismo resultado.
+    const drawFirst = (seed, n) => Math.floor(next(fnv1a(seed + '/primero')).value * n);
     const backPhase = (s) => (s.rolled ? 'main' : 'preRoll');
     function canAfford(p, cost) {
       if (!p.hand) return false;
@@ -562,8 +569,8 @@
         ev.push(['build', { kind: 'road', at: a.edge }]);
         s.setup.step++;
         if (s.setup.step >= 2 * nPlayers(s)) {
-          s.setup = null; s.phase = 'preRoll'; s.current = 0; s.turn = 1;
-          ev.push(['turn', { seat: 0 }]);
+          s.setup = null; s.phase = 'preRoll'; s.current = firstSeat(s); s.turn = 1;
+          ev.push(['turn', { seat: s.current }]);
         } else {
           s.setup.need = 'settlement'; s.setup.lastVertex = null;
           s.current = setupSeat(s, s.setup.step);
@@ -1636,7 +1643,7 @@
     function encodeSave(o) {
       const out = {
         format: 'comarca-partida', v: FORMAT_VERSION, seed: o.seed,
-        config: { mode: o.config.mode, players: o.config.players.map((p) => Object.assign({ name: p.name, color: p.color, kind: p.kind, aiLevel: p.aiLevel === undefined ? null : p.aiLevel }, p.letter ? { letter: p.letter } : {})) },
+        config: Object.assign({ mode: o.config.mode, players: o.config.players.map((p) => Object.assign({ name: p.name, color: p.color, kind: p.kind, aiLevel: p.aiLevel === undefined ? null : p.aiLevel }, p.letter ? { letter: p.letter } : {})) }, o.config.first ? { first: o.config.first } : {}),
         board: o.board || null,
         actions: o.actions || [],
       };
@@ -1646,7 +1653,7 @@
     function saveFromGame(state, actions, withSnapshot) {
       return encodeSave({
         seed: state.seed,
-        config: { mode: state.config.mode, players: state.players },
+        config: { mode: state.config.mode, players: state.players, first: state.config.first },
         board: state.board.origin === 'custom' ? state.board : null,
         actions, snapshot: withSnapshot ? state : undefined,
       });
@@ -1668,7 +1675,7 @@
         if (o.board !== null && o.board !== undefined && validateBoard(o.board, { strict: o.board && o.board.origin === 'seed' })) return { ok: false, error: 'bad-shape' };
         let state;
         try {
-          state = newGame({ seed: o.seed, mode: o.config.mode, players: o.config.players, board: o.board || null });
+          state = newGame({ seed: o.seed, mode: o.config.mode, players: o.config.players, first: o.config.first, board: o.board || null });
         } catch (e) { return { ok: false, error: 'bad-shape' }; }
         const warnings = [], actions = [];
         for (let k = 0; k < o.actions.length; k++) {
@@ -1694,7 +1701,7 @@
           if (r && r.ok) { actions.push(imp); state = r.state; }
         }
         const save = {
-          seed: o.seed, config: { mode: state.config.mode, players: state.players.map((p) => Object.assign({ name: p.name, color: p.color, kind: p.kind, aiLevel: p.aiLevel }, p.letter ? { letter: p.letter } : {})) },
+          seed: o.seed, config: Object.assign({ mode: state.config.mode, players: state.players.map((p) => Object.assign({ name: p.name, color: p.color, kind: p.kind, aiLevel: p.aiLevel }, p.letter ? { letter: p.letter } : {})) }, state.config.first ? { first: state.config.first } : {}),
           board: o.board || null, actions,
         };
         let snapshotOk = false;
@@ -1906,7 +1913,7 @@
       AI_STYLE_IDS, aiSeed, aiStyle, aiDecide, aiRespondTrade,
       migrate, encodeUrl, decodeUrl, encodeSave, decodeSave, saveFromGame,
       encodePrefs, decodePrefs, encodeBoardFile, decodeBoardFile, encodeBoardLibrary, decodeBoardLibrary,
-      encodeCopy, decodeCopy, parseNetMessage, cleanChat, CHAT_MAX, cleanLetter,
+      encodeCopy, decodeCopy, parseNetMessage, cleanChat, CHAT_MAX, cleanLetter, drawFirst,
     };
   }
   const api = ComarcaCoreFactory();

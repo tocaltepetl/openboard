@@ -82,3 +82,37 @@ test('letra del jugador: opcional, un carácter, en mayúscula y sin repetir', (
   assert.deepEqual(r.save.config.players.map((p) => p.letter), ['M', 'Ñ', '7']);
   assert.equal(C.view(g, 0).players[1].letter, 'Ñ');
 });
+
+test('puede empezar cualquiera: la colocación va de ida y vuelta desde esa persona', () => {
+  const mk = (n, first) => C.newGame({ seed: SEED, mode: 'ai', first, players: Array.from({ length: n }, (_, i) => ({ name: 'J' + i, color: i, kind: 'ai' })) });
+  for (const n of [3, 4]) for (let first = 0; first < n; first++) {
+    let s = mk(n, first);
+    const order = [], acts = [];
+    while (s.phase === 'setup') {
+      if (s.setup.need === 'settlement') order.push(s.current);
+      const a = C.aiDecide(C.view(s, s.current), s.current, 'easy', 1);
+      acts.push(a); s = C.apply(s, a).state;
+    }
+    const ida = Array.from({ length: n }, (_, i) => (first + i) % n);
+    assert.deepEqual(order, ida.concat(ida.slice().reverse()));
+    assert.equal(s.current, first); // y tira primero
+    s.players.forEach((p) => { assert.equal(p.pieces.settlements, 3); assert.ok(sumRes(p.hand) > 0); });
+    // El guardado conserva quién empezó.
+    const text = C.saveFromGame(s, acts, true), r = C.decodeSave(text);
+    assert.ok(r.ok && r.snapshotOk); assert.deepEqual(r.warnings, []);
+    assert.equal(C.saveFromGame(r.state, r.save.actions, true), text);
+    assert.equal(JSON.parse(C.saveFromGame(s, acts)).config.first, first || undefined);
+  }
+  for (const bad of [-1, 3, 1.5, '1']) assert.throws(() => mk(3, bad), /primero/);
+  assert.ok(!('first' in mk(3).config)); // como antes
+});
+
+test('el sorteo de quién empieza sale de la semilla y es parejo', () => {
+  const { seeds } = require('./helpers');
+  for (const n of [3, 4]) {
+    const c = new Array(n).fill(0);
+    seeds(3000, 'primero').forEach((sd) => { c[C.drawFirst(sd, n)]++; });
+    c.forEach((x) => assert.ok(Math.abs(x / 3000 - 1 / n) < 0.04, c.join()));
+  }
+  assert.equal(C.drawFirst(SEED, 4), C.drawFirst(SEED, 4));
+});

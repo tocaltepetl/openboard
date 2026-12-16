@@ -205,7 +205,9 @@ abre el mismo tablero en otro navegador.
   distribución estándar del género (un 2, un 12 y dos de cada uno del 3 al 11), y el generador
   al azar NO DEBE poner dos casillas de 6 u 8 juntas.
 - **FR-003**: El tablero al azar DEBE salir de la semilla de la partida.
-- **FR-004**: La colocación inicial DEBE ser en serpiente (1→N y luego N→1): cada jugador pone un
+- **FR-004**: Al crear la partida se elige quién empieza: al azar (sale de la semilla) o alguien en
+  particular; en línea lo decide el anfitrión. Esa persona coloca y tira primero. La colocación
+  inicial DEBE ser en serpiente desde ahí (1→N y luego N→1): cada jugador pone un
   poblado y un camino unido a él, dos veces; el segundo poblado cobra un recurso de
   cada casilla vecina.
 - **FR-005**: El juego DEBE admitir 3 o 4 jugadores.

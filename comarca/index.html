@@ -211,13 +211,22 @@ table.facts tr + tr { border-top: 1px dashed var(--line); }
 .pl .off { color: var(--bad); font-size: .75rem; }
 #hand { background: var(--panel); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
 #handRes { display: flex; gap: 6px; justify-content: space-between; margin-bottom: 6px; }
+/* Cartas de gremio en la mano: siempre a la vista, con cuándo se puede usar cada una. */
+#handCards { display: flex; gap: 6px; margin-bottom: 6px; overflow-x: auto; scrollbar-width: thin; }
+#handCards[hidden] { display: none; }
+.gcard { flex: 0 0 auto; display: grid; grid-template-columns: auto auto; column-gap: 6px; align-items: center; justify-items: start; text-align: left; min-height: 44px; padding: 3px 10px 3px 6px; border-radius: 8px; border: 1.5px dashed var(--line); background: transparent; font-size: .8rem; line-height: 1.15; }
+.gcard .gi { grid-row: span 2; font-size: 1.35rem; }
+.gcard small { color: var(--muted); font-size: .7rem; }
+.gcard.on { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
+.gcard.on small { color: inherit; font-weight: 700; }
 .res { flex: 1; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 4px; align-items: center; justify-content: center; padding: 2px; border-radius: 8px; font-size: .7rem; }
 .res svg { width: 24px; height: 24px; grid-row: span 2; }
 .res b { font-size: 1.05rem; line-height: 1; }
 #handBtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 6px; }
 #handBtns .grp { display: grid; gap: 4px; grid-template-columns: repeat(var(--n), 1fr); grid-column: span var(--n); align-content: start; }
-/* Separador entre Construir, Comerciar y Turno. */
-#handBtns .grp:nth-child(3) { border-left: 2px solid var(--line); padding-left: 4px; margin-left: -3px; }
+/* Separadores entre grupos. En celular van dos filas: Construir + Turno y Cartas + Comerciar. */
+#handBtns .grp:nth-child(n+3) { border-left: 2px solid var(--line); padding-left: 4px; margin-left: -3px; }
+@media (max-width: 899px) { #handBtns .grp:nth-child(2), #handBtns .grp:nth-child(3) { order: -1; } }
 @media (min-width: 900px) { #handBtns .grp:nth-child(2) { border-left: 2px solid var(--line); padding-left: 4px; margin-left: -3px; } }
 #handBtns .grp h4 { grid-column: 1 / -1; margin: 0; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 #boardTools { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; z-index: 4; }
@@ -537,6 +546,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
           <button type="button" id="lvEasy" aria-pressed="false">Fácil</button><button type="button" id="lvNormal" aria-pressed="true">Normal</button>
         </div>
       </div>
+      <div class="col" style="gap:2px"><div class="row"><label for="starterSel">Empieza:</label> <select id="starterSel"></select></div>
+        <small class="muted">Quien empieza coloca primero y tira primero; los demás siguen en orden.</small></div>
       <div class="col" style="gap:2px"><div class="row"><span>Registro:</span>
         <button type="button" data-log="table" aria-pressed="true">Mesa</button><button type="button" data-log="full" aria-pressed="false">Completo</button><button type="button" data-log="none" aria-pressed="false">Sin registro</button>
       </div><small class="muted" id="logHelp"></small></div>
@@ -568,6 +579,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       <div id="lobbyShare" class="row" hidden><button type="button" id="btnRoomLink">🔗 Copiar enlace de la sala</button></div>
       <ul id="lobbyList"></ul>
       <p id="lobbyInfo" class="muted"></p>
+      <div id="lobbyStarter" class="col" style="gap:2px" hidden><div class="row"><label for="lobbyStarterSel">Empieza:</label> <select id="lobbyStarterSel"></select></div>
+        <small class="muted">Quien empieza coloca primero y tira primero; los demás siguen en orden.</small></div>
       <div id="lobbyBots" class="row" hidden><span>Agregar bot:</span><button type="button" id="botEasy">🤖 Fácil</button><button type="button" id="botNormal">🤖 Normal</button></div>
       <div class="row"><button id="btnStartNet" class="primary" hidden>Empezar partida</button><button id="btnLeaveNet">Salir</button></div>
       <h3 style="margin-bottom:0">Chat</h3>
@@ -613,6 +626,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       <div id="veil" hidden></div>
       <div id="hint" aria-live="polite"></div>
       <div id="handRes" aria-label="Tu mano"></div>
+      <div id="handCards" role="group" hidden></div>
     </div>
     <div id="handBtns"></div>
   </div>
@@ -1135,8 +1149,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     box.innerHTML =
       '<p><b>Meta:</b> el primero en llegar a <b>10 puntos</b> en su turno gana.</p>' +
       (SKIN !== SKINS.comarca ? '<p class="muted">Ambientación: ' + e(SKIN.emoji + ' ' + SKIN.name) + '. Solo cambian los nombres y el aspecto; las reglas son las mismas.</p>' : '') +
-      '<h3>Preparación</h3><p>' + e('Cada quien pone un ' + w.settlement + ' y un ' + w.road + ' unido a él. El orden va de ida y vuelta (1, 2, 3, 3, 2, 1). El segundo ' + w.settlement + ' cobra un recurso de cada casilla vecina.') + '</p>' +
-      '<h3>Tu turno</h3><ol><li>' + e('Puedes jugar una carta ' + w.deck + ' (como mucho una por turno).') + '</li>' +
+      '<h3>Preparación</h3><p>' + e('Cada quien pone un ' + w.settlement + ' y un ' + w.road + ' unido a él. Al crear la partida se elige quién empieza (o se sortea) y el orden va de ida y vuelta (1, 2, 3, 3, 2, 1). El segundo ' + w.settlement + ' cobra un recurso de cada casilla vecina.') + '</p>' +
+      '<h3>Tu turno</h3><ol><li>' + e('Puedes jugar una carta ' + w.deck + ' (antes o después de tirar, como mucho una por turno, y no la que compraste en ese mismo turno).') + '</li>' +
       '<li>' + e('Tira los dados. Cada casilla con ese número da 1 recurso a cada ' + w.settlement + ' vecino y 2 a cada ' + w.city + '. La casilla con ') + '<b>' + e(w.robber) + '</b> no produce.</li>' +
       '<li>Comercia con los demás o con el banco (4:1, o 3:1 y 2:1 con puertos) y construye.</li><li>Termina el turno.</li></ol>' +
       '<h3>Si sale un 7</h3><p>' + e('Quien tenga más de 7 cartas descarta la mitad. Luego mueves a ' + w.robber + ' a otra casilla y robas una carta al azar a un rival con construcción junto a ella.') + '</p>' +
@@ -2145,7 +2159,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     { id: 'road', key: 'C', get label() { return cap(W.road); }, cost: 'road' },
     { id: 'settlement', key: 'P', get label() { return cap(W.settlement); }, cost: 'settlement' },
     { id: 'city', key: 'U', get label() { return cap(W.city); }, cost: 'city' },
-    { id: 'buy', key: 'R', label: 'Carta', cost: 'card' },
+    { id: 'buy', key: 'R', label: 'Comprar', long: 'Comprar carta', cost: 'card' },
     { id: 'cards', key: 'G', label: 'Jugar', long: 'Jugar carta' },
     { id: 'bank', key: 'B', label: 'Banco' },
     { id: 'offer', key: 'T', label: 'Ofrecer' },
@@ -2155,10 +2169,44 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   ];
   // Agrupación del panel de mano (tirar, deshacer y rehacer van dentro del tablero).
   const BTN_GROUPS = [
-    { label: 'Construir', ids: ['road', 'settlement', 'city', 'buy'] },
+    { label: 'Construir', ids: ['road', 'settlement', 'city'] },
+    { get label() { return 'Cartas ' + W.deck; }, ids: ['buy', 'cards'] },
     { label: 'Comerciar', ids: ['bank', 'offer'] },
-    { label: 'Turno', ids: ['cards', 'end'] },
+    { label: 'Turno', ids: ['end'] },
   ];
+  const CARD_ICON = { knight: '⚔️', vp: '⭐', roads: '🛣️', plenty: '🎁', monopoly: '📢' };
+  // ¿Se puede jugar ya esta carta? Y si no, cuándo.
+  function cardWhen(st, me, c, legal) {
+    const p = st.players[me];
+    if (c === 'vp') return { on: false, text: 'ya cuenta' };
+    if (legal.some((a) => a.type === { knight: 'playKnight', roads: 'playRoads', plenty: 'playPlenty', monopoly: 'playMonopoly' }[c])) return { on: true, text: '¡juégala ya!' };
+    if (!p.cards[c]) return { on: false, text: 'próximo turno' };
+    if (st.current !== me) return { on: false, text: 'en tu turno' };
+    if (st.cardPlayedThisTurn) return { on: false, text: 'en otro turno (ya jugaste una)' };
+    if (c === 'plenty' && (st.phase === 'preRoll' || st.phase === 'main')) return { on: false, text: 'cuando el banco tenga cartas' };
+    return { on: false, text: 'al terminar esta jugada' };
+  }
+  const cardCount = (p, c) => p.cards[c] + p.newCards[c];
+  function renderCards(st, me, visible) {
+    const box = $('#handCards'), p = visible ? st.players[me] : null;
+    const held = p && p.cards ? C.CARD_TYPES.filter((c) => cardCount(p, c) > 0) : [];
+    box.hidden = !held.length;
+    box.setAttribute('aria-label', 'Tus cartas ' + W.deck);
+    const legal = held.length && !ui.viewOnly ? C.legalActions(st, me) : [];
+    // Primero las que se pueden jugar ya; al final los puntos.
+    const rank = (x) => (x.w.on ? 0 : x.c === 'vp' ? 2 : 1);
+    box.innerHTML = held.map((c) => ({ c, w: cardWhen(st, me, c, legal) })).sort((a, b) => rank(a) - rank(b)).map(({ c, w }) => {
+      return '<button type="button" class="gcard' + (w.on ? ' on' : '') + '" title="' + esc(TEXTOS.cardHelp[c]) + '"><span class="gi" aria-hidden="true">' + CARD_ICON[c] + '</span><b>' + esc(TEXTOS.card[c]) + (cardCount(p, c) > 1 ? ' ×' + cardCount(p, c) : '') + '</b><small>' + esc(w.text) + '</small></button>';
+    }).join('');
+    $$('.gcard', box).forEach((b) => { b.onclick = () => panelAction('cards'); });
+    // Al comprar: qué salió y desde cuándo se usa.
+    if (!p || !p.cards) { ui.newSeen = null; return; }
+    const seen = ui.newSeen;
+    if (seen && seen.seat === me && seen.seed === st.seed && !ui.viewOnly) {
+      C.CARD_TYPES.forEach((c) => { if (p.newCards[c] > seen.n[c]) toast(CARD_ICON[c] + ' Te salió: ' + TEXTOS.card[c] + '. ' + (c === 'vp' ? 'Vale 1 punto y nadie más la ve.' : TEXTOS.cardHelp[c] + ' Podrás jugarla desde tu próximo turno.')); });
+    }
+    ui.newSeen = { seat: me, seed: st.seed, n: Object.assign({}, p.newCards) };
+  }
   function buttonState(st, me) {
     const out = {};
     BTN.forEach((b) => { out[b.id] = { on: false, note: '' }; });
@@ -2183,8 +2231,11 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     build('city', 'buildCity', 'city', 'cities');
     out.buy.on = has('buyCard');
     if (!out.buy.on && inMain) out.buy.note = st.deckCount === 0 || (Array.isArray(st.deck) && !st.deck.length) ? 'mazo vacío' : miss('card');
-    const cardsHeld = p.cards ? C.CARD_TYPES.reduce((a, c) => a + p.cards[c] + p.newCards[c], 0) : 0;
-    out.cards.on = myTurn && (st.phase === 'main' || st.phase === 'preRoll') && cardsHeld > 0;
+    const held = p.cards ? C.CARD_TYPES.filter((c) => cardCount(p, c) > 0) : [];
+    const ready = held.filter((c) => cardWhen(st, me, c, legal).on);
+    out.cards.on = ready.length > 0;
+    out.cards.held = held.length > 0; // se pueden ver aunque ahora no se puedan jugar
+    out.cards.note = ready.length ? ready.reduce((a, c) => a + p.cards[c], 0) + (ready.length > 1 || p.cards[ready[0]] > 1 ? ' listas' : ' lista') : held.length ? 'ahora no' : 'no tienes';
     out.bank.on = has('bankTrade');
     if (!out.bank.on && inMain) out.bank.note = 'sin cambios';
     out.offer.on = has('offerTrade');
@@ -2205,6 +2256,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     const p = me !== null && me !== undefined ? st.players[me] : null;
     const hand = p && p.hand && !showVeil() ? p.hand : null;
     $('#handRes').innerHTML = C.RESOURCES.map((r) => '<div class="res" data-r="' + r + '"' + (hand && ui.fx['my' + r] && ui.fx['my' + r].d > 0 ? fxAttr('my' + r, 700, 'fx-bump', true) : '') + ' style="background:' + TILE_COLORS[r] + '33">' + pileSvg(r, hand ? hand[r] : 0) + '<b>' + (hand ? hand[r] : '–') + '</b><span>' + TEXTOS.res[r] + '</span>' + (hand ? deltaBadge('my' + r) : '') + '</div>').join('');
+    renderCards(st, me, !!hand);
     const bs = buttonState(st, me);
     const btnHtml = (id) => {
       const b = BTN.find((x) => x.id === id), s = bs[id];
@@ -2238,10 +2290,10 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     else if (me === null || me === undefined) hint = isGuest() ? 'Estás mirando la partida.' : '';
     else if (ui.pick) hint = { road: 'Elige dónde va el ' + W.road + '.', settlement: 'Elige dónde va el ' + W.settlement + '.', city: 'Elige el ' + W.settlement + ' que pasa a ' + W.city + '.', robber: 'Elige la casilla para ' + W.robber + '.' }[ui.pick.kind] + ' Flechas y Enter, o toca el tablero.';
     else if (st.current !== me && !(st.phase === 'discard' && st.pendingDiscard[me])) hint = 'Esperando a ' + pname(st, st.phase === 'discard' ? +Object.keys(st.pendingDiscard)[0] : st.current) + '…';
-    else if (st.phase === 'preRoll') hint = st.players[me].cards && st.players[me].cards.knight > 0 && !st.cardPlayedThisTurn
+    else if (st.phase === 'preRoll') hint = !bs.cards.on ? 'Tira los dados.' : st.players[me].cards.knight > 0
       ? 'Tira los dados o juega una carta ' + W.deck + '. Un ' + cap(W.knight) + ' antes de tirar saca a ' + W.robber + ' de tu casilla antes de cobrar.'
       : 'Tira los dados o juega una carta ' + W.deck + '.';
-    else if (st.phase === 'main') hint = 'Comercia, construye o termina el turno.';
+    else if (st.phase === 'main') hint = 'Comercia, construye' + (bs.cards.on ? ', juega una carta ' + W.deck : '') + ' o termina el turno.';
     $('#hint').textContent = hint;
   }
 
@@ -2251,6 +2303,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     if (!st || me === null || showVeil()) return;
     if (ui.dlg) { if (ui.dlgMin) toggleDlgMin(false); return; }
     const bs = buttonState(st, me);
+    if (id === 'cards' && bs.cards.held) { cardsDialog(); return; }
     if (bs[id] && !bs[id].on && !(dbgOn() && ui.dbg.force && !['undo', 'redo'].includes(id))) {
       const b = BTN.find((x) => x.id === id);
       if (bs[id].note || bs[id].tip) toast((b.long || b.label) + ': ' + (bs[id].note || bs[id].tip) + '.');
@@ -2467,14 +2520,14 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   function cardsDialog() {
     const st = S(), me = meSeat(), p = st.players[me];
     const legal = C.legalActions(st, me);
-    const can = (t) => legal.some((a) => a.type === t);
-    const playable = [['knight', 'playKnight'], ['roads', 'playRoads'], ['plenty', 'playPlenty'], ['monopoly', 'playMonopoly']];
-    const rows = playable.filter(([c]) => p.cards[c] > 0).map(([c, t]) =>
-      optBtn('data-play="' + c + '"' + (can(t) ? '' : ' disabled'), CARD_KEYS[c], TEXTOS.card[c], ' ×' + p.cards[c] + '<br><small>' + TEXTOS.cardHelp[c] + '</small>')).join('');
-    const news = C.CARD_TYPES.filter((c) => p.newCards[c] > 0).map((c) => TEXTOS.card[c] + ' ×' + p.newCards[c]).join(', ');
+    const rows = ['knight', 'roads', 'plenty', 'monopoly'].filter((c) => p.cards[c] > 0).map((c) => {
+      const w = cardWhen(st, me, c, legal);
+      return optBtn('data-play="' + c + '"' + (w.on ? '' : ' disabled'), CARD_KEYS[c], TEXTOS.card[c], ' ×' + p.cards[c] + '<br><small>' + esc(TEXTOS.cardHelp[c]) + (w.on ? '' : ' <b>Se juega ' + esc(w.text) + '.</b>') + '</small>');
+    }).join('');
+    const news = C.CARD_TYPES.filter((c) => c !== 'vp' && p.newCards[c] > 0).map((c) => TEXTOS.card[c] + ' ×' + p.newCards[c]).join(', ');
     const vp = p.cards.vp + p.newCards.vp;
-    openDialog('cards', '<h2 id="dlgTitle">Cartas ' + esc(W.deck) + '</h2>' + (st.cardPlayedThisTurn ? '<p class="warn">Ya jugaste una carta este turno.</p>' : '') +
-      '<div class="choices">' + (rows || '<p class="muted">No tienes cartas para jugar.</p>') + '</div>' +
+    openDialog('cards', '<h2 id="dlgTitle">Cartas ' + esc(W.deck) + '</h2><p class="muted">Se juegan en tu turno, antes o después de tirar los dados. Solo una por turno, y no la que acabas de comprar.</p>' + (st.current === me && st.cardPlayedThisTurn ? '<p class="warn">Ya jugaste una carta este turno.</p>' : '') +
+      '<div class="choices">' + (rows || (news ? '' : '<p class="muted">No tienes cartas para jugar.</p>')) + '</div>' +
       (news ? '<p class="muted">Compradas este turno (se juegan desde el próximo): ' + esc(news) + '</p>' : '') +
       (vp ? '<p>' + esc(W.vps) + ': ' + vp + ' (1 punto cada una, ocultas para los demás).</p>' : '') +
       '<div class="row">' + escBtn('id="cClose"', 'Cerrar') + '</div>', (d) => {
@@ -2492,7 +2545,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       });
       $('#cClose').onclick = () => closeDialog();
       ui.dlg.keys = keys;
-    });
+      ui.dlg.cardKey = stamp(st);
+    }, { onClose: () => afterChange() });
   }
   // Banco con el mismo diseño que las ofertas: cada + de «Das» suma un lote según tu tasa
   // (4:1, 3:1 o 2:1) y en «Recibes» eliges una carta por lote. Varios lotes = varios cambios.
@@ -2719,6 +2773,12 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       if (!(myTurn && st.phase === 'main' && st.offer)) closeDialog(true);
       else if (ui.dlg.offerKey !== st.offer.id + ':' + JSON.stringify(st.offer.responses)) offerStatusDialog();
       return;
+    }
+    // Las cartas se pueden mirar fuera de turno: al cambiar la partida se ponen al día o ceden a lo que toque contestar.
+    if (ui.dlg && ui.dlg.kind === 'cards' && ui.dlg.cardKey !== stamp(st)) {
+      const must = (st.phase === 'discard' && st.pendingDiscard[me]) || (st.phase === 'main' && st.offer && st.offer.responses[me] === 'pending');
+      if (!must) { cardsDialog(); return; }
+      closeDialog(true);
     }
     if (ui.dlg) return;
     if (st.phase === 'discard' && st.pendingDiscard[me]) return discardDialog();
@@ -2975,6 +3035,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     $('#boardNote').innerHTML = ui.setupBoard ? 'Tablero diseñado: <b>' + esc(ui.setupBoardName) + '</b>. La semilla solo decide dados y cartas. <button type="button" id="dropBoard">Usar uno al azar</button>' : (opts.foreign ? 'Partida nueva con el tablero del enlace. Tu partida guardada no se toca.' : '');
     if ($('#dropBoard')) $('#dropBoard').onclick = () => { ui.setupBoard = null; openSetup(md, { seed: $('#seedIn').value }); };
     $('#setupErr').textContent = '';
+    $('#starterSel').value = 'azar';
     drawNameRows();
     pressed();
     show('setup');
@@ -3033,7 +3094,21 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     all.forEach((r) => bindIdRow(r, checkLocalRows, () => new Set(all.filter((x) => x !== r && $('.lt', x).value).map((x) => $('.lt', x).value))));
     checkLocalRows();
   }
-  const checkLocalRows = () => { const m = checkIdRows(idRowsOf($('#nameRows'))); $('#nameRowsMsg').textContent = m; return m; };
+  const checkLocalRows = () => { const m = checkIdRows(idRowsOf($('#nameRows'))); $('#nameRowsMsg').textContent = m; drawStarter(); return m; };
+  // «Empieza»: al azar (sale de la semilla) o alguien en particular.
+  const ROBOT_NAMES = ['Robota Ana', 'Robot Beto', 'Robota Cleo'];
+  function fillStarter(sel, names, value) {
+    sel.innerHTML = '<option value="azar">🎲 Al azar</option>' + names.map((n, i) => '<option value="' + i + '">' + esc(n || 'Jugador ' + (i + 1)) + '</option>').join('');
+    sel.value = value;
+    if (sel.selectedIndex < 0) sel.value = 'azar';
+  }
+  function drawStarter() {
+    const names = setupState.mode === 'local' ? $$('#nameRows .nm').map((x) => x.value.trim()) : [$('#aiName').value.trim() || 'Tú'].concat(ROBOT_NAMES.slice(0, setupState.rivals));
+    fillStarter($('#starterSel'), names, $('#starterSel').value || 'azar');
+  }
+  function sayStarter(st) {
+    if (!HUMO && st.phase === 'setup' && st.setup.step === 0 && st.setup.need === 'settlement') toast(isMineSeat(st.current) && st.config.mode !== 'local' ? 'Empiezas tú.' : 'Empieza ' + pname(st, st.current) + '.');
+  }
   // Una sola fila (contra la computadora o en línea).
   function setupOneRow(nmId, name, color) {
     const nm = $('#' + nmId), row = nm.closest('.idrow'), lt = $('.lt', row), cl = $('.cl', row);
@@ -3043,7 +3118,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     lt.value = initialOf(nm.value) || ''; lt.dataset.auto = '1';
     return checkOneRow(nmId);
   }
-  function checkOneRow(nmId) { const m = checkIdRows([$('#' + nmId).closest('.idrow')]); $('#' + nmId + 'Msg').textContent = m; return m; }
+  function checkOneRow(nmId) { const m = checkIdRows([$('#' + nmId).closest('.idrow')]); $('#' + nmId + 'Msg').textContent = m; if (nmId === 'aiName') drawStarter(); return m; }
   const rowVals = (nmId) => { const row = $('#' + nmId).closest('.idrow'); return { name: $('.nm', row).value.trim(), letter: C.cleanLetter($('.lt', row).value), color: +$('.cl', row).value }; };
   function pressed() {
     $$('[data-log]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.log === prefs.logMode)));
@@ -3059,8 +3134,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   $$('[data-stats]').forEach((b) => { b.onclick = () => { prefs.hideStats = b.dataset.stats === 'hide'; savePrefs(); pressed(); }; });
   $('#n3').onclick = () => { setupState.n = 3; drawNameRows(); pressed(); };
   $('#n4').onclick = () => { setupState.n = 4; drawNameRows(); pressed(); };
-  $('#r2').onclick = () => { setupState.rivals = 2; pressed(); };
-  $('#r3').onclick = () => { setupState.rivals = 3; pressed(); };
+  $('#r2').onclick = () => { setupState.rivals = 2; drawStarter(); pressed(); };
+  $('#r3').onclick = () => { setupState.rivals = 3; drawStarter(); pressed(); };
   $('#lvEasy').onclick = () => { setupState.level = 'easy'; pressed(); };
   $('#lvNormal').onclick = () => { setupState.level = 'normal'; pressed(); };
   $('#seedNew').onclick = () => { $('#seedIn').value = C.newSeed(randU32); };
@@ -3081,10 +3156,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       const v = rowVals('aiName'), me = v.name;
       players = [{ name: me, color: v.color, letter: v.letter, kind: 'human', aiLevel: null }];
       // Los bots toman los colores que quedan y la inicial de su nombre propio (Ana, Beto, Cleo) si está libre.
-      const robotNames = ['Robota Ana', 'Robot Beto', 'Robota Cleo'];
       const tl = new Set([v.letter]), tc = new Set([v.color]);
       for (let i = 0; i < setupState.rivals; i++) {
-        const nm = robotNames[i], color = freeColor(null, tc), letter = freeLetter(nm.split(' ').pop(), null, tl);
+        const nm = ROBOT_NAMES[i], color = freeColor(null, tc), letter = freeLetter(nm.split(' ').pop(), null, tl);
         tc.add(color); tl.add(letter);
         players.push({ name: nm, color, letter, kind: 'ai', aiLevel: setupState.level });
       }
@@ -3092,7 +3166,9 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     }
     prefs.lastMode = setupState.mode; savePrefs();
     let g;
-    try { g = C.newGame({ seed, players, mode: setupState.mode, board: ui.setupBoard || null }); }
+    const who = $('#starterSel').value;
+    const first = who === 'azar' ? C.drawFirst(seed, players.length) : +who;
+    try { g = C.newGame({ seed, players, first, mode: setupState.mode, board: ui.setupBoard || null }); }
     catch (e) { $('#setupErr').textContent = 'No se pudo crear la partida: ' + errText(e.code); return; }
     const slot = ui.setupForeign ? KEYS.foreign : KEYS.game;
     const go = () => beginGame(g, slot);
@@ -3106,6 +3182,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     setHash(g.seed);
     autosave();
     show('play');
+    sayStarter(g);
     render(); afterChange();
   }
   function leaveGame() {
@@ -3592,6 +3669,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
       code, started: false, rev: 0, lastSent: 0, sendTimer: null, closed: false,
       seats: [{ name: opts.name, token: null, peer: null, connected: true, lastSeen: Date.now(), host: true, awaySince: 0, color: freeColor(opts.color, new Set()), letter: freeLetter(opts.name, opts.letter, new Set()) }],
       peerSeat: new Map(), spectators: new Set(), onLobby: opts.onLobby || (() => {}),
+      first: null, // puesto que empieza; null = al azar
       specNames: new Map(), chatId: 0, chatTimes: new Map(),
     };
     // Chat: el anfitrión reparte cada mensaje con el nombre del puesto de quien lo mandó.
@@ -3646,7 +3724,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     }
     function presence() { net.emit(msg({ t: 'presence', seats: h.seats.map((s) => ({ connected: s.connected, name: s.name })) })); }
     h.changed = () => { h.rev++; pushState(false); };
-    h.lobby = () => { net.emit(msg({ t: 'lobby', players: publicPlayers(), config: { started: h.started } })); h.onLobby(); };
+    h.lobby = () => { net.emit(msg({ t: 'lobby', players: publicPlayers(), config: { started: h.started, first: h.seats.indexOf(h.first) } })); h.onLobby(); };
     net.on((data, from) => {
       if (h.closed) return;
       const r = C.parseNetMessage(data);
@@ -3760,7 +3838,10 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     h.beat = setInterval(() => { if (!h.closed) { if (h.started) { pushState(true); presence(); } else h.lobby(); } }, T(5000));
     h.start = (seed) => {
       const players = h.seats.map((s, i) => ({ name: s.name, color: s.color, letter: s.letter, kind: s.host ? (opts.hostKind || 'human') : s.bot ? 'ai' : 'remote', aiLevel: s.host && opts.hostKind === 'ai' ? 'easy' : s.bot ? s.level : null }));
-      const g = C.newGame({ seed, players, mode: 'online' });
+      const pick = h.seats.indexOf(h.first);
+      // La prueba de humo en red siempre empieza por el anfitrión.
+      const first = HUMO ? 0 : pick >= 0 ? pick : C.drawFirst(seed, players.length);
+      const g = C.newGame({ seed, players, first, mode: 'online' });
       h.started = true;
       beginGame(g, HUMO ? KEYS.game : KEYS.game);
       h.rev++;
@@ -3840,7 +3921,13 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     if (m) { $('#netInfo').textContent = ''; const f = $('#onlineStart .bad'); if (f) f.focus(); return false; }
     return true;
   }
-  function renderLobby(players, isHost) {
+  $('#lobbyStarterSel').onchange = () => {
+    if (!ui.host) return;
+    const v = $('#lobbyStarterSel').value;
+    ui.host.first = v === 'azar' ? null : ui.host.seats[+v] || null;
+    ui.host.lobby();
+  };
+  function renderLobby(players, isHost, config) {
     $('#onlineStart').hidden = true;
     syncChat();
     $('#lobby').hidden = false;
@@ -3851,10 +3938,12 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     $('#lobbyBots').hidden = !isHost || players.length >= 4;
     $$('[data-unbot]').forEach((b) => { b.onclick = () => ui.host.removeBot(+b.dataset.unbot); });
     $('#lobbyShare').hidden = !isHost;
+    $('#lobbyStarter').hidden = !isHost;
+    if (isHost) { const k = ui.host.seats.indexOf(ui.host.first); fillStarter($('#lobbyStarterSel'), players.map((p) => p.name), k < 0 ? 'azar' : String(k)); }
     $('#btnStartNet').hidden = !isHost;
     $('#btnStartNet').disabled = players.length < 3;
     if (!ui.chat.length) renderChat();
-    $('#lobbyInfo').textContent = isHost ? (players.length < 3 ? 'Comparte el enlace o el código, o agrega bots. Hacen falta de 3 a 4 jugadores.' : 'Listos para empezar.') : 'Esperando a que el anfitrión empiece.';
+    $('#lobbyInfo').textContent = isHost ? (players.length < 3 ? 'Comparte el enlace o el código, o agrega bots. Hacen falta de 3 a 4 jugadores.' : 'Listos para empezar.') : 'Esperando a que el anfitrión empiece.' + (config ? ' Coloca primero: ' + ((players[config.first] || {}).name || 'al azar') + '.' : '');
   }
   $('#btnHost').onclick = async () => {
     const name = netName();
@@ -3896,12 +3985,12 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     ui.guest = makeGuest(net, {
       name, token: guestToken(), letter: idv.letter, color: idv.color,
       onWelcome: (m) => { $('#netInfo').textContent = m.seat === null ? 'La partida ya empezó: entras como espectador.' : 'Dentro de la sala.'; renderLobby(m.players, false); },
-      onLobby: (m) => renderLobby(m.players, false),
+      onLobby: (m) => renderLobby(m.players, false, 'first' in m.config ? m.config : null),
       onState: (v) => {
         ui.guestPending = 0;
         if (ui.guestQueue && ui.guestQueue.length) { const next = ui.guestQueue.shift(); setTimeout(() => doAction(next), 0); }
         ui.guestView = v;
-        if (ui.screen !== 'play') { ui.pick = null; ui.endSeen = false; show('play'); }
+        if (ui.screen !== 'play') { ui.pick = null; ui.endSeen = false; show('play'); sayStarter(v); }
         render(); afterChange();
       },
       onReject: (code) => { ui.guestPending = 0; ui.guestQueue = []; toast(errText(code), 'err'); },
