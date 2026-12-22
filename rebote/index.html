@@ -333,6 +333,14 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       <div><h1>Rebote</h1><div class="muted">Los robots se deslizan hasta chocar. Lleva cada uno a su objetivo en los menos movimientos.</div></div>
     </div>
     <div id="continueBox" class="stack"></div>
+    <div class="row settings">
+      <label class="row"><span class="muted">Tablero</span>
+        <select id="boardPick" aria-label="Tablero para la partida nueva" aria-describedby="boardPickHint">
+          <option value="clasica" selected>Clásica</option><option value="azar">Al azar</option><option value="mio">Mi tablero</option>
+        </select>
+      </label>
+      <span class="muted grow" id="boardPickHint"></span>
+    </div>
     <button class="ob-big primary" data-go="solo" data-key="S">Solitario<small>Objetivo tras objetivo, contra el mínimo de movimientos</small></button>
     <button class="ob-big" data-go="multi" data-key="V">Varios en este dispositivo<small>De 2 a 6 personas: apuesten en cuántos movimientos y demuéstrenlo</small></button>
     <button class="ob-big" data-go="online" data-key="L">En línea<small>Crea una sala o entra con un código</small></button>
@@ -465,6 +473,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
         <button id="resetMoves">Volver al inicio</button>
         <button id="randomRobots">Robots al azar</button>
       </div>
+      <button id="playClassic" style="width:100%;margin-top:6px" title="Cuatro paneles fijos en uno de sus 6 acomodos, con los robots y los objetivos al azar">Tablero clásico</button>
       <button id="playRandom" style="width:100%;margin-top:6px">🎲 Tablero nuevo al azar</button>
       <button data-photo-open style="width:100%;margin-top:6px" title="Sube una foto de un tablero (oficial, impreso o hecho a mano) y juega en él">📷 Tablero desde una foto</button>
       <div id="seedRow" title="La misma semilla da el mismo tablero, los mismos robots y los objetivos en el mismo orden. También acepta el código o el enlace que copia 🔗, con el tablero y la partida tal como estaban.">
@@ -947,6 +956,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
+    del(k) { try { localStorage.removeItem(k); } catch { /* sin almacenamiento */ } },
   };
 
   // ---------- Azar ----------
@@ -960,7 +970,10 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     const saved = store.get(LS_PROJECT) || store.get(LS_OLD);
     if (saved) pr = C.deserializeProject(JSON.parse(saved));
   } catch { pr = null; }
-  if (!pr) pr = C.newProject(16, freshRnd());
+  // Sin tablero guardado se empieza con uno clásico (no se guarda hasta que se edite).
+  const newClassicSeed = () => C.CLASSIC_PREFIX + newSeed();
+  const firstSeed = pr ? null : newClassicSeed();
+  if (firstSeed) pr = C.projectFromSeed(firstSeed);
   try {
     const saved = store.get(LS_PARAMS);
     if (saved) params = { ...C.DEFAULT_PARAMS, ...JSON.parse(saved) };
@@ -990,7 +1003,8 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     if (ui.check && !ui.game) { if (ui.check.running) Solver.cancel(); ui.check = null; $('#checkMsg').textContent = ''; $('#checkTargets').disabled = false; }
     if (!(ui.net && ui.net.role === 'client')) {
       if (ui.seed && boardSig() !== ui.seed.sig) setSeed(null); // se editó: ya no es el tablero de la semilla
-      if (!(ui.seed && ui.seed.fromUrl)) store.set(LS_PROJECT, snap()); // abrir un enlace no pisa el tablero guardado
+      if (!(ui.seed && ui.seed.keep)) store.set(LS_PROJECT, snap()); // ni un enlace ni el tablero del inicio pisan el guardado
+      if (!ui.seed) $('#boardPick').value = 'mio'; // editado, abierto o de una foto: la partida nueva es en él
     }
     render();
     document.dispatchEvent(new Event('rr-change'));
@@ -1038,7 +1052,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     ['random', 'clearWalls', 'clearAll', 'resetCenter'].forEach((id) => { $('#' + id).disabled = !!ui.game; });
     $('#size').disabled = !!ui.game;
     const netClient = !!(ui.net && ui.net.role === 'client');
-    $('#playRandom').disabled = !!ui.game || netClient;
+    $('#playRandom').disabled = $('#playClassic').disabled = !!ui.game || netClient;
     $('#randomRobots').disabled = netClient || !!(ui.game && ui.game.multi && ui.game.phase !== 'bid');
     $('#resetMoves').disabled = netClient;
     $('#seed').disabled = $('#seedPlay').disabled = netClient || !!(ui.game && ui.game.multi && !ui.game.over);
@@ -1483,27 +1497,44 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     $('#seed').classList.remove('code');
     syncUrl();
   }
-  function applySeed(text, { n = pr.n, mirrors = $('#randMirrors').checked } = {}) {
+  // Lo que lleva ui.seed de una semilla. keep: el tablero guardado del jugador se queda como está.
+  const seedInfo = (text, keep) => ({ text, keep, sig: boardSig(), robots: JSON.stringify(pr.robots) });
+  function applySeed(text, { n = pr.n, mirrors = $('#randMirrors').checked, keep = false } = {}) {
     text = cleanSeed(text); if (!text) return false;
     checkpoint();
-    n = C.evenSize(n);
-    if (n !== pr.n) { C.setSize(pr, n, freshRnd()); $('#size').value = n; }
-    const rnd = C.seededRandom(text);
-    pr.board = C.randomBoard(n, rnd, { mirrors });
-    pr.robots = C.randomRobots(pr.board, rnd);
+    pr = C.projectFromSeed(text, { n, mirrors });
+    $('#size').value = pr.n;
     ui.moves = 0; ui.start = null;
-    setSeed({ text, n, mirrors, sig: boardSig(), robots: JSON.stringify(pr.robots) });
+    setSeed(seedInfo(text, keep));
     changed();
     return true;
   }
-  function applyCode(code, { fromUrl = false } = {}) {
+  const applyClassic = () => applySeed(newClassicSeed(), { keep: true });
+  // El tablero guardado: el último que el jugador diseñó, abrió o pidió desde la mesa.
+  const savedBoard = () => store.get(LS_PROJECT) || store.get(LS_OLD);
+  function applySaved() {
+    let next;
+    try { next = C.deserializeProject(JSON.parse(savedBoard())); } catch { return false; }
+    checkpoint(); pr = next; $('#size').value = pr.n;
+    ui.moves = 0; ui.start = null;
+    setSeed(null); changed();
+    return true;
+  }
+  // Prepara el tablero elegido en el inicio para una partida nueva.
+  function applyPick() {
+    const pick = $('#boardPick').value;
+    if (pick === 'azar') applySeed(newSeed(), { n: 16, keep: true });
+    else if (pick === 'clasica') applyClassic();
+    else if (ui.seed && ui.seed.keep && !applySaved()) applyClassic(); // si no, el suyo ya está en la mesa
+  }
+  function applyCode(code, { keep = false } = {}) {
     const st = C.decodeState(code); if (!st) return false;
     checkpoint();
     if (st.board.n !== pr.n) { C.setSize(pr, st.board.n, freshRnd()); $('#size').value = st.board.n; }
     pr.board = st.board;
     pr.robots = st.robots;
     ui.moves = 0; ui.start = null;
-    setSeed({ text: null, code: String(code).trim(), fromUrl, sig: boardSig(), robots: JSON.stringify(pr.robots), deck: st.deck, i: st.i });
+    setSeed({ text: null, code: String(code).trim(), keep, sig: boardSig(), robots: JSON.stringify(pr.robots), deck: st.deck, i: st.i });
     changed();
     return true;
   }
@@ -1557,6 +1588,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       i0 = sd.i != null && sd.i < deck.length ? sd.i : 0;
       sd.i = 0;
     }
+    if (sd) sd.played = true;
     Solver.cancel(); ui.solving = null;
     ui.game = C.newGame(sd && sd.text ? sd.text : newSeed(), {
       board: C.plainBoard(pr.board), robots: pr.robots, players, net: ui.pmode === 'online',
@@ -2314,7 +2346,11 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   $('#gameBack').onclick = undoMove;
   $('#gameRedo').onclick = redoMove;
   $('#gameSub').addEventListener('click', (e) => { const g = ui.game; if (e.target.closest('.eye') && g) { const k = g.id + ':' + g.round; ui.showMin = ui.showMin === k ? null : k; renderGame(); } });
-  $('#gameStart').onclick = startGame;
+  $('#gameStart').onclick = () => {
+    // Otra partida clásica: acomodo, robots y objetivos nuevos (la misma se repite con su semilla).
+    if (ui.seed && ui.seed.played && C.isClassicSeed(ui.seed.text)) applyClassic();
+    startGame();
+  };
   $('#gameNext').onclick = () => { if (ui.game && now() - (ui.game.roundAt || 0) > 700) act({ type: 'next' }); };
   $('#gameRetry').onclick = () => act({ type: 'retry' });
   $('#gameEnd').onclick = () => { if (ui.game && ui.game.over) { ui.game = null; renderGame(); renderPlayers(); syncPalette(); render(); netDirty(); } else endGame(true); };
@@ -2472,7 +2508,10 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       if (C.validate(g, { type: 'reposition', robots })) return;
       checkpoint(); act({ type: 'reposition', robots }); return;
     }
-    checkpoint(); pr.robots = robots; ui.moves = 0; setSeed(null); ui.start = null; syncPalette(); changed();
+    checkpoint(); pr.robots = robots; ui.moves = 0; ui.start = null;
+    // Ya no son los robots de la semilla. Si el tablero no era del jugador, sigue sin pisar el guardado.
+    setSeed(ui.seed && ui.seed.keep ? { ...seedInfo(null, true), code: currentCode(), deck: [], i: null } : null);
+    syncPalette(); changed();
   };
 
   // ---------- Controles del tablero ----------
@@ -2484,6 +2523,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     checkpoint(); C.setSize(pr, n, freshRnd()); changed();
   });
   const boardOp = (fn) => () => { checkpoint(); fn(pr.board); changed(); };
+  $('#playClassic').onclick = () => { if (!ui.game) applyClassic(); };
   $('#playRandom').onclick = () => { if (ui.game) return; applySeed(newSeed()); };
   $('#random').onclick = () => { checkpoint(); pr.board = C.randomBoard(pr.n, freshRnd(), { mirrors: $('#randMirrors').checked }); changed(); };
   $('#clearWalls').onclick = boardOp((b) => b.walls.clear());
@@ -2657,7 +2697,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   OB.bindMotion($('#motionChk'));
   function showScreen(id) { OB.showScreen(id); if (id === 'sJugar') { render(); document.dispatchEvent(new Event('rr-change')); } }
   // Entra a la pantalla de juego en un modo. pmode: solo | multi | online (solo al jugar).
-  function openTable({ mode = 'play', pmode = null, start = false } = {}) {
+  function openTable({ mode = 'play', pmode = null } = {}) {
     if (pmode && pmode !== ui.pmode) {
       if (ui.net && pmode !== 'online') netLeave(); // dejar la sala para jugar de otra forma
       if (ui.game) endGame(false);
@@ -2665,11 +2705,23 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     }
     showScreen('sJugar');
     setMode(mode);
-    if (start && !ui.game && !netClient()) startGame();
   }
   function goHome() { closeModal(); renderHome(); showScreen('sInicio'); }
+  const PICK_HINT = {
+    clasica: 'Cuatro paneles que cambian de lugar; robots y objetivos al azar',
+    azar: 'Muros, robots y objetivos nuevos cada vez',
+    mio: 'El último que diseñaste, abriste o cargaste desde una foto',
+  };
+  function renderPick() {
+    const sel = $('#boardPick'), own = !!savedBoard();
+    sel.querySelector('[value=mio]').disabled = !own;
+    if (!own && sel.value === 'mio') sel.value = 'clasica';
+    $('#boardPickHint').textContent = PICK_HINT[sel.value];
+  }
+  $('#boardPick').addEventListener('change', renderPick);
   // «Continuar» vuelve a la partida en curso o a la sala; la partida sigue viva mientras se está en el inicio.
   function renderHome() {
+    renderPick();
     const box = $('#continueBox');
     box.replaceChildren();
     const g = ui.game;
@@ -2685,8 +2737,18 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   }
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
     const go = b.dataset.go;
-    if (go === 'design') openTable({ mode: 'design' });
-    else openTable({ mode: 'play', pmode: go, start: go === 'solo' && !(ui.game && !ui.game.over && !ui.game.multi) });
+    if (go === 'design') {
+      // El tablero puesto desde el inicio era solo para jugar: se edita el del jugador, si tiene uno.
+      if (!ui.net && !(ui.game && !ui.game.over) && ui.seed && ui.seed.keep && ui.seed.text) applySaved();
+      openTable({ mode: 'design' });
+      return;
+    }
+    const live = go === ui.pmode && (ui.net || (ui.game && !ui.game.over)); // se vuelve a la partida o a la sala
+    openTable({ mode: 'play', pmode: go });
+    if (live) return;
+    if (ui.game) endGame(false);
+    applyPick();
+    if (go === 'solo') startGame();
   }));
   $('#btnOpenFile').onclick = () => $('#fileInput').click();
   let rulesFrom = 'sInicio';
@@ -2733,12 +2795,13 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   buildPalette();
   syncPalette();
   render();
+  if (firstSeed) ui.seed = seedInfo(firstSeed, true);
   const q = new URLSearchParams(location.search);
   // La URL siempre lleva el estado: si su tablero es el guardado, es una recarga propia y se sigue guardando;
   // si es otro, es un enlace ajeno y no pisa lo guardado hasta que se edite.
   if (q.get('t')) {
     const mine = boardSig();
-    if (applyCode(q.get('t'), { fromUrl: true })) { if (boardSig() === mine) ui.seed.fromUrl = false; }
+    if (applyCode(q.get('t'), { keep: true })) { if (boardSig() === mine && !firstSeed) ui.seed.keep = false; }
     else setTimeout(() => toast('El enlace no trae un tablero válido', { warn: true }));
   }
   // Sin enlace se abre el inicio. Con un enlace de partida (?t=) se entra directo a jugarla, como siempre.
@@ -2899,6 +2962,28 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       sizes('inicio');
       key('r'); check(on('sReglas'), 'R abre las reglas');
       key('Escape'); check(on('sInicio'), 'Esc vuelve de las reglas');
+      // Tablero clásico: opción por defecto; no pisa el tablero guardado y cada partida se vuelve a sortear
+      check($('#boardPick').value === 'clasica', 'Clásica es la opción por defecto');
+      {
+        const own = JSON.stringify(C.serializeProject(C.newProject(8, C.seededRandom('MIO'))));
+        const before = store.get(LS_PROJECT);
+        store.set(LS_PROJECT, own);
+        key('s'); check(G() && !G().multi && C.isClassicSeed(ui.seed.text) && pr.n === 16 && G().deck.length === 17, 'S juega en el tablero clásico');
+        const s1 = ui.seed.text;
+        endGame(false); $('#randomRobots').click(); check(store.get(LS_PROJECT) === own, 'el clásico no pisa el tablero guardado');
+        $('#playClassic').click(); $('#gameStart').click(); endGame(false);
+        const s2 = ui.seed.text; $('#gameStart').click();
+        check(G() && s1 !== s2 && s2 !== ui.seed.text, 'otra partida clásica sale distinta');
+        endGame(false); goHome();
+        $('#boardPick').value = 'mio'; key('s'); check(pr.n === 8 && G(), 'Mi tablero juega en el guardado');
+        endGame(false); goHome();
+        $('#boardPick').value = 'azar'; key('s'); check(pr.n === 16 && G() && !C.isClassicSeed(ui.seed.text), 'Al azar juega en uno nuevo');
+        endGame(false); goHome();
+        key('d'); check(pr.n === 8, 'Diseñar abre el tablero guardado'); goHome();
+        if (before == null) store.del(LS_PROJECT); else store.set(LS_PROJECT, before);
+        $('#boardPick').value = 'clasica'; renderPick();
+        applyClassic();
+      }
       // Editor
       key('d'); check(on('sJugar') && ui.mode === 'design', 'D abre el editor');
       sizes('editor'); wide('editor');

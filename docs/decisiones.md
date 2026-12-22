@@ -88,6 +88,14 @@ Registro de decisiones de openboard: qué se decidió, por qué y qué se descar
 - En el `<head>` de cada página van las etiquetas `og:*` (con la URL absoluta de la imagen), `twitter:card=summary_large_image` y `<meta name="description">`.
 - El `.gitignore` no excluye PNG. Tras desplegar, `curl -s -o /dev/null -w '%{http_code}' https://juegos.tocaltepetl.org/og.png` debe dar 200.
 
+## Rebote: tablero clásico por defecto (2026-12-22)
+
+- En el inicio de Rebote se elige el tablero de la partida nueva: «Clásica» (siempre la opción por defecto al entrar), «Al azar» o «Mi tablero».
+- La clásica tiene cuatro paneles fijos de 8×8, escritos en `core.js`. En cada partida se sortean uno de sus 6 acomodos, la posición de los robots y el orden de los objetivos. Son 6 y no 24 porque los demás son los mismos tableros girados.
+- Sus semillas empiezan con `C-`, para que también se pueda repetir y dictar. Las semillas anteriores dan los mismos tableros que antes.
+- Jugar en «Clásica» o «Al azar» desde el inicio no reemplaza el tablero guardado del jugador.
+- Los paneles se transcribieron de la foto de un tablero físico que eligió el mantenedor. Traen cada combinación de color y forma una sola vez, más el vórtice. Es una excepción al principio VII de la constitución de Rebote (no publicar tableros tomados de una foto), confirmada por el mantenedor el 2026-12-22. Se descartó diseñar paneles propios.
+
 ## Pendiente de decidir
 
 - Cómo conectar las salas en línea sin el servidor público de PeerJS (ver `TODO.md`, sección 6).
