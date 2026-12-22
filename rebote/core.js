@@ -212,6 +212,16 @@
     return r >= 0 && c >= 0 && r < N && c < N && (r >= h) === !!q.qr && (c >= h) === !!q.qc;
   };
 
+  function wallCenter(b) {
+    for (const k of b.blocked) { // muros alrededor del bloque central
+      const [r, c] = parseCell(k);
+      if (!b.blocked.has(`${r - 1}:${c}`)) b.walls.add(hKey(r, c));
+      if (!b.blocked.has(`${r + 1}:${c}`)) b.walls.add(hKey(r + 1, c));
+      if (!b.blocked.has(`${r}:${c - 1}`)) b.walls.add(vKey(r, c));
+      if (!b.blocked.has(`${r}:${c + 1}`)) b.walls.add(vKey(r, c + 1));
+    }
+  }
+
   // ---------- Generador aleatorio ----------
   // Todo el azar llega de fuera como `rnd` (p. ej. seededRandom(semilla)): el núcleo no tiene azar propio.
   const needRnd = (rnd, who) => { if (typeof rnd !== 'function') throw new TypeError(who + ' necesita un generador rnd (seededRandom)'); };
@@ -264,15 +274,77 @@
         }
       });
     }
-    for (const k of b.blocked) { // muros alrededor del bloque central
-      const [r, c] = parseCell(k);
-      if (!b.blocked.has(`${r - 1}:${c}`)) b.walls.add(hKey(r, c));
-      if (!b.blocked.has(`${r + 1}:${c}`)) b.walls.add(hKey(r + 1, c));
-      if (!b.blocked.has(`${r}:${c - 1}`)) b.walls.add(vKey(r, c));
-      if (!b.blocked.has(`${r}:${c + 1}`)) b.walls.add(vKey(r, c + 1));
-    }
+    wallCenter(b);
     clampToSize(b);
     return b;
+  }
+
+  // ---------- Tablero clásico: cuatro paneles fijos que se acomodan de 6 maneras ----------
+  // Cada panel está escrito como si fuera el de arriba a la izquierda: [casilla, muros, color, forma]. Los muros
+  // son t (arriba), r (derecha), b (abajo) y l (izquierda) de esa casilla; sin color, es un muro suelto del borde.
+  const CLASSIC_N = 16;
+  const CLASSIC_PANELS = [
+    [ // A
+      ['0:5', 'l'],
+      ['6:0', 't'],
+      ['1:6', 'rb', 'amarillo', 'hexagono'],
+      ['2:1', 'tl', 'verde', 'triangulo'],
+      ['5:6', 'tr', 'azul', 'cuadrado'],
+      ['6:3', 'bl', 'rojo', 'circulo'],
+    ],
+    [ // B
+      ['4:0', 'b'],
+      ['0:5', 'l'],
+      ['6:1', 'rb', 'verde', 'hexagono'],
+      ['1:2', 'tl', 'amarillo', 'circulo'],
+      ['5:4', 'tr', 'rojo', 'cuadrado'],
+      ['3:6', 'bl', 'azul', 'triangulo'],
+    ],
+    [ // C
+      ['5:0', 'b'],
+      ['0:3', 'r'],
+      ['5:7', 'tl', 'amarillo', 'cuadrado'],
+      ['4:2', 'rb', 'azul', 'hexagono'],
+      ['2:6', 'tr', 'verde', 'circulo'],
+      ['1:1', 'bl', 'rojo', 'triangulo'],
+    ],
+    [ // D
+      ['0:4', 'r'],
+      ['5:0', 't'],
+      ['4:6', 'tl', 'amarillo', 'triangulo'],
+      ['6:5', 'tr', 'azul', 'circulo'],
+      ['7:3', 'rb', 'multicolor', 'vortice'],
+      ['1:2', 'rb', 'rojo', 'hexagono'],
+      ['3:1', 'bl', 'verde', 'cuadrado'],
+    ],
+  ];
+  // Acomodos en el sentido del reloj desde arriba a la izquierda. El panel 0 se queda fijo: los otros 18 órdenes
+  // son estos mismos tableros girados.
+  const CLASSIC_ORDERS = [[0, 1, 2, 3], [0, 1, 3, 2], [0, 2, 1, 3], [0, 2, 3, 1], [0, 3, 1, 2], [0, 3, 2, 1]];
+  function classicBoard(order) {
+    const b = newBoard(CLASSIC_N), N = CLASSIC_N;
+    order.forEach((panel, turns) => { // al pasar al lugar siguiente, el panel gira 90° para seguir viendo al centro
+      for (const [cell, sides, color, shape] of CLASSIC_PANELS[panel]) {
+        let [r, c] = parseCell(cell);
+        for (let k = 0; k < turns; k++) [r, c] = [c, N - 1 - r];
+        if (color) b.targets[`${r}:${c}`] = { color, shape };
+        for (const s of sides) {
+          const side = ('trbl'.indexOf(s) + turns) % 4;
+          b.walls.add([hKey(r, c), vKey(r, c + 1), hKey(r + 1, c), vKey(r, c)][side]);
+        }
+      }
+    });
+    wallCenter(b);
+    return b;
+  }
+  // Las semillas «C-…» son del tablero clásico: de ellas salen el acomodo, los robots y el orden de los objetivos.
+  const CLASSIC_PREFIX = 'C-';
+  const isClassicSeed = (seed) => String(seed ?? '').startsWith(CLASSIC_PREFIX);
+  // Tablero y robots de una semilla. El clásico es siempre de 16×16 y sin espejos.
+  function projectFromSeed(seed, { n = 16, mirrors = false } = {}) {
+    const rnd = seededRandom(seed);
+    const board = isClassicSeed(seed) ? classicBoard(CLASSIC_ORDERS[Math.floor(rnd() * CLASSIC_ORDERS.length)]) : randomBoard(evenSize(n), rnd, { mirrors });
+    return { n: board.n, board, robots: randomRobots(board, rnd) };
   }
 
   // ---------- Proyecto: tablero y robots ----------
@@ -1887,7 +1959,7 @@ App.Console.PrintMessage("Tablero de Rebote generado.\\n")
 
   const api = {
     COLORS, SHAPES, ROBOTS, MIRROR_COLORS, DEFAULT_PARAMS, QUADS,
-    seededRandom, evenSize, encodeState, decodeState, newBoard, resetCenter, randomBoard, clampToSize,
+    seededRandom, evenSize, encodeState, decodeState, newBoard, resetCenter, CLASSIC_PREFIX, CLASSIC_ORDERS, classicBoard, isClassicSeed, projectFromSeed, randomBoard, clampToSize,
     newProject, serializeProject, deserializeProject, setSize, randomRobots, slide, slidePath, solve, solverSpec, solverResult, solverSource, solveSpec: (spec) => SOLVER.solve(spec),
     hKey, vKey, isOuter, hasWall, allWallEdges, shapeUnit, markIsDot, edgeM,
     buildItems, buildModel, robotItems, itemTris, trisOf, triangulate,
