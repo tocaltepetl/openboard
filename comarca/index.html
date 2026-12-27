@@ -150,6 +150,11 @@ button.primary kbd { color: inherit; border-color: currentColor; }
 /* Campos sin type (nombres, semilla, código): igual que los de texto del bloque común. */
 input:not([type]) { min-height: var(--tap); padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel); max-width: 100%; }
 kbd { margin-right: .3em; }
+/* En pantallas táctiles no se muestran las teclas (si hay teclado conectado, siguen funcionando y «?» las lista). */
+@media (hover: none) and (pointer: coarse) {
+  button kbd, .keyhelp, #rules .keys-only, .keys-only-inline { display: none !important; }
+  button u, .stepper u { text-decoration: none; }
+}
 .col { display: flex; flex-direction: column; gap: 8px; }
 
 /* Inicio */
@@ -231,6 +236,8 @@ table.facts tr + tr { border-top: 1px dashed var(--line); }
 #handBtns .grp h4 { grid-column: 1 / -1; margin: 0; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 #boardTools { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; z-index: 4; }
 #boardTools button, #rollBtn { box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+/* placeTools() las corre de aquí solo si taparían una casilla, un puerto o un asiento. */
+#boardTools.row { flex-direction: row; flex-wrap: nowrap; }
 #boardTools button { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px 8px; line-height: 1; font-size: 1.3rem; }
 #boardTools button kbd { font-size: .6rem; margin: 2px 0 0; }
 #boardTools button.off { opacity: .45; }
@@ -648,7 +655,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   <div class="layout">
     <div class="card">
       <svg id="designBoard" role="application" aria-label="Tablero en diseño" tabindex="0"></svg>
-      <p class="muted">Toca una casilla o un puerto para cambiarlo. Con teclado: flechas para moverte y Enter para elegir.</p>
+      <p class="muted">Toca una casilla o un puerto para cambiarlo. <span class="keys-only-inline">Con teclado: flechas para moverte y Enter para elegir.</span></p>
       <div id="designWarn" class="warn" aria-live="polite"></div>
     </div>
     <div class="col">
@@ -676,7 +683,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   <div class="wrap stack">
     <div class="row"><button type="button" class="backRules" data-esc aria-label="Volver" aria-keyshortcuts="Escape" title="Volver (Esc)">←</button><h2 class="grow">Reglas de Comarca</h2></div>
     <div id="rulesBody"></div>
-    <p><b>En todos los diálogos:</b> <kbd>Enter</kbd> o <kbd>Espacio</kbd> confirman · <kbd>Esc</kbd> cierra o vuelve · <kbd>V</kbd> minimiza para ver el tablero · cada jugador se elige con su letra (<kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd>) · las demás opciones llevan su letra subrayada.</p>
+    <p class="keys-only"><b>En todos los diálogos:</b> <kbd>Enter</kbd> o <kbd>Espacio</kbd> confirman · <kbd>Esc</kbd> cierra o vuelve · <kbd>V</kbd> minimiza para ver el tablero · cada jugador se elige con su letra (<kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd>) · las demás opciones llevan su letra subrayada.</p>
     <button class="backRules primary">Volver</button>
   </div>
 </section>
@@ -1175,7 +1182,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   // Teclas de la partida, con las letras de la ambientación actual (Reglas y diálogo de atajos).
   function keysHtml() {
     const w = W, T = TEXTOS, e = esc;
-    return '<p><b>Teclas:</b> <kbd>D</kbd> tirar · <kbd>C</kbd> ' + e(w.road) + ' · <kbd>P</kbd> ' + e(w.settlement) + ' · <kbd>U</kbd> ' + e(w.city) + ' · <kbd>R</kbd> comprar carta · <kbd>G</kbd> ' + e('cartas ' + w.deck) + ' · <kbd>B</kbd> banco · <kbd>T</kbd> ofrecer trato · <kbd>F</kbd> terminar turno · <kbd>L</kbd> modo del registro · flechas y <kbd>Enter</kbd> para elegir sitio · <kbd>Z</kbd> deshacer · <kbd>Mayús</kbd>+<kbd>Z</kbd> rehacer · <kbd>M</kbd> menú · <kbd>?</kbd> esta lista · <kbd>Esc</kbd> cerrar o soltar. En los diálogos, cada recurso tiene su letra: ' +
+    return '<p class="keys-only"><b>Teclas:</b> <kbd>D</kbd> tirar · <kbd>C</kbd> ' + e(w.road) + ' · <kbd>P</kbd> ' + e(w.settlement) + ' · <kbd>U</kbd> ' + e(w.city) + ' · <kbd>R</kbd> comprar carta · <kbd>G</kbd> ' + e('cartas ' + w.deck) + ' · <kbd>B</kbd> banco · <kbd>T</kbd> ofrecer trato · <kbd>F</kbd> terminar turno · <kbd>L</kbd> modo del registro · flechas y <kbd>Enter</kbd> para elegir sitio · <kbd>Z</kbd> deshacer · <kbd>Mayús</kbd>+<kbd>Z</kbd> rehacer · <kbd>M</kbd> menú · <kbd>?</kbd> esta lista · <kbd>Esc</kbd> cerrar o soltar. En los diálogos, cada recurso tiene su letra: ' +
       C.RESOURCES.map((r) => '<kbd>' + RES_KEYS[r] + '</kbd> ' + e(T.res[r])).join(' · ') + ' (con <kbd>Mayús</kbd> quitas una).</p>';
   }
   const PLAYER_COLORS = ['#c0392b', '#2a62b8', '#efe6cf', '#e07b12'];
@@ -1890,6 +1897,43 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     if (first) first.focus({ preventScroll: first === title });
   }
   // Minimizado, el diálogo queda dentro del tablero (abajo al centro), no sobre el panel.
+  // Deshacer y rehacer: a media altura a la izquierda. Si ahí tapan una casilla, un puerto o un asiento
+  // (tablero a todo lo ancho, como en celular), van al hueco libre más cercano, en columna o en fila.
+  function placeTools() {
+    const el = $('#boardTools'), wrap = $('#boardWrap'), svg = $('#board');
+    if (el.hidden || ui.screen !== 'play') return;
+    const m = svg.getScreenCTM(), wr = wrap.getBoundingClientRect();
+    if (!m || !wr.width) return;
+    const at = (q, rad) => ({ x: q.x * m.a + m.e - wr.left, y: q.y * m.d + m.f - wr.top, r: rad * m.a });
+    const circles = G.tiles.map((t) => at(t, .95)).concat(G.ports.map((p) => at(p, .37)));
+    const boxes = $$('#seats .seat, #dice, #rollBtn').map((e) => e.getBoundingClientRect()).filter((b) => b.width)
+      .map((b) => ({ l: b.left - wr.left, t: b.top - wr.top, r: b.right - wr.left, b: b.bottom - wr.top }));
+    // Cuánto tapa (px) un rectángulo; 0 si está libre.
+    const covers = (x, y, w, h) => {
+      let n = 0;
+      circles.forEach((c) => { n += Math.max(0, c.r - Math.hypot(c.x - Math.max(x, Math.min(c.x, x + w)), c.y - Math.max(y, Math.min(c.y, y + h)))); });
+      boxes.forEach((b) => { n += Math.max(0, Math.min(Math.min(x + w, b.r + 2) - Math.max(x, b.l - 2), Math.min(y + h, b.b + 2) - Math.max(y, b.t - 2))); });
+      return n;
+    };
+    let best = null;
+    for (const right of [false, true]) {
+      for (const row of [false, true]) {
+        el.classList.toggle('row', row);
+        const w = el.offsetWidth, h = el.offsetHeight, mid = (wr.height - h) / 2;
+        const x = right ? wr.width - w - 8 : 8;
+        for (let d = 0; d <= mid - 4; d += 2) {
+          for (const y of [mid + d, mid - d]) {
+            const cost = covers(x, y, w, h);
+            if (!best || cost < best.cost || (cost === best.cost && right === best.right && d < best.d)) best = { cost, d, x, y, row, right };
+          }
+        }
+      }
+      if (best && best.cost === 0) break;
+    }
+    if (!best) { el.classList.remove('row'); el.style.cssText = ''; return; }
+    el.classList.toggle('row', best.row);
+    el.style.cssText = 'left:' + f(best.x) + 'px;top:' + f(best.y) + 'px;transform:none';
+  }
   function placeMinDlg() {
     const L = $('#dlgLayer'), w = $('#boardWrap');
     if (!ui.dlgMin || !w || ui.screen !== 'play') { L.style.cssText = ''; return; }
@@ -2089,6 +2133,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     setBoard($('#board'), st, { targets, rolled: fresh && dsum !== 7 && st.phase !== 'ended' ? dsum : null });
     renderHand(st, me);
     renderLog(st);
+    placeTools();
     if (ui.fxFlights && ui.fxFlights.length) requestAnimationFrame(runFlights);
     if (ui.titleQueue && ui.titleQueue.length) showTitleBanner(st);
   }
@@ -2117,7 +2162,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     }
     $$('.logMode').forEach((b) => { b.innerHTML = K('L') + LOG_MODES[prefs.logMode].label; });
     const items = prefs.logMode === 'none'
-      ? '<li class="muted">Sin registro: se juega de memoria. Cámbialo con <kbd>L</kbd> o en el menú.</li>'
+      ? '<li class="muted">Sin registro: se juega de memoria. Cámbialo <span class="keys-only-inline">con <kbd>L</kbd> o </span>en el menú.</li>'
       : log.slice(-80).reverse().map((e) => '<li>' + esc(describe(v, e)) + '</li>').join('') + (prefs.logMode === 'table' && log.length < v.log.length ? '<li class="muted">Lo anterior queda a tu memoria (modo Mesa).</li>' : '');
     $('#log').innerHTML = items;
     $('#logMobile').innerHTML = items;
@@ -2288,7 +2333,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
     if (ui.viewOnly) hint = 'Solo lectura: última vista de la partida en línea.';
     else if (st.phase === 'ended') hint = 'La partida terminó.';
     else if (me === null || me === undefined) hint = isGuest() ? 'Estás mirando la partida.' : '';
-    else if (ui.pick) hint = { road: 'Elige dónde va el ' + W.road + '.', settlement: 'Elige dónde va el ' + W.settlement + '.', city: 'Elige el ' + W.settlement + ' que pasa a ' + W.city + '.', robber: 'Elige la casilla para ' + W.robber + '.' }[ui.pick.kind] + ' Flechas y Enter, o toca el tablero.';
+    else if (ui.pick) hint = { road: 'Elige dónde va el ' + W.road + '.', settlement: 'Elige dónde va el ' + W.settlement + '.', city: 'Elige el ' + W.settlement + ' que pasa a ' + W.city + '.', robber: 'Elige la casilla para ' + W.robber + '.' }[ui.pick.kind] + (touchOnly() ? ' Toca el tablero.' : ' Flechas y Enter, o toca el tablero.');
     else if (st.current !== me && !(st.phase === 'discard' && st.pendingDiscard[me])) hint = 'Esperando a ' + pname(st, st.phase === 'discard' ? +Object.keys(st.pendingDiscard)[0] : st.current) + '…';
     else if (st.phase === 'preRoll') hint = !bs.cards.on ? 'Tira los dados.' : st.players[me].cards.knight > 0
       ? 'Tira los dados o juega una carta ' + W.deck + '. Un ' + cap(W.knight) + ' antes de tirar saca a ' + W.robber + ' de tu casilla antes de cobrar.'
@@ -2368,6 +2413,7 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   // Tecla de cada recurso en los diálogos (letras, para no confundirlas con las cantidades).
   // Letra: poner uno; Mayús+letra: quitar uno (si el diálogo lo permite).
   const resKeys = (fn) => { const k = {}; C.RESOURCES.forEach((r) => { k[RES_KEYS[r].toLowerCase()] = () => fn(r); if (fn.dec) k['Shift+' + RES_KEYS[r]] = () => fn.dec(r); }); return k; };
+  const touchOnly = () => matchMedia('(hover: none) and (pointer: coarse)').matches;
   const resKbd = (r) => '<kbd aria-hidden="true">' + RES_KEYS[r] + '</kbd>';
   // Nombre del recurso con su tecla subrayada (pi<u>e</u>dra, pa<u>j</u>a).
   const resKeyName = (r) => { const w = TEXTOS.res[r], i = w.toLowerCase().indexOf(RES_KEYS[r].toLowerCase()); return '<span>' + (i < 0 ? esc(w) : esc(w.slice(0, i)) + '<u>' + esc(w[i]) + '</u>' + esc(w.slice(i + 1))) + '</span>'; };
@@ -4197,6 +4243,8 @@ table.score td:first-child, table.score th:first-child { text-align: left; }
   // ------------------------------------------------------------ Arranque
   applySpeed();
   window.addEventListener('resize', () => { if (ui.screen === 'play') render(); placeMinDlg(); });
+  // El tablero también cambia de tamaño cuando crece o se encoge el panel de la mano.
+  if (window.ResizeObserver) new ResizeObserver(() => placeTools()).observe($('#boardWrap'));
   $('#rollBtn').onclick = () => panelAction('roll');
   $$('.logMode').forEach((b) => { b.onclick = cycleLogMode; });
   $('#tUndo').onclick = () => panelAction('undo');
