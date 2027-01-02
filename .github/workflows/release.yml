@@ -1,14 +1,15 @@
 # Con cada push a main calcula la siguiente versión a partir de los títulos de
-# los PR (Conventional Commits). Si hay algo que publicar, espera aprobación en
-# el ambiente «production»; al aprobar despliega y crea el tag y el Release.
+# los PR (Conventional Commits). Si hay algo que publicar, lo despliega sin más
+# pasos (fusionar el PR es la aprobación), crea el tag y el Release y comprueba
+# el sitio.
 # No hay PR de versión ni commits del bot a main.
 name: Versión
 on:
   push:
     branches: [main]
 permissions: {}
-# Una sola publicación a la vez. Si llegan varios merges mientras uno espera
-# aprobación, GitHub deja solo el más reciente, que incluye todos los cambios.
+# Una sola publicación a la vez. Si se juntan varios merges, GitHub deja en espera
+# solo el más reciente, que incluye todos los cambios.
 concurrency:
   group: produccion
   cancel-in-progress: false
@@ -74,3 +75,15 @@ jobs:
           VERSION: ${{ needs.calcular.outputs.version }}
           SHA: ${{ github.sha }}
         run: gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$SHA" --title "$VERSION" --notes-file notas.md
+      - name: Comprobar el sitio
+        # Que abra y muestre la versión recién publicada (tarda unos segundos en propagarse).
+        env:
+          VERSION: ${{ needs.calcular.outputs.version }}
+          URL: https://juegos.tocaltepetl.org
+        run: |
+          for i in $(seq 1 12); do
+            curl -fsS -m 10 "$URL/?v=$VERSION-$i" -o pagina.html && grep -qF ">$VERSION<" pagina.html && { echo "$URL muestra $VERSION."; exit 0; }
+            sleep 5
+          done
+          echo "::error::$URL no muestra $VERSION. Para regresar: Actions → Desplegar con el tag anterior."
+          exit 1

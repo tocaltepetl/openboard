@@ -104,6 +104,14 @@ Registro de decisiones de openboard: qué se decidió, por qué y qué se descar
 - Es un enlace normal: sin ventanas emergentes ni scripts de terceros, según las
   [reglas de patrocinio](https://github.com/tocaltepetl/.github/blob/main/docs/patrocinio.md).
 
+## Fusionar publica, sin aprobación aparte (2027-01-01)
+
+- Fusionar a `main` es la aprobación: `release.yml` despliega solo y luego comprueba que el sitio
+  muestre la versión nueva. Reemplaza lo dicho antes sobre aprobar en `production`.
+- **Por qué:** quien fusiona y quien aprobaba es la misma cuenta, así que el segundo paso no agregaba
+  otra revisión. Lo sustituyen las pruebas obligatorias para fusionar y `main` solo por PR.
+- Para regresar a una versión anterior: Actions → Desplegar con el tag.
+
 ## Pendiente de decidir
 
 - Cómo conectar las salas en línea sin el servidor público de PeerJS (ver `TODO.md`, sección 6).

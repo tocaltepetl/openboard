@@ -1,7 +1,7 @@
 # Publica a mano: Actions → Desplegar → Run workflow. Acepta un tag (vX.Y.Z),
 # p. ej. para regresar a una versión anterior, o `main`, para publicar cambios
 # que no generan versión (PRs `docs`, `chore`…). Las versiones nuevas las
-# publica release.yml. Siempre espera aprobación en «production».
+# publica release.yml. No pide aprobación.
 name: Desplegar
 on:
   workflow_dispatch:
@@ -48,3 +48,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: npx -y wrangler@4.160.1 deploy --message "$VERSION"
+      - name: Comprobar el sitio
+        # Que abra y muestre la versión recién publicada (tarda unos segundos en propagarse).
+        env:
+          URL: https://juegos.tocaltepetl.org
+        run: |
+          for i in $(seq 1 12); do
+            curl -fsS -m 10 "$URL/?v=$VERSION-$i" -o pagina.html && grep -qF ">$VERSION<" pagina.html && { echo "$URL muestra $VERSION."; exit 0; }
+            sleep 5
+          done
+          echo "::error::$URL no muestra $VERSION. Para regresar: Actions → Desplegar con el tag anterior."
+          exit 1
