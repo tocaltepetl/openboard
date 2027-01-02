@@ -96,6 +96,14 @@ Registro de decisiones de openboard: qué se decidió, por qué y qué se descar
 - Jugar en «Clásica» o «Al azar» desde el inicio no reemplaza el tablero guardado del jugador.
 - Los paneles se transcribieron de la foto de un tablero físico que eligió el mantenedor. Traen cada combinación de color y forma una sola vez, más el vórtice. Es una excepción al principio VII de la constitución de Rebote (no publicar tableros tomados de una foto), confirmada por el mantenedor el 2026-12-22. Se descartó diseñar paneles propios.
 
+## Botón «Apoya el proyecto» (2027-01-01)
+
+- Botón «Apoya el proyecto» en la portada y en cada juego, que abre
+  [tocaltepetl.org/apoya](https://tocaltepetl.org/apoya). Ahí están los medios de pago, para
+  cambiarlos en un solo lugar.
+- Es un enlace normal: sin ventanas emergentes ni scripts de terceros, según las
+  [reglas de patrocinio](https://github.com/tocaltepetl/.github/blob/main/docs/patrocinio.md).
+
 ## Pendiente de decidir
 
 - Cómo conectar las salas en línea sin el servidor público de PeerJS (ver `TODO.md`, sección 6).
