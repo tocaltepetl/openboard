@@ -91,6 +91,8 @@ button.primary kbd { color: inherit; border-color: currentColor; }
 /* Pie del inicio: enlace a la portada y aviso de privacidad, igual en todas las páginas */
 .ob-pie { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: var(--s3); }
 .ob-pie a { color: inherit; }
+.apoya{display:inline-block;padding:8px 14px;border:1px solid currentColor;border-radius:999px;font-weight:600;text-decoration:none}
+.apoya:hover{text-decoration:underline}
 
 /* Avisos breves */
 #toasts {
