@@ -112,6 +112,13 @@ Registro de decisiones de openboard: qué se decidió, por qué y qué se descar
   otra revisión. Lo sustituyen las pruebas obligatorias para fusionar y `main` solo por PR.
 - Para regresar a una versión anterior: Actions → Desplegar con el tag.
 
+## Rebote en celular: la misma página con otro acomodo (2027-01-01)
+
+- No hay un sitio aparte para celular: es la misma página y el mismo enlace, así que una partida compartida se abre igual en cualquier dispositivo. `layoutCel()` pone la clase `cel` en pantallas de hasta 600 px de ancho, o táctiles de hasta 500 px de alto (celular acostado).
+- El solitario cabe entero en la pantalla, sin desplazarse: objetivo arriba, tablero, y abajo los robots y los botones de la jugada. Ver la solución, saltar y terminar pasan al menú «⋯». Las opciones del tablero y los ajustes del inicio quedan plegados.
+- En pantallas táctiles no se muestran las teclas, como en Comarca, pero siguen funcionando si hay un teclado conectado. Cada robot lleva el nombre de su color en vez del número, para no distinguirlo solo por el color.
+- Las flechas de pantalla no se ven durante el solitario en celular: se desliza el dedo, o se toca una casilla de la fila o columna del robot.
+
 ## Pendiente de decidir
 
 - Cómo conectar las salas en línea sin el servidor público de PeerJS (ver `TODO.md`, sección 6).

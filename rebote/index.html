@@ -313,10 +313,58 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     #center { padding: 6px; gap: 6px; }
     #gameBar { padding: 6px 8px; }
     #gameBtns button { padding: 6px 10px; }
-    /* En celular la barra va en un renglón: la vista 3D se prende desde el menú y no hay «3D principal». */
-    #toggle3d, #toggleMain3d, .wide-only { display: none; }
   }
-  @media (min-width: 601px) { .narrow-only { display: none; } }
+
+  /* ---------- Pantallas táctiles: sin teclas (si hay teclado conectado, siguen funcionando) */
+  .solo-tactil { display: none; }
+  .robot-key .nombre { display: none; }
+  @media (hover: none) and (pointer: coarse) {
+    .solo-teclado, .robot-key .num { display: none !important; }
+    .solo-tactil { display: block; }
+    .robot-key .nombre { display: inline; }
+    button u { text-decoration: none; }
+  }
+
+  /* Plegables: abiertos y sin encabezado en pantalla grande; cerrados en celular (los abre y cierra layoutCel). */
+  .plegable > summary { display: none; }
+  body.cel .plegable > summary { display: flex; align-items: center; gap: 8px; min-height: var(--tap); cursor: pointer; color: var(--muted); }
+  body.cel .plegable > summary::before { content: "▸"; }
+  body.cel .plegable[open] > summary::before { content: "▾"; }
+
+  /* ---------- Celular: body.cel lo pone layoutCel() con CEL_MQ (vertical angosto u horizontal bajito).
+     La partida en solitario cabe entera en la pantalla: objetivo arriba, tablero, y abajo robots y botones. */
+  body:not(.cel) .narrow-only, body:not(.cel) #celBar { display: none; }
+  body.cel #toggle3d, body.cel #toggleMain3d, body.cel .wide-only { display: none; }
+  body.cel #boardPickHint { flex-basis: 100%; font-size: .85rem; }
+  body.cel[data-mode="play"] #modes { display: none; }
+  body.cel[data-mode="play"] #sJugar > header { padding-block: 4px; }
+  body.cel[data-mode="play"] #sJugar > header h1 { display: block; margin: 0 4px; }
+  body.cel[data-mode="play"] #center { border: 0; background: none; padding: 0; overflow: visible; }
+  body.cel[data-mode="play"] #viewNote { display: block; }
+  body.cel .not-print.hint, body.cel.con-partida #gameHint, body.cel.con-partida #gameStart, body.cel.con-partida #masTablero { display: none; }
+  body.cel.sala #center { order: 0; } /* sin partida entre varios: primero los jugadores */
+  #celBar { display: grid; gap: 8px; }
+  #celBar .robot-key { font-size: .72rem; }
+  body.cel.robots-fijos #robotBtns, body.cel:not(.con-partida) #celBar #gameBtns, body.cel #gameBtns .al-menu { display: none; }
+  body.cel.solo-en-curso.robots-fijos #robotBtns { display: grid; visibility: hidden; } /* guarda su lugar: el tablero no brinca */
+  #celBar #gameBtns button { flex: 1 1 auto; }
+  body.cel.solo-en-curso #playPanel { display: none; }
+  body.cel.solo-en-curso.no3d[data-mode="play"] #sJugar { height: 100vh; height: 100dvh; min-height: 0; }
+  body.cel.solo-en-curso.no3d[data-mode="play"] main { padding-block: 6px calc(8px + env(safe-area-inset-bottom, 0px)); }
+  body.cel.solo-en-curso.no3d[data-mode="play"] #center { min-height: 0; }
+  body.cel.solo-en-curso.no3d[data-mode="play"] #boardWrap { flex: 1; height: auto; min-height: 0; }
+  body.cel #overlay { align-items: flex-end; padding: 0; }
+  body.cel #modal { max-width: 600px; margin: 0 auto; max-height: 88vh; max-height: 88dvh; border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  body.cel #menuBox > * + * { margin-top: 6px; }
+  body.cel #mHome { display: none; } /* ya está la flecha de arriba */
+  @media (orientation: landscape) and (max-height: 500px) {
+    body.cel #menuBox:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    body.cel #menuBox > * { margin: 0 !important; }
+    body.cel #menuBox > h2 { grid-column: 1 / -1; }
+    body.cel.solo-en-curso.no3d[data-mode="play"] #center { display: grid; grid-template: auto 1fr auto / minmax(0, 1.2fr) minmax(0, 1fr); gap: 6px 12px; }
+    body.cel.solo-en-curso.no3d[data-mode="play"] #boardWrap { grid-row: 1 / -1; grid-column: 1; }
+    body.cel.solo-en-curso.no3d[data-mode="play"] :is(#gameBar, #viewNote, #celBar) { grid-column: 2; }
+  }
 </style>
 </head>
 <body data-mode="play">
@@ -351,6 +399,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       <button id="btnOpenFile" data-key="A">Abrir tablero…</button>
       <button id="btnRules" data-key="R">Reglas</button>
     </div>
+    <details class="plegable"><summary>Ajustes</summary>
     <div class="row settings">
       <label class="row"><span class="muted">Tema</span>
         <select id="themeSel" aria-label="Tema">
@@ -360,6 +409,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       <label class="check"><input type="checkbox" id="motionChk"> Sin animaciones</label>
       <label class="check"><input type="checkbox" id="soundChk"> Sonido</label>
     </div>
+    </details>
     <p><a class="apoya" href="https://tocaltepetl.org/apoya" target="_blank" rel="noopener"><span aria-hidden="true">♥</span> Apoya el proyecto</a></p>
     <p class="ob-pie"><a href="../index.html">← Todos los juegos</a> · Contamos visitas con Cloudflare Web Analytics, sin cookies ni datos personales. <a href="https://github.com/tocaltepetl/.github/blob/main/docs/privacidad.md" target="_blank" rel="noopener">Cómo cuidamos tu privacidad</a>.</p>
   </div>
@@ -402,7 +452,11 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       <h3>Espejos</h3>
       <p>Algunos tableros tienen espejos diagonales de color: desvían 90° a los robots de otro color, y el robot de su color pasa de largo.</p>
     </div>
-    <div class="card stack">
+    <div class="card stack solo-tactil">
+      <h3>Con el dedo</h3>
+      <p>Elige un robot y desliza el dedo en cualquier parte del tablero: el robot va hacia ese lado. También puedes deslizar directamente sobre un robot, o tocar una casilla de su fila o columna.</p>
+    </div>
+    <div class="card stack solo-teclado">
       <h3>Teclado</h3>
       <dl class="keys">
         <dt><kbd>1</kbd>–<kbd>5</kbd></dt><dd>Elegir robot</dd>
@@ -463,8 +517,9 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       <button class="primary" id="gameStart" style="width:100%">Empezar partida</button>
       <p class="hint" id="gameHint">Los objetivos salen en orden aleatorio. Lleva cada uno con el robot de su color (al vórtice multicolor, cualquiera) en los menos movimientos posibles. Los robots avanzan hasta chocar con un muro u otro robot y se quedan donde terminan.</p>
       <ol id="gameLog"></ol>
+      <details class="plegable" id="masTablero"><summary>Más opciones del tablero</summary>
       <h2>Robots</h2>
-      <p class="hint">Desliza un robot hacia donde quieras moverlo, o desliza en cualquier parte del tablero para mover el elegido. También: tocar el robot y luego su fila o columna, o las teclas 1–5 y las flechas. Fuera de la partida, mantén presionado un robot para cambiarlo de lugar. Z deshace.</p>
+      <p class="hint">Desliza un robot hacia donde quieras moverlo, o desliza en cualquier parte del tablero para mover el elegido. También: tocar el robot y luego su fila o columna<span class="solo-teclado">, o las teclas 1–5 y las flechas</span>. Fuera de la partida, mantén presionado un robot para cambiarlo de lugar.<span class="solo-teclado"> Z deshace.</span></p>
       <div class="grid5" id="robotBtns"></div>
       <div class="arrows" style="margin-top:8px">
         <span></span><button data-dir="up" title="Arriba (↑)">↑</button><span></span>
@@ -484,12 +539,13 @@ button.primary kbd { color: inherit; border-color: currentColor; }
         <button id="seedPlay">Usar</button>
         <button id="seedLink" title="Copiar el enlace a este tablero y a la partida tal como va" aria-label="Copiar el enlace a este tablero y a la partida tal como va">🔗</button>
       </div>
+      </details>
   </section>
 
   <section class="panel design-only" id="designPanel">
     <h2>Herramienta</h2>
     <div class="stack" id="tools">
-      <button class="tool on" data-tool="wall">Muros <small>Clic cerca de un borde. Arrastra para pintar. Clic derecho borra.</small></button>
+      <button class="tool on" data-tool="wall">Muros <small>Clic cerca de un borde. Arrastra para pintar.<span class="solo-teclado"> Clic derecho borra.</span></small></button>
       <button class="tool" data-tool="target">Objetivos <small>Coloca el color y la forma elegidos.</small></button>
       <button class="tool" data-tool="block">Casillas bloqueadas <small>Como el bloque central.</small></button>
       <button class="tool" data-tool="mirror">Espejos diagonales <small>Paredes diagonales de color: desvían 90° a los robots de otro color; el de su color pasa.</small></button>
@@ -513,7 +569,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
         <button data-mdir="/" title="De abajo-izquierda a arriba-derecha"><svg viewBox="0 0 20 20" width="22" height="22"><path d="M3 17L17 3" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
         <button data-mdir="\" title="De arriba-izquierda a abajo-derecha"><svg viewBox="0 0 20 20" width="22" height="22"><path d="M3 3L17 17" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
       </div>
-      <p class="hint">Clic en la misma casilla otra vez la gira; clic derecho la quita.</p>
+      <p class="hint">Clic en la misma casilla otra vez la gira<span class="solo-teclado">; clic derecho la quita</span>.</p>
     </div>
 
 
@@ -567,6 +623,8 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     </div>
     <div id="boardWrap"><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg></div>
     <div id="viewNote"></div>
+    <!-- En celular, layoutCel() pone aquí los robots y los botones de la partida. -->
+    <div id="celBar" class="play-only"></div>
   </section>
 
   <section class="panel" id="sidePanel">
@@ -668,10 +726,13 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   <div id="menuBox" class="stack" hidden>
     <h2 id="modalTitle">Partida</h2>
     <button class="ob-big" id="mClose">Cerrar el menú</button>
+    <button class="ob-big" id="mShow" hidden>Ver la solución</button>
+    <button class="ob-big" id="mSkip" hidden>Saltar este objetivo</button>
     <button class="ob-big" id="mLink">Copiar el enlace<small>Lleva el tablero y la partida tal como van</small></button>
     <button class="ob-big" id="mRules">Reglas</button>
-    <button class="ob-big" id="mKeys">Atajos de teclado</button>
+    <button class="ob-big solo-teclado" id="mKeys">Atajos de teclado</button>
     <button class="ob-big narrow-only" id="m3d">Ver 3D</button>
+    <button class="ob-big" id="mDesign" hidden>Editar este tablero</button>
     <button class="ob-big danger" id="mEnd">Terminar la partida</button>
     <button class="ob-big" id="mHome">Volver al inicio</button>
     <label class="check"><input type="checkbox" id="mSound"> Sonido de los avisos</label>
@@ -1029,10 +1090,10 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       `<button data-color="${c}" title="${NAMES[c]}"><div class="swatch" style="background:${c === 'multicolor' ? 'conic-gradient(#e0393e 0 25%,#f2c230 0 50%,#2fa84f 0 75%,#2d6fd8 0)' : C.COLORS[c].hex}"></div></button>`).join('');
     $('#shapes').innerHTML = C.SHAPES.map((s) => `<button class="shape-btn" data-shape="${s}" title="${NAMES[s]}">${shapeIcon(s, 'currentColor')}</button>`).join('');
     $('#mirrorColors').innerHTML = C.MIRROR_COLORS.map((c) => `<button data-mcolor="${c}" title="${NAMES[c]}"><div class="swatch" style="background:${C.COLORS[c].hex}"></div></button>`).join('');
-    $('#robotBtns').innerHTML = Object.keys(C.ROBOTS).map((r, i) => `<button data-robot="${r}" title="Robot ${NAMES[r].toLowerCase()} (tecla ${i + 1})"><div class="robot-dot" style="background:${C.ROBOTS[r].hex}"></div><span class="robot-key">${i + 1}</span></button>`).join('');
+    $('#robotBtns').innerHTML = Object.keys(C.ROBOTS).map((r, i) => `<button data-robot="${r}" aria-label="Robot ${NAMES[r].toLowerCase()}" title="Robot ${NAMES[r].toLowerCase()} (tecla ${i + 1})"><div class="robot-dot" style="background:${C.ROBOTS[r].hex}"></div><span class="robot-key"><span class="num">${i + 1}</span><span class="nombre">${NAMES[r]}</span></span></button>`).join('');
     syncPalette();
   }
-  function syncArrows() { const lock = robotsLocked(); document.querySelectorAll('[data-dir]').forEach((x) => { x.disabled = lock; }); }
+  function syncArrows() { const lock = robotsLocked(); document.querySelectorAll('[data-dir]').forEach((x) => { x.disabled = lock; }); document.body.classList.toggle('robots-fijos', lock); }
   function syncPalette() {
     syncArrows();
     document.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('on', b.dataset.color === ui.color));
@@ -1225,7 +1286,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     const nM = Object.keys(board.mirrors || {}).length;
     $('#stats').textContent = `${N}×${N} · ${board.walls.size} muros interiores · ${nT} objetivos · ${nM} espejos · ${board.blocked.size} casillas bloqueadas`;
     $('#viewNote').textContent = ui.mode === 'play'
-      ? 'Teclas: 1–5 eligen robot, flechas lo mueven, Z deshace.'
+      ? (robotsLocked() || ui.moves || (ui.game && ui.game.i) ? '' : 'Elige un robot y desliza el dedo en el tablero') // solo se ve en celular
       : ui.mode === 'print' ? 'Así quedará impreso. Para cambiarlo, ve a Diseñar.'
       : C.isSplit(params) ? 'Editando el tablero (paneles 1–4 tal como se imprimen).' : 'Editando el tablero.';
     $('#jointOpts').style.display = C.isSplit(params) ? '' : 'none';
@@ -1707,7 +1768,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   function renderPlayers() {
     const g = ui.game, list = $('#playerList'), live = g && g.multi;
     document.querySelectorAll('[data-pm]').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.pm === ui.pmode)); b.disabled = !!ui.net; });
-    syncArrows();
+    syncArrows(); layoutCel();
     $('#playersMode').hidden = !!(g && g.multi && !g.over);
     $('#playersBox').hidden = !(ui.pmode === 'multi' || live);
     $('#netBox').hidden = ui.pmode !== 'online';
@@ -2125,8 +2186,27 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     return { 'covered-skip': `El ${name} ya tenía su robot encima: se saltó.`, 'covered-later': `El ${name} ya tenía su robot encima: queda para después.`,
       'none-busy': `No se encontró solución en ${g.maxDepth} movimientos o menos.`, unsolvable: `El ${name} no tenía solución desde esta posición: se saltó.` }[n.code] || '';
   }
+  // ---------- Celular ----------
+  // La misma página con otro acomodo: aquí solo se ponen las clases y se cambian de lugar los robots y los
+  // botones de la partida (abajo del tablero, al alcance del pulgar); lo demás es CSS.
+  const CEL_MQ = window.matchMedia ? matchMedia('(max-width: 600px), (hover: none) and (pointer: coarse) and (max-height: 500px)') : null;
+  const isCel = () => !!(CEL_MQ && CEL_MQ.matches);
+  let celNow = null;
+  function layoutCel() {
+    const cel = isCel(), g = ui.game, live = !!(g && !g.over), cls = document.body.classList;
+    cls.toggle('cel', cel);
+    cls.toggle('con-partida', !!g);
+    cls.toggle('solo-en-curso', live && !g.multi);
+    cls.toggle('sala', !g && ui.pmode !== 'solo');
+    if (cel === celNow) return;
+    celNow = cel;
+    if (cel) $('#celBar').append($('#robotBtns'), $('#gameBtns'));
+    else { $('#masTablero .arrows').before($('#robotBtns')); $('#bidBox').before($('#gameBtns')); }
+    document.querySelectorAll('.plegable').forEach((d) => { d.open = !cel; });
+  }
+  if (CEL_MQ && CEL_MQ.addEventListener) CEL_MQ.addEventListener('change', layoutCel);
   function renderGame() {
-    syncUrl();
+    syncUrl(); layoutCel();
     const g = ui.game, bar = $('#gameBar');
     // Esc nunca saca de la mesa (igual en todos los juegos): con partida, al inicio solo con ← o el menú.
     const back = $('#gameHome');
@@ -2138,6 +2218,10 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     bar.classList.toggle('hurry', !!(g && g.multi && !g.over && g.phase === 'bid' && g.timerEnd && g.timerEnd - Date.now() <= 10000));
     if (!g || g.over) renderBids();
     renderPlayers(); renderClock();
+    // En celular, lo que no se usa en cada jugada va en el menú ⋯.
+    $('#gameShow').classList.add('al-menu');
+    $('#gameEnd').classList.toggle('al-menu', !!(g && !g.over));
+    $('#gameNext').classList.toggle('al-menu', !!(g && !g.multi && !g.solved));
     const log = g ? g.log : [];
     $('#gameLog').replaceChildren(...log.filter((e) => pr.board.targets[e.k]).map((e) => {
       const li = document.createElement('li'), t = pr.board.targets[e.k];
@@ -2648,9 +2732,8 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   $('#toggleMain3d').onclick = () => setMain3d(!ui.main3d);
   const set3d = (on) => { if (!on && ui.main3d) setMain3d(false); document.body.classList.toggle('no3d', !on); $('#toggle3d').classList.toggle('on', on); $('#toggle3d').textContent = $('#m3d').textContent = on ? 'Ocultar 3D' : 'Ver 3D'; store.set('rr-3d', on ? '1' : '0'); };
   // En celular la vista 3D empieza apagada (pesa y ocupa media pantalla), salvo que la persona la haya prendido.
-  const narrow = () => !!(window.matchMedia && matchMedia('(max-width: 600px)').matches);
-  set3d(store.get('rr-3d') != null ? store.get('rr-3d') !== '0' : !narrow());
-  if (store.get('rr-main3d') === '1' && !narrow()) setMain3d(true);
+  set3d(store.get('rr-3d') != null ? store.get('rr-3d') !== '0' : !isCel());
+  if (store.get('rr-main3d') === '1' && !isCel()) setMain3d(true);
   $('#toggle3d').onclick = () => set3d(document.body.classList.contains('no3d'));
   window.RRApp = { getProject: () => pr, getParams: () => params, getMode: () => ui.mode, getTrails: () => trails,
     getCenterGoal: centerGoal, getGoal: () => goalKey() || null, getSelected: () => (ui.mode === 'play' && pr.robots[ui.robot]) || null, tapCell,
@@ -2780,10 +2863,18 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     const g = ui.game;
     $('#mEnd').hidden = !(g && !g.over) || netClient() || (g.net && !(ui.net && ui.net.role === 'host'));
     $('#mLink').hidden = netClient();
+    // Solo en celular: los botones de la partida que ahí no se ven junto al tablero.
+    const inMenu = (id) => { const b = $(id); return isCel() && ui.mode === 'play' && !!g && !g.over && b.classList.contains('al-menu') && !b.hidden && !b.disabled; };
+    $('#mShow').hidden = !inMenu('#gameShow');
+    $('#mSkip').hidden = !inMenu('#gameNext');
+    $('#mDesign').hidden = !(isCel() && ui.mode === 'play') || netClient() || !!(g && !g.over);
     openModal('menuBox');
   };
   $('#mClose').onclick = closeModal;
   $('#mLink').onclick = () => { closeModal(); copyLink(); };
+  $('#mShow').onclick = () => { closeModal(); $('#gameShow').click(); };
+  $('#mSkip').onclick = () => { closeModal(); $('#gameNext').click(); };
+  $('#mDesign').onclick = () => { closeModal(); setMode('design'); };
   $('#mRules').onclick = showRules;
   $('#mKeys').onclick = () => openModal('keysBox');
   $('#m3d').onclick = () => { closeModal(); set3d(document.body.classList.contains('no3d')); };
@@ -3010,6 +3101,14 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       key('Z', { shiftKey: true }); check(G().moves === 1, 'Mayús+Z rehace en la partida');
       key('z'); check(!$('#gameRedo').hidden, 'el botón de rehacer aparece');
       sizes('partida'); wide('partida');
+      if (isCel()) {
+        set3d(false); // el marco comparte lo guardado con la página de fuera, que es ancha y la tiene prendida
+        check(document.documentElement.scrollHeight <= innerHeight + 1, `celular: la partida no cabe en la pantalla (${document.documentElement.scrollHeight} > ${innerHeight})`);
+        check($('#celBar').contains($('#robotBtns')) && $('#robotBtns').getBoundingClientRect().top >= svg.getBoundingClientRect().bottom - 1, 'celular: los robots van abajo del tablero');
+        check(!$('#modes').offsetParent && !$('#gameEnd').offsetParent && !$('#gameShow').offsetParent, 'celular: lo secundario no se ve junto al tablero');
+        $('#bMenu').click(); check(on('mShow') && on('mSkip') && on('mEnd'), 'celular: ver solución, saltar y terminar están en el menú');
+        $('#mClose').click();
+      }
       // Deslizar con el dedo: sobre un robot lo mueve; en otra casilla mueve el elegido; tocar elige.
       {
         const at = (r, c) => { const m = svg.getScreenCTM(); return [m.a * (c + 0.5) + m.e, m.d * (r + 0.5) + m.f]; };
