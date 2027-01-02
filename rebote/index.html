@@ -340,10 +340,18 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   body.cel[data-mode="play"] #sJugar > header { padding-block: 4px; }
   body.cel[data-mode="play"] #sJugar > header h1 { display: block; margin: 0 4px; }
   body.cel[data-mode="play"] #center { border: 0; background: none; padding: 0; overflow: visible; }
-  body.cel[data-mode="play"] #viewNote { display: block; }
+  body.cel[data-mode="play"] #viewNote { display: block; line-height: 1.5; min-height: 1.5em; }
   body.cel .not-print.hint, body.cel.con-partida #gameHint, body.cel.con-partida #gameStart, body.cel.con-partida #masTablero { display: none; }
   body.cel.sala #center { order: 0; } /* sin partida entre varios: primero los jugadores */
-  #celBar { display: grid; gap: 8px; }
+  #celBar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+  #celBar > #robotBtns { grid-column: 1 / -1; grid-row: 1; }
+  #celBar > #gameBtns { grid-column: 2; grid-row: 2; }
+  /* Atrás y adelante: siempre del mismo tamaño y en la esquina de abajo; si no aplican, se apagan. */
+  #celUndo { grid-column: 1; grid-row: 2; align-self: end; display: flex; gap: 6px; }
+  #celUndo:not(:has(> button:not([hidden]))) { display: none; }
+  #celUndo:not(:has(> button:not([hidden]))) ~ #gameBtns { grid-column: 1 / -1; }
+  #celUndo button { width: 52px; padding: 0; font-size: 1.25rem; }
+  #celUndo .lbl, #celUndo kbd { display: none; }
   #celBar .robot-key { font-size: .72rem; }
   body.cel.robots-fijos #robotBtns, body.cel:not(.con-partida) #celBar #gameBtns, body.cel #gameBtns .al-menu { display: none; }
   body.cel.solo-en-curso.robots-fijos #robotBtns { display: grid; visibility: hidden; } /* guarda su lugar: el tablero no brinca */
@@ -608,7 +616,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       <div><span id="gameClock" title="Tiempo pensando la solución" hidden></span><div id="gameTitle"></div><div id="gameSub"></div></div>
       <div id="gameBtns">
         <button id="gameRetry" title="Devuelve los robots a donde estaban al empezar este objetivo">Reintentar</button>
-        <button id="gameBack" title="Deshace el último movimiento (Z)">↶ Atrás</button>
+        <button id="gameBack" aria-label="Atrás" title="Deshace el último movimiento (Z)">↶<span class="lbl"> Atrás</span></button>
         <button id="gameRedo" aria-label="Rehacer" title="Rehace el movimiento deshecho (Mayús+Z)">↷</button>
         <button id="gameShow" title="Vuelve al inicio del objetivo y reproduce la solución más corta (B)">Ver solución</button>
         <button id="gameExplore" title="Prueba otras rutas desde el inicio del objetivo; no cambia el resultado (E)"><span class="lbl">Explorar otras</span></button>
@@ -624,7 +632,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     <div id="boardWrap"><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg></div>
     <div id="viewNote"></div>
     <!-- En celular, layoutCel() pone aquí los robots y los botones de la partida. -->
-    <div id="celBar" class="play-only"></div>
+    <div id="celBar" class="play-only"><div id="celUndo"></div></div>
   </section>
 
   <section class="panel" id="sidePanel">
@@ -727,6 +735,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     <h2 id="modalTitle">Partida</h2>
     <button class="ob-big" id="mClose">Cerrar el menú</button>
     <button class="ob-big" id="mShow" hidden>Ver la solución</button>
+    <button class="ob-big" id="mReplay" hidden>Ver la solución óptima</button>
     <button class="ob-big" id="mSkip" hidden>Saltar este objetivo</button>
     <button class="ob-big" id="mLink">Copiar el enlace<small>Lleva el tablero y la partida tal como van</small></button>
     <button class="ob-big" id="mRules">Reglas</button>
@@ -2200,8 +2209,8 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     cls.toggle('sala', !g && ui.pmode !== 'solo');
     if (cel === celNow) return;
     celNow = cel;
-    if (cel) $('#celBar').append($('#robotBtns'), $('#gameBtns'));
-    else { $('#masTablero .arrows').before($('#robotBtns')); $('#bidBox').before($('#gameBtns')); }
+    if (cel) { $('#celBar').append($('#robotBtns'), $('#gameBtns')); $('#celUndo').append($('#gameBack'), $('#gameRedo')); }
+    else { $('#gameShow').before($('#gameBack'), $('#gameRedo')); $('#masTablero .arrows').before($('#robotBtns')); $('#bidBox').before($('#gameBtns')); }
     document.querySelectorAll('.plegable').forEach((d) => { d.open = !cel; });
   }
   if (CEL_MQ && CEL_MQ.addEventListener) CEL_MQ.addEventListener('change', layoutCel);
@@ -2221,7 +2230,8 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     // En celular, lo que no se usa en cada jugada va en el menú ⋯.
     $('#gameShow').classList.add('al-menu');
     $('#gameEnd').classList.toggle('al-menu', !!(g && !g.over));
-    $('#gameNext').classList.toggle('al-menu', !!(g && !g.multi && !g.solved));
+    $('#gameNext').classList.toggle('al-menu', !!(g && !g.multi && (!g.solved || g.explore)));
+    $('#gameReplay').classList.add('al-menu');
     const log = g ? g.log : [];
     $('#gameLog').replaceChildren(...log.filter((e) => pr.board.targets[e.k]).map((e) => {
       const li = document.createElement('li'), t = pr.board.targets[e.k];
@@ -2277,7 +2287,7 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       : `Objetivo ${g.i + 1} de ${g.deck.length} · ${pl(ui.moves)} · ${info}` + (notice ? ` · ${esc(notice)}` : '');
     const ex = g.explore;
     if (ex) $('#gameSub').textContent = `Explorando: ${pl(ui.moves)}` + (ex.found != null ? ` · llegaste en ${ex.found}` : '') + (opt != null ? ` · la óptima es de ${opt}` : '');
-    $('#gameExplore').hidden = !g.solved; $('#gameExplore .lbl').textContent = ex ? 'Dejar de explorar' : 'Explorar otras';
+    $('#gameExplore').hidden = !g.solved; $('#gameExplore .lbl').textContent = ex ? (isCel() ? 'Volver' : 'Dejar de explorar') : isCel() ? 'Explorar' : 'Explorar otras';
     $('#gameRetry').hidden = !ex && (g.solved || g.multi); $('#gameNext').hidden = !!(g.multi && g.phase === 'demo');
     $('#gameShow').hidden = g.solved || opt == null || g.multi;
     $('#gameReplay').hidden = !g.solved || g.revealed || opt == null;
@@ -2290,16 +2300,17 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       if (!host) { $('#bidDone').hidden = true; $('#gameNext').hidden = true; $('#gameEnd').hidden = true; $('#demoFail').hidden = !myTurn; }
       $('#gameBack').hidden = !myTurn || g.solved;
     }
-    if (ex) $('#gameBack').hidden = false;
-    $('#gameBack').disabled = !g.hist.length;
+    if (ex || (!g.multi && isCel())) $('#gameBack').hidden = false; // en celular se queda en su lugar, apagado
+    $('#gameBack').disabled = !g.hist.length || (g.solved && !ex);
     redoSync();
-    $('#gameRedo').hidden = $('#gameBack').hidden || !redo.undone.length;
+    $('#gameRedo').hidden = $('#gameBack').hidden;
     for (const id of ['gameExplore', 'gameRedo', 'gameRetry', 'gameShow', 'gameReplay', 'gameBack', 'gameNext', 'gameEnd']) if (g.playing) $('#' + id).disabled = true; else if (id !== 'gameBack') $('#' + id).disabled = false;
+    if (!redo.undone.length || (g.solved && !ex)) $('#gameRedo').disabled = true;
     const showSol = (g.revealed || g.solved) && opt != null;
     $('#gameSol').classList.toggle('on', showSol);
     if (showSol) $('#gameSol').innerHTML = 'Solución óptima: ' + s.moves.map((m) => `<span style="color:${C.ROBOTS[m.robot].hex};font-weight:700">●${DIR_ARROW[m.dir]}</span>`).join(' ');
     const spaceKey = $('#gameNext kbd'); if (spaceKey) spaceKey.hidden = !(g.solved && !ex); // espacio sólo avanza ya resuelto
-    $('#gameNext .lbl').textContent = g.solved ? (g.i + 1 < g.deck.length ? 'Siguiente objetivo' : 'Ver resultado') : g.multi ? 'Nadie lo ve' : 'Saltar';
+    $('#gameNext .lbl').textContent = g.solved ? (g.i + 1 < g.deck.length ? (isCel() && !ex ? 'Siguiente' : 'Siguiente objetivo') : 'Ver resultado') : g.multi ? 'Nadie lo ve' : 'Saltar';
     $('#gameEnd').textContent = 'Terminar';
     gameAlerts(); syncArrows();
     netDirty();
@@ -2626,14 +2637,18 @@ button.primary kbd { color: inherit; border-color: currentColor; }
   const onTable = { screen: 'sJugar' };
   const playing = () => ui.mode === 'play' && !(ui.game && ui.game.playing);
   const inGame = (f) => () => ui.mode === 'play' && !!ui.game && (!f || f(ui.game));
+  // B vale aunque su botón esté en el menú (celular con teclado).
+  const canPress = (id) => !$(id).hidden && !$(id).disabled;
   OB.shortcut('Z', $('#undo'), { ...onTable, when: () => ui.mode === 'design', labelAt: 'end' });
   OB.shortcut('Shift+Z', $('#redo'), { ...onTable, when: () => ui.mode === 'design', labelAt: 'end' });
   OB.shortcut('Z', undoMove, { ...onTable, when: playing });
   OB.shortcut('Shift+Z', redoMove, { ...onTable, when: playing });
   OB.shortcut('Z', $('#gameBack'), { ...onTable, when: inGame(), labelAt: 'end' });
   OB.shortcut('Shift+Z', $('#gameRedo'), { ...onTable, when: inGame(), labelAt: 'end' });
-  OB.shortcut('B', $('#gameShow'), { ...onTable, when: inGame(), labelAt: 'end' });
-  OB.shortcut('B', $('#gameReplay'), { ...onTable, when: inGame(), labelAt: 'end' });
+  OB.shortcut('B', () => $('#gameShow').click(), { ...onTable, when: inGame(() => canPress('#gameShow')), labelOn: $('#gameShow'), labelAt: 'end' });
+  $('#gameShow').setAttribute('aria-keyshortcuts', 'B');
+  OB.shortcut('B', () => $('#gameReplay').click(), { ...onTable, when: inGame(() => canPress('#gameReplay')), labelOn: $('#gameReplay'), labelAt: 'end' });
+  $('#gameReplay').setAttribute('aria-keyshortcuts', 'B');
   OB.shortcut('E', $('#gameExplore'), { ...onTable, when: inGame(), labelAt: 'end' });
   OB.shortcut(' ', $('#gameNext'), { ...onTable, when: inGame((g) => g.solved && !g.explore), labelAt: 'end' });
   OB.shortcut('M', $('#bMenu'), { ...onTable, labelAt: 'end' });
@@ -2866,13 +2881,16 @@ button.primary kbd { color: inherit; border-color: currentColor; }
     // Solo en celular: los botones de la partida que ahí no se ven junto al tablero.
     const inMenu = (id) => { const b = $(id); return isCel() && ui.mode === 'play' && !!g && !g.over && b.classList.contains('al-menu') && !b.hidden && !b.disabled; };
     $('#mShow').hidden = !inMenu('#gameShow');
+    $('#mReplay').hidden = !inMenu('#gameReplay');
     $('#mSkip').hidden = !inMenu('#gameNext');
+    if (g) $('#mSkip').textContent = g.solved ? $('#gameNext .lbl').textContent : 'Saltar este objetivo';
     $('#mDesign').hidden = !(isCel() && ui.mode === 'play') || netClient() || !!(g && !g.over);
     openModal('menuBox');
   };
   $('#mClose').onclick = closeModal;
   $('#mLink').onclick = () => { closeModal(); copyLink(); };
   $('#mShow').onclick = () => { closeModal(); $('#gameShow').click(); };
+  $('#mReplay').onclick = () => { closeModal(); $('#gameReplay').click(); };
   $('#mSkip').onclick = () => { closeModal(); $('#gameNext').click(); };
   $('#mDesign').onclick = () => { closeModal(); setMode('design'); };
   $('#mRules').onclick = showRules;
@@ -3099,7 +3117,10 @@ button.primary kbd { color: inherit; border-color: currentColor; }
       key('Arrow' + m.dir[0].toUpperCase() + m.dir.slice(1)); check(G().moves === 1, 'la flecha mueve');
       key('z'); check(G().moves === 0, 'Z deshace en la partida');
       key('Z', { shiftKey: true }); check(G().moves === 1, 'Mayús+Z rehace en la partida');
-      key('z'); check(!$('#gameRedo').hidden, 'el botón de rehacer aparece');
+      const place = () => ['gameBack', 'gameRedo'].map((id) => { const b = $('#' + id).getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round).join(); }).join(' ');
+      const p1 = place(); check($('#gameRedo').disabled, 'sin nada que rehacer, el botón está apagado');
+      key('z'); check(!$('#gameRedo').hidden && !$('#gameRedo').disabled, 'el botón de rehacer se prende');
+      check(place() === p1, `atrás y adelante no se mueven (${p1} → ${place()})`);
       sizes('partida'); wide('partida');
       if (isCel()) {
         set3d(false); // el marco comparte lo guardado con la página de fuera, que es ancha y la tiene prendida
